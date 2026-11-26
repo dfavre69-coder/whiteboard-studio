@@ -1,4 +1,4 @@
-"""Réglages de l'utilisateur (Ollama, Qwen3-TTS), communs à tous les projets."""
+"""Réglages de l'utilisateur (Ollama, Claude, ChatGPT, Qwen3-TTS), communs à tous les projets."""
 from __future__ import annotations
 
 import json
@@ -49,8 +49,14 @@ class Reglages:
     tts_temperature: float = 0.9
     tts_lot: int = 4                       # phrases générées ensemble par la carte graphique
     tts_garder_minutes: int = 5            # modèle gardé en mémoire entre deux générations (0 = non)
+    voix_auto: bool = True                 # Assistant IA : voix off générées dès la création des scènes
     # --- Illustrations générées par une IA d'images -----------------------------
     style_illustrations: str = ""          # vide = style par défaut (illustrations.STYLE_PAR_DEFAUT)
+    # --- Claude et ChatGPT avec l'abonnement (sans clé API) ----------------------
+    claude_commande: str = ""              # chemin de claude.exe (vide = recherche automatique)
+    claude_modele: str = ""                # « sonnet », « opus »… (vide = modèle par défaut de Claude Code)
+    codex_commande: str = ""               # chemin de codex (vide = recherche automatique)
+    codex_options: str = ""                # options de « codex exec » (vide = forfait.OPTIONS_CODEX_DEFAUT)
 
     @classmethod
     def charger(cls, chemin: Path | None = None) -> "Reglages":

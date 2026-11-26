@@ -7,6 +7,8 @@ Déroulement :
    lots de 10 images au plus : contexte de chaque scène (texte à l'écran, voix off,
    idée imposée facultative), style adapté au tableau blanc, noms de fichiers.
 3. L'utilisateur colle chaque prompt dans ChatGPT, qui renvoie un zip par lot.
+   Ou bien, automatiquement : `prompt_image()` écrit un prompt par image, que Codex
+   (abonnement ChatGPT, voir `forfait.py`) dessine et enregistre lui-même.
 4. `charger()` lit les zip (ou des images isolées), range les images à côté du
    projet et les rattache aux scènes par leur clé — même si les scènes ont été
    déplacées entre-temps.
@@ -120,6 +122,24 @@ def prompts(projet: Projet, demandes: list[Demande], style: str = "", sujet: str
             texte = texte.replace(cle, valeur)
         resultat.append(texte.strip())
     return resultat
+
+
+LIVRAISON_AUTOMATIQUE = """## Livraison
+
+Génère cette image avec ton outil de génération d'images ($imagegen), puis enregistre-la dans le dossier de travail courant sous le nom exact « {FICHIER} ». Ne crée aucun autre fichier et ne modifie rien d'autre. Quand le fichier est enregistré, réponds simplement « FAIT »."""
+
+
+def prompt_image(projet: Projet, demande: Demande, style: str = "", sujet: str = "") -> str:
+    """Prompt d'une seule illustration, pour une IA qui l'enregistre elle-même (Codex)."""
+    texte = prompts(projet, [demande], style, sujet, taille_lot=1)[0]
+    corps = texte.split("## Livraison")[0].rstrip()
+    return corps + "\n\n" + LIVRAISON_AUTOMATIQUE.replace("{FICHIER}", f"{demande.cle}.png")
+
+
+def manque_image(projet: Projet, demande: Demande, dossier: str | Path) -> bool:
+    """Vrai si la scène n'a pas encore reçu son illustration sur mesure."""
+    sc = projet.scenes[demande.index]
+    return not (sc.image and Path(sc.image).stem == demande.cle and _a_deja_image(sc, Path(dossier)))
 
 
 # ---------------------------------------------------------------------------

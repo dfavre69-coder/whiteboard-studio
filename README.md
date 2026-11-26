@@ -6,12 +6,12 @@ Créez des vidéos explicatives « main qui dessine » (*whiteboard animation*) 
 
 ## Fonctionnalités
 
-- **Assistant IA** : collez un texte, l'appli prépare le prompt pour Claude, ChatGPT… ou le fait rédiger directement par un modèle local **Ollama** ; la réponse devient un projet complet (scènes, icônes, narration de chaque scène).
+- **Assistant IA** : collez un texte, l'appli le fait rédiger directement par **Claude** (votre abonnement, sans clé API) ou par un modèle local **Ollama**, ou prépare le prompt à copier-coller dans n'importe quelle IA ; la réponse devient un projet complet (scènes, icônes, narration de chaque scène).
 - **Shorts YouTube** : une case dans l'Assistant IA produit une vidéo verticale de moins d'une minute, avec un scénario taillé pour ce format (accroche immédiate, rythme rapide) et des réglages dédiés : rythme « short » sans temps mort, coupes franches, modèle **Accroche** (le texte choc surgit d'un coup puis est surligné), mise en page dans la zone que l'interface de YouTube ne recouvre pas.
 - **Sous-titres incrustés** : la narration s'affiche par groupes de mots, au choix en « karaoké » (le mot prononcé passe en couleur) ; un fichier `.srt` est écrit à côté de la vidéo.
 - **Bande-son soignée** : musique atténuée sous la voix, niveau normalisé à −14 LUFS (la référence YouTube).
 - **Prêt à publier** : miniature en un clic (PNG, 1280 × 720 ou 1080 × 1920) et fiche de publication écrite à côté du MP4 : titres proposés par l'IA, description, chapitres horodatés, hashtags, commentaire à épingler, accroches alternatives à tester.
-- **Illustrations sur mesure** (facultatif) : un second prompt, dédié aux images, fait dessiner par ChatGPT des illustrations par lots de 10 ; le zip renvoyé se charge dans l'Assistant et chaque image rejoint sa scène.
+- **Illustrations sur mesure** (facultatif) : **ChatGPT dessine une image pour chaque scène et l'appli la rattache toute seule** (votre abonnement ChatGPT, sans clé API) ; ou bien un prompt à copier-coller dans ChatGPT, par lots de 10, dont le zip se charge ensuite.
 - **Voix off Qwen3-TTS intégrée** : les narrations sont lues par votre voix clonée (ou une voix prédéfinie), puis rattachées aux scènes automatiquement.
 - **Scènes prédéfinies** : titre de chapitre, liste à puces, étapes reliées par des flèches, comparaison, chiffre clé, citation, fin de vidéo. Il suffit de remplir le texte.
 - **Images vectorielles (SVG)** : la main suit exactement chaque tracé du fichier, puis les couleurs (aplats et dégradés simplifiés) apparaissent.
@@ -41,6 +41,15 @@ Créez des vidéos explicatives « main qui dessine » (*whiteboard animation*) 
 
 Le script installe Python 3.12 s'il est absent (via `winget`), crée un environnement isolé `.venv`, installe les dépendances (ffmpeg compris) et place un raccourci **Whiteboard Studio** sur le Bureau et dans le menu Démarrer.
 
+Il vérifie enfin, si vous le souhaitez, les deux outils qui permettent d'utiliser **vos abonnements Claude et ChatGPT sans clé API** (étape 5, facultative) :
+
+| Outil | Sert à | Si absent | Si non connecté |
+|---|---|---|---|
+| **Claude Code** | rédiger le scénario | propose de l'installer (installateur officiel) | l'ouvre pour que vous choisissiez la connexion avec votre compte Claude, puis `/exit` |
+| **Codex** (ChatGPT) | dessiner les illustrations | propose de l'installer (`npm`, et Node.js via `winget` si besoin) | lance `codex login` (connexion ChatGPT dans le navigateur) |
+
+Chaque vérification se relance à tout moment : relancez `install.bat`, ou **Réglages IA et voix… → Claude et ChatGPT → Vérifier**.
+
 Ensuite, lancez l'application avec le raccourci ou **`lancer.bat`**.
 
 > Pas de droits administrateur nécessaires. Pour désinstaller, supprimez le dossier et les raccourcis.
@@ -68,10 +77,11 @@ Le projet s'enregistre en `.json`. Les chemins des images et sons sont stockés 
 ### Du texte à la vidéo avec une IA
 
 1. **Assistant IA…** : collez votre texte (article, script, notes), indiquez la durée visée et le ton.
-2. Deux possibilités :
-   - **Copier le prompt** et le coller dans une IA externe (Claude, ChatGPT, Mistral…), puis copier toute sa réponse et cliquer sur **Coller**. C'est en général ce qui donne le meilleur découpage ;
-   - **Générer avec Ollama** : votre modèle local rédige la réponse directement, en continu dans la fenêtre (rien ne sort de votre ordinateur).
-3. **Créer les scènes**.
+2. Trois possibilités :
+   - **Générer avec Claude (abonnement)** : Claude Code, connecté à votre abonnement Claude, rédige la réponse directement (une à trois minutes). C'est en général le meilleur découpage, sans copier-coller ni clé API ;
+   - **Ollama → Générer** : votre modèle local rédige la réponse, en continu dans la fenêtre (rien ne sort de votre ordinateur) ;
+   - **Copier le prompt** et le coller dans une autre IA (ChatGPT, Mistral…), puis copier toute sa réponse et cliquer sur **Coller**.
+3. **Créer les scènes**. Si la case **puis générer les voix off (Qwen3-TTS)** est cochée (par défaut, choix mémorisé), les voix off sont lancées aussitôt, sans autre clic ; si Qwen3-TTS n'est pas encore réglé, l'appli le signale et ne lance rien.
 
 ![Assistant IA](docs/assistant.png)
 
@@ -114,13 +124,17 @@ L'IA découpe le texte en scènes et joue le rôle de **metteur en scène** : le
 
 Les cliparts couvrent l'essentiel, mais une scène précise (« la salle des Taureaux de Lascaux ») gagne parfois à avoir son image. ChatGPT, par exemple, sait générer une série d'images et les rendre dans un zip. Pour cela, l'appli utilise **deux prompts distincts** : le premier écrit le scénario, le second (`whiteboard/assets/prompt_illustrations.md`, modifiable) fait de l'IA d'images l'illustratrice de la vidéo.
 
-Tout se fait depuis l'**Assistant IA**, étape 4, une fois les scènes créées :
+Tout se fait depuis l'**Assistant IA**, étape 4, une fois les scènes créées.
+
+**Automatiquement, avec votre abonnement ChatGPT** : cliquez sur **Dessiner avec ChatGPT (abonnement)**. Pour chaque scène « Image et texte » ou « Titre de chapitre » encore sans illustration, l'appli confie à Codex un prompt d'une image (même contenu et même style que ci-dessous) ; Codex la dessine avec ChatGPT Images et l'enregistre, puis l'appli la range et la rattache à sa scène. Comptez environ une minute par image ; le bouton devient **Arrêter le dessin** (les images déjà faites sont gardées). Si une image échoue, les suivantes sont quand même tentées ; si Codex n'est pas connecté ou que la limite de l'abonnement est atteinte, l'appli s'arrête et le dit. La génération d'images consomme vite le quota de Codex : pour une longue vidéo, faites-la en plusieurs fois, ou terminez par copier-coller.
+
+**Par copier-coller** :
 
 1. **Copier le prompt des illustrations** : l'appli prépare un prompt par lot de 10 images au plus, pour les scènes « Image et texte » et « Titre de chapitre ». Pour chaque image, il donne le sujet de la vidéo, le texte à l'écran et la voix off de la scène, un style commun adapté au tableau blanc (traits noirs nets, couleurs en aplats, fond blanc, sans texte) et un nom de fichier imposé (`illus_01.png`…). S'il y a plusieurs lots, choisissez le suivant dans la liste.
 2. Collez-le dans ChatGPT, qui conçoit et génère les images puis propose un zip.
 3. **Charger les zip** (plusieurs à la fois si besoin) : les images sont rangées dans `nom-du-projet_illustrations/` et rattachées à leur scène, même si vous avez réordonné les scènes entre-temps. Une image au nom imprévu est rattachée dans l'ordre et signalée ; des images isolées sont aussi acceptées.
 
-**Choisir les scènes…** (ou **Prompt des illustrations** dans la fenêtre principale) ouvre la version détaillée : cocher d'autres scènes (listes, chiffres clés), imposer une idée d'image pour une scène, modifier le sujet ou le style, voir le prompt avant de le copier, et **Revenir aux visuels d'origine**.
+**Choisir les scènes…** (ou **Illustrations sur mesure** dans la fenêtre principale) ouvre la version détaillée : cocher d'autres scènes (listes, chiffres clés), imposer une idée d'image pour une scène, modifier le sujet ou le style, voir le prompt avant de le copier, **Dessiner avec ChatGPT** les scènes cochées (seulement celles encore sans image, ou toutes pour les refaire), et **Revenir aux visuels d'origine**.
 
 ![Illustrations](docs/illustrations.png)
 
@@ -140,6 +154,19 @@ Pour aller vite :
 - **seules les voix à refaire** : chaque voix garde une empreinte de sa narration et des réglages de voix ; **Générer les voix off** ne traite que les scènes nouvelles ou modifiées. Le bouton **Générer** d'une scène la refait toujours ;
 - la barre d'état indique la vitesse obtenue (« ×12 le temps réel ») ;
 - le modèle 0.6B est environ deux fois plus rapide que le 1.7B, pour une voix un peu moins naturelle. Avec l'option **Libérer la mémoire vidéo** (Ollama), le modèle de rédaction est déchargé dès sa réponse reçue, pour laisser la carte graphique à la synthèse vocale.
+
+#### Claude et ChatGPT avec votre abonnement (sans clé API)
+
+Whiteboard Studio ne parle pas directement aux serveurs de Claude ou d'OpenAI : il lance les **outils officiels en ligne de commande**, connectés à votre compte, exactement comme si vous les utilisiez dans un terminal.
+
+- **Claude Code** (`claude -p`) reçoit le prompt du scénario dans un dossier vide et renvoie la réponse. Cet usage est couvert par votre abonnement Claude (crédit mensuel « Agent SDK » inclus, selon les conditions en vigueur d'Anthropic), sans facturation à l'usage.
+- **Codex** (`codex exec`, avec l'outil `$imagegen`) dessine chaque illustration dans un dossier de travail temporaire. Cet usage compte dans les limites de Codex de votre abonnement ChatGPT.
+
+Les variables `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` et `CODEX_API_KEY` sont **retirées** de l'environnement de ces deux outils : même si une clé API traîne sur votre PC, c'est bien l'abonnement qui sert. (Si Codex lui-même a été connecté avec une clé API, la vérification le signale : `codex logout` puis `codex login`.)
+
+**Réglages IA et voix… → Claude et ChatGPT (abonnement)** : chemins des programmes (vides = recherche automatique, y compris dans `%USERPROFILE%\.local\bin` et `%APPDATA%\npm`), modèle Claude (`sonnet`, `opus`, `haiku` ; vide = celui de Claude Code), options de `codex exec` (avancé), et un bouton **Vérifier** pour chacun.
+
+Chaque utilisateur du dépôt se connecte avec son propre compte : rien n'est partagé.
 
 #### Ollama
 
@@ -264,6 +291,12 @@ Utile pour automatiser la production :
 .venv\Scripts\python -m whiteboard illustrations mon-projet.json -o prompts.txt
 .venv\Scripts\python -m whiteboard images mon-projet.json illustrations_lot_1.zip illustrations_lot_2.zip
 
+# Claude et ChatGPT avec l'abonnement (sans clé API)
+.venv\Scripts\python -m whiteboard verifier-ia                         # installés ? connectés ?
+.venv\Scripts\python -m whiteboard claude article.txt --duree 3 -o mon-projet.json
+.venv\Scripts\python -m whiteboard dessiner mon-projet.json             # scènes encore sans illustration
+.venv\Scripts\python -m whiteboard dessiner mon-projet.json --scenes 2,5 --toutes
+
 # Ollama et Qwen3-TTS (réglages de l'interface)
 .venv\Scripts\python -m whiteboard ollama article.txt --duree 3 -o mon-projet.json
 .venv\Scripts\python -m whiteboard tts mon-projet.json            # seulement les voix nouvelles ou modifiées
@@ -328,9 +361,10 @@ Les vidéos (`*.mp4`) et l'environnement `.venv` sont exclus du dépôt. Les tes
 | `whiteboard/traits.py` | extraction de l'encre et ordre de tracé |
 | `whiteboard/vecteur.py` | lecture des SVG, bibliothèque d'icônes, parcours vectoriel |
 | `whiteboard/modeles.py` | scènes prédéfinies et traits à main levée |
-| `whiteboard/illustrations.py` | prompts d'images par lots, chargement des zip |
+| `whiteboard/illustrations.py` | prompts d'images (par lots ou un par image), chargement des zip |
 | `whiteboard/ia.py` | prompt, import de la réponse d'IA, narrations et voix off |
 | `whiteboard/ollama.py` | client Ollama (flux continu, JSON, sans réflexion) |
+| `whiteboard/forfait.py` | Claude Code et Codex par abonnement (scénario, illustrations, vérifications) |
 | `whiteboard/tts.py`, `tts_worker.py` | pilotage de Qwen3-TTS dans son propre environnement |
 | `whiteboard/config.py` | réglages enregistrés (`%APPDATA%\WhiteboardStudio\config.json`) |
 | `whiteboard/rendu.py` | mise en page (zone sûre 9:16), rythmes, animation, export |

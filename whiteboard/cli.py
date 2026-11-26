@@ -9,10 +9,13 @@
     python -m whiteboard narrations projet.json dossier   → 01.txt, 02.txt… pour la synthèse vocale
     python -m whiteboard voix projet.json dossier         → rattache 01.wav, 02.wav… aux scènes
     python -m whiteboard ollama texte.txt      → texte → projet, rédigé par le modèle local Ollama
+    python -m whiteboard claude texte.txt      → texte → projet, rédigé par Claude (abonnement, sans API)
     python -m whiteboard tts projet.json       → génère les voix off avec Qwen3-TTS
     python -m whiteboard illustrations projet.json   → prompts d'images pour ChatGPT (lots de 10)
     python -m whiteboard images projet.json lot1.zip lot2.zip  → rattache les images aux scènes
-(Ollama et Qwen3-TTS utilisent les réglages enregistrés depuis l'interface.)
+    python -m whiteboard dessiner projet.json  → illustrations dessinées par ChatGPT (Codex, abonnement)
+    python -m whiteboard verifier-ia           → Claude Code et Codex sont-ils installés et connectés ?
+(Ollama, Claude, Codex et Qwen3-TTS utilisent les réglages enregistrés depuis l'interface.)
 """
 from __future__ import annotations
 
@@ -81,6 +84,14 @@ def main(argv: list[str] | None = None) -> int:
     ol.add_argument("--short", action="store_true", help="Short YouTube : vertical, moins d'une minute")
     ol.add_argument("--modele", help="modèle Ollama (sinon : celui des réglages)")
 
+    cl = sous.add_parser("claude", help="faire rédiger le projet par Claude (abonnement, via Claude Code)")
+    cl.add_argument("texte", help="fichier texte source")
+    cl.add_argument("-o", "--sortie", help="projet JSON à créer")
+    cl.add_argument("--duree", type=float, default=3)
+    cl.add_argument("--ton", default="")
+    cl.add_argument("--short", action="store_true", help="Short YouTube : vertical, moins d'une minute")
+    cl.add_argument("--modele", help="modèle Claude : sonnet, opus… (sinon : celui des réglages)")
+
     tt = sous.add_parser("tts", help="générer les voix off des narrations avec Qwen3-TTS")
     tt.add_argument("projet")
     tt.add_argument("--toutes", action="store_true", help="regénérer aussi les voix à jour")
@@ -93,6 +104,15 @@ def main(argv: list[str] | None = None) -> int:
     im = sous.add_parser("images", help="rattacher aux scènes les images d'un ou plusieurs zip")
     im.add_argument("projet")
     im.add_argument("fichiers", nargs="+", help="zip ou images")
+
+    de = sous.add_parser("dessiner", help="faire dessiner les illustrations par ChatGPT (Codex, abonnement)")
+    de.add_argument("projet")
+    de.add_argument("--scenes", help="numéros des scènes (défaut : scènes « image et texte » et titres)")
+    de.add_argument("--toutes", action="store_true", help="redessiner aussi les scènes déjà illustrées")
+
+    vi = sous.add_parser("verifier-ia", help="vérifier Claude Code et Codex (installés, connectés)")
+    vi.add_argument("--outil", choices=["claude", "codex", "tous"], default="tous")
+    vi.add_argument("--sans-essai", action="store_true", help="Claude : ne pas envoyer de question de test")
 
     mi = sous.add_parser("miniature", help="fabriquer la miniature YouTube (PNG) d'un projet")
     mi.add_argument("projet")
@@ -191,6 +211,87 @@ def main(argv: list[str] | None = None) -> int:
             print("  •", rq)
         print(f"{len(p.scenes)} scène(s) → {sortie}")
         return 0
+
+    if args.commande == "claude":
+        from .config import Reglages
+        from .forfait import ErreurForfait, generer_claude
+        from .ia import construire_prompt, projet_depuis_ia
+        r = Reglages.charger()
+        if args.modele:
+            r.claude_modele = args.modele
+        texte = Path(args.texte).read_text(encoding="utf-8", errors="replace")
+        duree = 0.75 if args.short and args.duree == 3 else args.duree
+        try:
+            reponse = generer_claude(construire_prompt(texte, duree, args.ton, short=args.short), r,
+                                     lambda s: _barre(min(0.99, s / 180), f"Claude rédige… {int(s)} s"))
+        except ErreurForfait as e:
+            print(f"\n{e}")
+            return 2
+        p, remarques = projet_depuis_ia(reponse, short=args.short)
+        sortie = Path(args.sortie) if args.sortie else Path(args.texte).with_suffix(".json")
+        p.enregistrer(sortie)
+        print()
+        for rq in remarques:
+            print("  •", rq)
+        print(f"{len(p.scenes)} scène(s) → {sortie}")
+        return 0
+
+    if args.commande == "dessiner":
+        from . import illustrations as I
+        from .config import Reglages
+        from .forfait import Demande, generer_illustrations
+        sys.stdout.reconfigure(encoding="utf-8")
+        chemin = Path(args.projet)
+        p = Projet.charger(chemin)
+        r = Reglages.charger()
+        if args.scenes:
+            indices = [int(x) - 1 for x in args.scenes.split(",") if x.strip()]
+        else:
+            indices = [i for i, s in enumerate(p.scenes) if I.illustrable(s) and I.coche_par_defaut(s)]
+        dossier = chemin.parent / f"{chemin.stem}_illustrations"
+        demandes = I.preparer(p, indices)
+        if not args.toutes:
+            demandes = [d for d in demandes if I.manque_image(p, d, dossier)]
+        p.enregistrer(chemin)  # les clés attribuées sont conservées
+        if not demandes:
+            print("Aucune scène à illustrer (déjà faites ? utilisez --toutes ou --scenes 2,4,…).")
+            return 0
+        a_faire = [Demande(d.cle, f"scène {d.index + 1}", I.prompt_image(p, d, r.style_illustrations))
+                   for d in demandes]
+        images, problemes = generer_illustrations(a_faire, dossier, r, lambda m: print(f"\r{m:<70}", end=""))
+        print()
+        if images:
+            res = I.charger(p, images, dossier)
+            p.enregistrer(chemin)
+            for i, f in sorted(res.associees):
+                print(f"  scène {i + 1} ← {Path(f).name}")
+        for pb in problemes:
+            print("  •", pb)
+        print(f"{len(images)} illustration(s) sur {len(a_faire)} ; projet enregistré.")
+        return 0 if images or not problemes else 2
+
+    if args.commande == "verifier-ia":
+        from .config import Reglages
+        from .forfait import ErreurForfait, trouver, verifier_claude, verifier_codex
+        sys.stdout.reconfigure(encoding="utf-8")
+        r = Reglages.charger()
+        code = 0
+        outils = ["claude", "codex"] if args.outil == "tous" else [args.outil]
+        for outil in outils:
+            commande = r.claude_commande if outil == "claude" else r.codex_commande
+            if not trouver(outil, commande):
+                print(f"[absent]   {outil} : non installé.")
+                code = max(code, 10)
+                continue
+            try:
+                if outil == "claude":
+                    print("[ok]       " + verifier_claude(r, essai=not args.sans_essai))
+                else:
+                    print("[ok]       " + verifier_codex(r))
+            except ErreurForfait as e:
+                print(f"[a faire]  {outil} : {e}")
+                code = max(code, 20)
+        return code
 
     if args.commande == "tts":
         from . import tts
