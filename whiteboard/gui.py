@@ -30,6 +30,27 @@ MODES = {"Dessin puis couleurs": "couleur", "Dessin au trait seulement": "trait"
 TRANSITIONS = {"Glisser vers la gauche": "glisser", "Fondu": "fondu", "Coupe franche": "coupe"}
 RYTHMES = {"Normal (vidéo longue)": "normal", "Short (nerveux, sans temps mort)": "short"}
 SOUS_TITRES = {"Aucun": "", "Simple (groupes de mots)": "simple", "Karaoké (mot en couleur)": "karaoke"}
+MOTEURS_IMAGES = {"ChatGPT (abonnement)": "chatgpt", "ComfyUI (local)": "comfyui"}
+
+
+def libelle_dessin(moteur: str) -> str:
+    return "Dessiner avec ComfyUI (local)" if moteur == "comfyui" else "Dessiner avec ChatGPT (abonnement)"
+
+
+def choix_moteur(parent, app, rappel=None) -> ttk.Combobox:
+    """Liste « ChatGPT / ComfyUI » ; le choix est enregistré dans les réglages."""
+    v = tk.StringVar(value=_cle(MOTEURS_IMAGES, app.reglages.moteur_images) or "ChatGPT (abonnement)")
+    combo = ttk.Combobox(parent, textvariable=v, values=list(MOTEURS_IMAGES), state="readonly", width=20)
+
+    def change(_e=None):
+        app.reglages.moteur_images = MOTEURS_IMAGES[v.get()]
+        app.reglages.enregistrer()
+        if rappel:
+            rappel(app.reglages.moteur_images)
+    combo.bind("<<ComboboxSelected>>", change)
+    return combo
+
+
 FORMATS = {"1920 × 1080 (YouTube, Full HD)": (1920, 1080), "1280 × 720 (HD)": (1280, 720),
            "3840 × 2160 (4K)": (3840, 2160), "1080 × 1920 (Shorts, vertical)": (1080, 1920),
            "1080 × 1080 (carré)": (1080, 1080)}
@@ -148,7 +169,7 @@ class Application(tk.Tk):
         ttk.Button(gauche, text="Exporter les narrations (01.txt…)", command=self.exporter_narrations).pack(fill="x", pady=1)
         ttk.Button(gauche, text="Associer un dossier de voix off…", command=self.associer_voix).pack(fill="x", pady=1)
         ttk.Label(gauche, text="Illustrations", style="Titre.TLabel").pack(anchor="w", pady=(6, 0))
-        ttk.Button(gauche, text="Illustrations sur mesure (ChatGPT)…", command=self.illustrations_ia).pack(fill="x", pady=1)
+        ttk.Button(gauche, text="Illustrations sur mesure (ChatGPT, ComfyUI)…", command=self.illustrations_ia).pack(fill="x", pady=1)
         ttk.Label(gauche, text="Publication", style="Titre.TLabel").pack(anchor="w", pady=(6, 0))
         ttk.Button(gauche, text="Exporter la miniature (PNG)…", command=self.exporter_miniature).pack(fill="x", pady=1)
         ttk.Button(gauche, text="Fiche de publication (titres, description…)", command=self.fiche_publication).pack(fill="x", pady=1)
@@ -790,8 +811,8 @@ class Application(tk.Tk):
             msg += ("\n\nChaque scène affiche son passage du texte, qui défile pendant que la voix off le lit. "
                     "Le texte est découpé en passages d'environ 30 secondes, sans jamais couper une phrase.")
         else:
-            msg += ("\n\nFacultatif : « Illustrations sur mesure » fait dessiner par ChatGPT une image pour "
-                    "chaque scène, automatiquement (abonnement ChatGPT) ou par copier-coller.")
+            msg += ("\n\nFacultatif : « Illustrations sur mesure » fait dessiner une image pour chaque scène, "
+                    "automatiquement (ChatGPT par l'abonnement, ou ComfyUI en local) ou par copier-coller.")
         messagebox.showinfo(TITRE_APP, msg)
         if lancer_voix:
             self.generer_voix()
@@ -832,8 +853,9 @@ class Application(tk.Tk):
 
     def dessiner_illustrations(self, parent, etat, fin, indices: list[int] | None = None,
                                descriptions: dict | None = None, style: str | None = None, sujet: str = "",
-                               seulement_manquantes: bool = True) -> threading.Event | None:
-        """Illustrations dessinées par ChatGPT (Codex, abonnement), une par une, en arrière-plan.
+                               seulement_manquantes: bool = True, moteur: str | None = None
+                               ) -> threading.Event | None:
+        """Illustrations dessinées par ChatGPT (Codex, abonnement) ou ComfyUI (local), en arrière-plan.
 
         `etat(texte)` reçoit l'avancement, `fin(texte)` le compte rendu ; tous deux sont appelés
         dans le fil de l'interface. Renvoie l'événement qui permet d'arrêter, ou None.
@@ -852,17 +874,33 @@ class Application(tk.Tk):
         if not demandes:
             fin("Rien à dessiner : les scènes choisies ont déjà leur illustration.")
             return None
-        # Les prompts sont écrits ici, dans le fil de l'interface : le fil de travail ne lit pas le projet
-        a_faire = [forfait.Demande(d.cle, f"scène {d.index + 1}", I.prompt_image(self.projet, d, style, sujet))
-                   for d in demandes]
+        moteur = moteur or self.reglages.moteur_images
         reglages = deepcopy(self.reglages)
+        # Les prompts sont préparés ici, dans le fil de l'interface : le fil de travail ne lit pas le projet
+        if moteur == "comfyui":
+            from . import comfyui
+            if comfyui.installation(reglages.comfyui_dossier) is None and not comfyui.Serveur(reglages).repond():
+                if messagebox.askyesno(TITRE_APP, "ComfyUI n'est pas encore installé (ou son dossier n'est pas "
+                                       "indiqué).\n\nOuvrir les réglages de ComfyUI ? L'installation avec les "
+                                       "modèles se fait par install.bat.", parent=parent):
+                    self.ouvrir_reglages(2)
+                fin("ComfyUI introuvable : rien n'a été dessiné.")
+                return None
+            # Le style du champ « Style commun » est celui de ChatGPT, en français : ComfyUI garde le sien
+            a_faire = comfyui.plan_prompts(self.projet, demandes, reglages.comfyui_style, sujet)
+            total = len(demandes)
+            generer = comfyui.generer_illustrations
+        else:
+            a_faire = [forfait.Demande(d.cle, f"scène {d.index + 1}", I.prompt_image(self.projet, d, style, sujet))
+                       for d in demandes]
+            total = len(a_faire)
+            generer = forfait.generer_illustrations
         arret = threading.Event()
         file: queue.Queue = queue.Queue()
 
         def travail():
             try:
-                file.put(("fini", forfait.generer_illustrations(a_faire, dossier, reglages,
-                                                                lambda m: file.put(("etat", m)), arret)))
+                file.put(("fini", generer(a_faire, dossier, reglages, lambda m: file.put(("etat", m)), arret)))
             except forfait.Arrete:
                 file.put(("fini", ([], ["Génération arrêtée."])))
             except Exception as e:  # noqa: BLE001
@@ -876,18 +914,19 @@ class Application(tk.Tk):
                         etat(msg[1])
                         continue
                     images, problemes = msg[1]
-                    fin(self._rattacher_dessins(images, problemes, dossier, len(a_faire)))
+                    fin(self._rattacher_dessins(images, problemes, dossier, total, moteur))
                     return
             except queue.Empty:
                 pass
             self.after(300, lire)
 
         threading.Thread(target=travail, daemon=True).start()
-        etat(f"Préparation de {len(a_faire)} image(s)…")
+        etat(f"Préparation de {total} image(s)…")
         self.after(300, lire)
         return arret
 
-    def _rattacher_dessins(self, images, problemes: list[str], dossier: Path, total: int) -> str:
+    def _rattacher_dessins(self, images, problemes: list[str], dossier: Path, total: int,
+                           moteur: str = "chatgpt") -> str:
         from . import illustrations as I
         texte = f"{len(images)} illustration(s) dessinée(s) sur {total}."
         if images:
@@ -901,7 +940,8 @@ class Application(tk.Tk):
             texte += "\n• " + "\n• ".join(problemes)
             if not images:
                 texte += ("\n\nVous pouvez toujours passer par le prompt à copier-coller dans ChatGPT, "
-                          "puis « Charger les zip ».")
+                          "puis « Charger les zip »" + (", ou dessiner avec ComfyUI." if moteur == "chatgpt"
+                                                       else ", ou dessiner avec ChatGPT (abonnement)."))
         return texte
 
     def charger_illustrations(self, parent) -> str | None:
@@ -967,7 +1007,7 @@ class Application(tk.Tk):
             tts.verifier_reglages(self.reglages)
         except tts.ErreurTTS as e:
             if messagebox.askyesno(TITRE_APP, f"{e}\n\nOuvrir les réglages maintenant ?"):
-                self.ouvrir_reglages(2)
+                self.ouvrir_reglages(3)
             return
         tout = indices is None
         indices = list(range(len(self.projet.scenes))) if tout else indices
@@ -1400,17 +1440,20 @@ class AssistantIA(tk.Toplevel):
         self.combo_illus.bind("<<ComboboxSelected>>", lambda e: self._copier_illus(nouveau=False))
         self.b_zip = ttk.Button(illus, text="Charger les zip…", command=self._charger_illus, state="disabled")
         self.b_zip.pack(side="left")
-        self.b_dessin = ttk.Button(illus, text="Dessiner avec ChatGPT (abonnement)", command=self._dessiner,
+        self.b_dessin = ttk.Button(illus, text=libelle_dessin(app.reglages.moteur_images), command=self._dessiner,
                                    state="disabled")
         self.b_dessin.pack(side="left", padx=(6, 0))
+        choix_moteur(illus, app, lambda m: self._arret_dessin is None and self.b_dessin.configure(
+            text=libelle_dessin(m))).pack(side="left", padx=(4, 0))
         self.b_choisir = ttk.Button(illus, text="Choisir les scènes…", command=self.app.illustrations_ia,
                                     state="disabled")
         self.b_choisir.pack(side="left", padx=6)
         ttk.Button(illus, text="Fermer", command=self._fermer).pack(side="right")
         self.lbl_illus = ttk.Label(cadre, foreground="#555", wraplength=820, justify="left",
-                                   text="Disponible une fois les scènes créées. « Dessiner avec ChatGPT » génère "
-                                        "et rattache les images tout seul (Codex, votre abonnement ChatGPT) ; "
-                                        "sinon, copiez le prompt lot par lot dans ChatGPT et chargez le zip renvoyé.")
+                                   text="Disponible une fois les scènes créées. « Dessiner » génère et rattache "
+                                        "les images tout seul : ChatGPT (Codex, votre abonnement) ou ComfyUI (en "
+                                        "local, sur la carte graphique) ; sinon, copiez le prompt lot par lot "
+                                        "dans ChatGPT et chargez le zip renvoyé.")
         self.lbl_illus.grid(row=12, column=0, columnspan=2, sticky="w")
         self._prompts_illus: list[str] = []
         self._arret_dessin: threading.Event | None = None
@@ -1633,7 +1676,7 @@ class AssistantIA(tk.Toplevel):
                                  voix=bool(self.v_voix_auto.get())):
             self._prompts_illus = []
             self._activer_illus()
-            self.lbl_illus.configure(text="Scènes créées. Pour des images sur mesure : « Dessiner avec ChatGPT », "
+            self.lbl_illus.configure(text="Scènes créées. Pour des images sur mesure : « Dessiner » (ChatGPT ou ComfyUI), "
                                           "ou bien « Copier le prompt des illustrations », collez-le dans ChatGPT, "
                                           "puis « Charger les zip ». Sinon, fermez simplement cette fenêtre.")
             self.lift()
@@ -1666,7 +1709,7 @@ class AssistantIA(tk.Toplevel):
         def fin(texte):
             self._arret_dessin = None
             if self.winfo_exists():
-                self.b_dessin.configure(text="Dessiner avec ChatGPT (abonnement)", state="normal")
+                self.b_dessin.configure(text=libelle_dessin(self.app.reglages.moteur_images), state="normal")
                 self.lbl_illus.configure(text=texte)
             else:
                 messagebox.showinfo(TITRE_APP, texte)
@@ -1711,7 +1754,7 @@ class FenetreIllustrations(tk.Toplevel):
         from . import illustrations as I
         super().__init__(app)
         self.app, self.I = app, I
-        self.title("Illustrations sur mesure (ChatGPT…)")
+        self.title("Illustrations sur mesure (ChatGPT, ComfyUI…)")
         self.transient(app)
         self.geometry("940x920")
         self.minsize(780, 680)
@@ -1790,16 +1833,15 @@ class FenetreIllustrations(tk.Toplevel):
         auto = ttk.Frame(cadre)
         auto.grid(row=12, column=0, sticky="ew", pady=(10, 0))
         ttk.Label(auto, text="Sans copier-coller :", style="Titre.TLabel").pack(side="left")
-        self.b_dessin = ttk.Button(auto, text="Dessiner avec ChatGPT (abonnement)", style="Grand.TButton",
+        self.b_dessin = ttk.Button(auto, text=libelle_dessin(app.reglages.moteur_images), style="Grand.TButton",
                                    command=self._dessiner)
         self.b_dessin.pack(side="left", padx=8)
+        choix_moteur(auto, app, self._moteur_change).pack(side="left", padx=(0, 8))
         self.v_manquantes = tk.BooleanVar(value=True)
         ttk.Checkbutton(auto, text="Seulement les scènes cochées encore sans image",
                         variable=self.v_manquantes).pack(side="left")
         self.lbl_dessin = ttk.Label(cadre, foreground="#555", wraplength=900, justify="left",
-                                    text="Codex, connecté à votre abonnement ChatGPT, dessine les scènes cochées une "
-                                         "à une puis les rattache au projet (environ une minute par image). "
-                                         "Aucune clé API.")
+                                    text=self._aide_moteur(app.reglages.moteur_images))
         self.lbl_dessin.grid(row=13, column=0, sticky="w")
         self._arret_dessin: threading.Event | None = None
         self.t_apercu = tk.Text(cadre, height=9, wrap="word", font=("Consolas", 9), state="disabled",
@@ -1827,6 +1869,21 @@ class FenetreIllustrations(tk.Toplevel):
     def _fermer(self):
         self.destroy()  # un dessin en cours continue : son compte rendu s'affichera à la fin
 
+    @staticmethod
+    def _aide_moteur(moteur: str) -> str:
+        if moteur == "comfyui":
+            return ("ComfyUI dessine les scènes cochées en local, sur votre carte graphique (quelques secondes par "
+                    "image une fois le modèle chargé), puis les rattache au projet. Il démarre et s'arrête tout "
+                    "seul. Ses prompts sont rédigés par l'IA choisie dans Réglages IA et voix › ComfyUI, avec son "
+                    "propre style (le « Style commun » ci-dessus sert à ChatGPT).")
+        return ("Codex, connecté à votre abonnement ChatGPT, dessine les scènes cochées une à une puis les "
+                "rattache au projet (environ une minute par image). Aucune clé API.")
+
+    def _moteur_change(self, moteur: str):
+        if self._arret_dessin is None:
+            self.b_dessin.configure(text=libelle_dessin(moteur))
+            self.lbl_dessin.configure(text=self._aide_moteur(moteur))
+
     def _dessiner(self):
         if self._arret_dessin is not None:  # second clic : arrêter
             self._arret_dessin.set()
@@ -1845,7 +1902,7 @@ class FenetreIllustrations(tk.Toplevel):
         def fin(texte):
             self._arret_dessin = None
             if self.winfo_exists():
-                self.b_dessin.configure(text="Dessiner avec ChatGPT (abonnement)", state="normal")
+                self.b_dessin.configure(text=libelle_dessin(self.app.reglages.moteur_images), state="normal")
                 self.lbl_dessin.configure(text=texte)
             else:
                 messagebox.showinfo(TITRE_APP, texte)
@@ -1919,14 +1976,14 @@ class FenetreIllustrations(tk.Toplevel):
 
 
 class FenetreReglages(tk.Toplevel):
-    """Réglages d'Ollama, de Claude et ChatGPT, et de Qwen3-TTS (enregistrés pour tous les projets)."""
+    """Réglages d'Ollama, de Claude et ChatGPT, de ComfyUI et de Qwen3-TTS (enregistrés pour tous les projets)."""
 
     def __init__(self, app: Application, onglet: int = 0):
         super().__init__(app)
         self.app = app
         self.title("Réglages IA et voix")
         self.transient(app)
-        self.geometry("760x600")
+        self.geometry("780x660")
         r = app.reglages
         self.v = {nom: (tk.BooleanVar(value=val) if isinstance(val, bool) else tk.StringVar(value=str(val)))
                   for nom, val in vars(r).items()}
@@ -2004,6 +2061,64 @@ class FenetreReglages(tk.Toplevel):
         self.lbl_codex = ttk.Label(a, text="", foreground="#555", wraplength=640, justify="left")
         ligne(a, "", self.lbl_codex)
 
+        # --- ComfyUI (illustrations en local) -------------------------------------
+        from . import comfyui
+        c = ttk.Frame(carnet, padding=12)
+        carnet.add(c, text="ComfyUI (images locales)")
+        c.columnconfigure(1, weight=1)
+        lignes = 0
+        ttk.Label(c, foreground="#555", wraplength=660, justify="left",
+                  text="ComfyUI dessine les illustrations sur votre carte graphique, sans abonnement : Whiteboard "
+                       "Studio le démarre et l'arrête tout seul. install.bat l'installe avec ses modèles (images, et "
+                       "vidéo pour plus tard) ; un ComfyUI déjà installé, celui de Film Studio par exemple, convient "
+                       "aussi.").grid(row=lignes, column=0, columnspan=2, sticky="w", pady=(0, 8))
+        lignes += 1
+        self.v_moteur = tk.StringVar(value=_cle(MOTEURS_IMAGES, r.moteur_images) or "ChatGPT (abonnement)")
+        ligne(c, "Dessiner avec", ttk.Combobox(c, textvariable=self.v_moteur, values=list(MOTEURS_IMAGES),
+                                                state="readonly", width=22),
+              "Le choix par défaut des boutons « Dessiner » (modifiable aussi dans la fenêtre des illustrations).")
+        cadre_dc = ttk.Frame(c)
+        ttk.Entry(cadre_dc, textvariable=self.v["comfyui_dossier"]).pack(side="left", fill="x", expand=True)
+        ttk.Button(cadre_dc, text="Parcourir…", command=self._choisir_comfyui).pack(side="left", padx=4)
+        ttk.Button(cadre_dc, text="Détecter", command=self._detecter_comfyui).pack(side="left")
+        ttk.Button(cadre_dc, text="Vérifier", command=self._verifier_comfyui).pack(side="left", padx=(4, 0))
+        ligne(c, "Dossier de ComfyUI", cadre_dc, "Le dossier ComfyUI_windows_portable (ou celui qui contient main.py).")
+        self.v_modele_cf = tk.StringVar(value={**{k: m.libelle for k, m in comfyui.MODELES.items()},
+                                               "perso": "Mon workflow (format API)"}.get(r.comfyui_modele, ""))
+        self._modeles_cf = {comfyui.MODELES[k].libelle: k for k in comfyui.MODELES_IMAGES}
+        self._modeles_cf["Mon workflow (format API)"] = "perso"
+        ligne(c, "Modèle d'images", ttk.Combobox(c, textvariable=self.v_modele_cf, values=list(self._modeles_cf),
+                                                 state="readonly", width=28),
+              "Z-Image Turbo : rapide et net, conseillé. « Mon workflow » : un workflow exporté de ComfyUI par "
+              "Workflow › Export (API), avec « {PROMPT} » dans le champ du prompt.")
+        cadre_wf = ttk.Frame(c)
+        ttk.Entry(cadre_wf, textvariable=self.v["comfyui_workflow"]).pack(side="left", fill="x", expand=True)
+        ttk.Button(cadre_wf, text="Parcourir…", command=self._choisir_workflow).pack(side="left", padx=4)
+        ligne(c, "Mon workflow", cadre_wf)
+        self.v_redacteur = tk.StringVar(value=comfyui.LIBELLES_REDACTEURS.get(r.comfyui_redacteur, ""))
+        ligne(c, "Prompts écrits par", ttk.Combobox(c, textvariable=self.v_redacteur, state="readonly",
+                                                    values=list(comfyui.LIBELLES_REDACTEURS.values()), width=36),
+              "Une seule demande pour toutes les images : l'IA décrit en anglais la meilleure image pour chaque "
+              "scène. « Aucun » : l'idée imposée, sinon le titre et la voix off.")
+        cadre_tl = ttk.Frame(c)
+        ttk.Spinbox(cadre_tl, from_=512, to=2048, increment=64, width=6,
+                    textvariable=self.v["comfyui_largeur"]).pack(side="left")
+        ttk.Label(cadre_tl, text=" × ").pack(side="left")
+        ttk.Spinbox(cadre_tl, from_=512, to=2048, increment=64, width=6,
+                    textvariable=self.v["comfyui_hauteur"]).pack(side="left")
+        ttk.Label(cadre_tl, text="   étapes (0 = conseillé)").pack(side="left")
+        ttk.Spinbox(cadre_tl, from_=0, to=50, width=4, textvariable=self.v["comfyui_etapes"]).pack(side="left", padx=4)
+        ligne(c, "Taille des images", cadre_tl)
+        self.t_style_cf = tk.Text(c, height=3, wrap="word", font=("Segoe UI", 9))
+        self.t_style_cf.insert("1.0", r.comfyui_style or comfyui.STYLE_LOCAL_PAR_DEFAUT)
+        ligne(c, "Style (anglais)", self.t_style_cf, "Ajouté à chaque prompt. Effacez pour revenir au style par défaut.")
+        ligne(c, "Options de lancement", ttk.Entry(c, textvariable=self.v["comfyui_options"]),
+              "Avancé, ex. « --lowvram » si la mémoire vidéo manque. Adresse : " + (r.comfyui_url or ""))
+        ligne(c, "", ttk.Checkbutton(c, text="Arrêter ComfyUI après les images (libère la carte graphique)",
+                                     variable=self.v["comfyui_arreter_apres"]))
+        self.lbl_comfyui = ttk.Label(c, text="", foreground="#555", wraplength=660, justify="left")
+        ligne(c, "", self.lbl_comfyui)
+
         # --- Qwen3-TTS ------------------------------------------------------
         t = ttk.Frame(carnet, padding=12)
         carnet.add(t, text="Qwen3-TTS (voix off)")
@@ -2075,6 +2190,12 @@ class FenetreReglages(tk.Toplevel):
             except (ValueError, tk.TclError):
                 val = defaut
             setattr(r, nom, val)
+        from . import comfyui
+        r.moteur_images = MOTEURS_IMAGES.get(self.v_moteur.get(), "chatgpt")
+        r.comfyui_modele = self._modeles_cf.get(self.v_modele_cf.get(), "z-image-turbo")
+        r.comfyui_redacteur = _cle(comfyui.LIBELLES_REDACTEURS, self.v_redacteur.get()) or "aucun"
+        style = self.t_style_cf.get("1.0", "end").strip()
+        r.comfyui_style = "" if style == comfyui.STYLE_LOCAL_PAR_DEFAUT else style
         return r
 
     def _enregistrer(self):
@@ -2106,6 +2227,38 @@ class FenetreReglages(tk.Toplevel):
         f = filedialog.askopenfilename(parent=self, title=f"Programme « {nom} »", filetypes=types)
         if f:
             self.v[cle].set(f)
+
+    def _choisir_comfyui(self):
+        d = filedialog.askdirectory(parent=self, title="Dossier de ComfyUI (ComfyUI_windows_portable…)")
+        if d:
+            self.v["comfyui_dossier"].set(d)
+            self._verifier_comfyui()
+
+    def _choisir_workflow(self):
+        f = filedialog.askopenfilename(parent=self, title="Workflow ComfyUI au format API",
+                                       filetypes=[("Workflow API", "*.json"), ("Tous", "*.*")])
+        if f:
+            self.v["comfyui_workflow"].set(f)
+            self.v_modele_cf.set("Mon workflow (format API)")
+
+    def _detecter_comfyui(self):
+        from . import comfyui
+        self.lbl_comfyui.configure(text="Recherche de ComfyUI…", foreground="#555")
+        r = self._lire_valeurs()  # lu ici : Tkinter ne se lit pas depuis un autre fil
+
+        def chercher():
+            trouves = comfyui.detecter(r)
+            if not trouves:
+                raise RuntimeError("Aucun ComfyUI trouvé aux endroits habituels : utilisez « Parcourir… », ou "
+                                   "relancez install.bat pour l'installer.")
+            return trouves
+        self._en_tache(chercher, "comfyui_detecte")
+
+    def _verifier_comfyui(self):
+        from . import comfyui
+        r = self._lire_valeurs()
+        self.lbl_comfyui.configure(text="Vérification de ComfyUI…", foreground="#555")
+        self._en_tache(lambda: comfyui.verifier(r), "comfyui")
 
     def _verifier_claude(self):
         from .forfait import verifier_claude
@@ -2164,6 +2317,16 @@ class FenetreReglages(tk.Toplevel):
                         self.lbl_ollama.configure(text=res)
                 elif cle == "tts":
                     self.lbl_tts.configure(text=res)
+                elif cle == "comfyui":
+                    self.lbl_comfyui.configure(text=("✓ " if ok else "✗ ") + str(res),
+                                               foreground="#2e7d32" if ok else "#b00020")
+                elif cle == "comfyui_detecte":
+                    if ok:
+                        self.v["comfyui_dossier"].set(str(res[0].racine))
+                        autres = "".join(f"\n  aussi : {i.racine}" for i in res[1:])
+                        self.lbl_comfyui.configure(text=f"✓ Trouvé : {res[0].racine}{autres}", foreground="#2e7d32")
+                    else:
+                        self.lbl_comfyui.configure(text=f"✗ {res}", foreground="#b00020")
                 elif cle in ("claude", "codex"):
                     etiquette = self.lbl_claude if cle == "claude" else self.lbl_codex
                     etiquette.configure(text=("✓ " if ok else "✗ ") + str(res),

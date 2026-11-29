@@ -11,7 +11,7 @@ Créez des vidéos explicatives « main qui dessine » (*whiteboard animation*) 
 - **Sous-titres incrustés** : la narration s'affiche par groupes de mots, au choix en « karaoké » (le mot prononcé passe en couleur) ; un fichier `.srt` est écrit à côté de la vidéo.
 - **Bande-son soignée** : musique atténuée sous la voix, niveau normalisé à −14 LUFS (la référence YouTube).
 - **Prêt à publier** : miniature en un clic (PNG, 1280 × 720 ou 1080 × 1920) et fiche de publication écrite à côté du MP4 : titres proposés par l'IA, description, chapitres horodatés, hashtags, commentaire à épingler, accroches alternatives à tester.
-- **Illustrations sur mesure** (facultatif) : **ChatGPT dessine une image pour chaque scène et l'appli la rattache toute seule** (votre abonnement ChatGPT, sans clé API) ; ou bien un prompt à copier-coller dans ChatGPT, par lots de 10, dont le zip se charge ensuite.
+- **Illustrations sur mesure** (facultatif) : **une image dessinée pour chaque scène et rattachée toute seule**, au choix par **ChatGPT** (votre abonnement, sans clé API) ou par **ComfyUI en local** (Z-Image Turbo ou FLUX.2 Klein, sur votre carte graphique, sans abonnement) ; ou bien un prompt à copier-coller dans ChatGPT, par lots de 10, dont le zip se charge ensuite.
 - **Voix off Qwen3-TTS intégrée** : les narrations sont lues par votre voix clonée (ou une voix prédéfinie), puis rattachées aux scènes automatiquement.
 - **Scènes prédéfinies** : titre de chapitre, liste à puces, étapes reliées par des flèches, comparaison, chiffre clé, citation, fin de vidéo. Il suffit de remplir le texte.
 - **Images vectorielles (SVG)** : la main suit exactement chaque tracé du fichier, puis les couleurs (aplats et dégradés simplifiés) apparaissent.
@@ -49,6 +49,12 @@ Il vérifie enfin, si vous le souhaitez, les deux outils qui permettent d'utilis
 | **Codex** (ChatGPT) | dessiner les illustrations | propose de l'installer (`npm`, et Node.js via `winget` si besoin) | lance `codex login` (connexion ChatGPT dans le navigateur) |
 
 Chaque vérification se relance à tout moment : relancez `install.bat`, ou **Réglages IA et voix… → Claude et ChatGPT → Vérifier**.
+
+L'étape 6, facultative elle aussi, prépare **ComfyUI** pour dessiner les illustrations en local :
+
+- un ComfyUI déjà présent (celui de Film Studio, par exemple) est détecté et proposé : ses modèles sont partagés et rien n'est téléchargé deux fois ; sinon, la version portable officielle pour cartes NVIDIA est téléchargée et décompressée (7-Zip est installé par `winget` au besoin) ;
+- les modèles sont proposés un par un, avec leur taille : **Z-Image Turbo** (images, 21 Go, conseillé), **FLUX.2 Klein 4B** (images, 8 Go de plus, encodeur de texte partagé) et **LTX-2.5** (vidéo avec son, 40 Go, pour une future fonction vidéo) ; LTX-2.5 demande d'accepter sa licence sur Hugging Face et un jeton de lecture ;
+- les téléchargements interrompus **reprennent** là où ils s'étaient arrêtés : relancez simplement `install.bat`, ou `.venv\Scripts\python -m whiteboard comfyui installer`.
 
 Ensuite, lancez l'application avec le raccourci ou **`lancer.bat`**.
 
@@ -128,13 +134,17 @@ Tout se fait depuis l'**Assistant IA**, étape 4, une fois les scènes créées.
 
 **Automatiquement, avec votre abonnement ChatGPT** : cliquez sur **Dessiner avec ChatGPT (abonnement)**. Pour chaque scène « Image et texte » ou « Titre de chapitre » encore sans illustration, l'appli confie à Codex un prompt d'une image (même contenu et même style que ci-dessous) ; Codex la dessine avec ChatGPT Images et l'enregistre, puis l'appli la range et la rattache à sa scène. Comptez environ une minute par image ; le bouton devient **Arrêter le dessin** (les images déjà faites sont gardées). Si une image échoue, les suivantes sont quand même tentées ; si Codex n'est pas connecté ou que la limite de l'abonnement est atteinte, l'appli s'arrête et le dit. La génération d'images consomme vite le quota de Codex : pour une longue vidéo, faites-la en plusieurs fois, ou terminez par copier-coller.
 
+**En local, avec ComfyUI** : choisissez **ComfyUI (local)** dans la liste à côté du bouton, qui devient **Dessiner avec ComfyUI (local)**. L'appli démarre ComfyUI (s'il ne tourne pas déjà), lui envoie un workflow par image, récupère les images et les rattache, puis arrête ComfyUI pour rendre la carte graphique à Qwen3-TTS. Avant de démarrer ComfyUI, une seule demande à **Claude** (abonnement) ou à **Ollama** rédige, en anglais, la description de la meilleure image pour chaque scène (à partir du texte, de la voix off et de l'idée imposée) ; le style tableau blanc est ajouté à chaque prompt. Sans rédacteur, ou s'il échoue, le prompt reprend l'idée imposée, sinon le titre et la voix off. Une fois le modèle chargé, comptez quelques secondes par image avec Z-Image Turbo.
+
+**Réglages IA et voix… → ComfyUI (images locales)** : moteur par défaut, dossier de ComfyUI (boutons **Détecter** et **Vérifier**), modèle (Z-Image Turbo, FLUX.2 Klein, ou **votre propre workflow** exporté par *Workflow › Export (API)*, avec `{PROMPT}` dans le champ du prompt et, si besoin, `{LARGEUR}`, `{HAUTEUR}`, `{GRAINE}`), qui rédige les prompts, taille des images, nombre d'étapes, style (en anglais), options de lancement (`--lowvram`…) et arrêt de ComfyUI après les images. Le journal de ComfyUI est dans `%APPDATA%\WhiteboardStudio\comfyui.log`.
+
 **Par copier-coller** :
 
 1. **Copier le prompt des illustrations** : l'appli prépare un prompt par lot de 10 images au plus, pour les scènes « Image et texte » et « Titre de chapitre ». Pour chaque image, il donne le sujet de la vidéo, le texte à l'écran et la voix off de la scène, un style commun adapté au tableau blanc (traits noirs nets, couleurs en aplats, fond blanc, sans texte) et un nom de fichier imposé (`illus_01.png`…). S'il y a plusieurs lots, choisissez le suivant dans la liste.
 2. Collez-le dans ChatGPT, qui conçoit et génère les images puis propose un zip.
 3. **Charger les zip** (plusieurs à la fois si besoin) : les images sont rangées dans `nom-du-projet_illustrations/` et rattachées à leur scène, même si vous avez réordonné les scènes entre-temps. Une image au nom imprévu est rattachée dans l'ordre et signalée ; des images isolées sont aussi acceptées.
 
-**Choisir les scènes…** (ou **Illustrations sur mesure** dans la fenêtre principale) ouvre la version détaillée : cocher d'autres scènes (listes, chiffres clés), imposer une idée d'image pour une scène, modifier le sujet ou le style, voir le prompt avant de le copier, **Dessiner avec ChatGPT** les scènes cochées (seulement celles encore sans image, ou toutes pour les refaire), et **Revenir aux visuels d'origine**.
+**Choisir les scènes…** (ou **Illustrations sur mesure** dans la fenêtre principale) ouvre la version détaillée : cocher d'autres scènes (listes, chiffres clés), imposer une idée d'image pour une scène, modifier le sujet ou le style, voir le prompt avant de le copier, **Dessiner** les scènes cochées avec ChatGPT ou ComfyUI (seulement celles encore sans image, ou toutes pour les refaire), et **Revenir aux visuels d'origine**.
 
 ![Illustrations](docs/illustrations.png)
 
@@ -297,6 +307,13 @@ Utile pour automatiser la production :
 .venv\Scripts\python -m whiteboard dessiner mon-projet.json             # scènes encore sans illustration
 .venv\Scripts\python -m whiteboard dessiner mon-projet.json --scenes 2,5 --toutes
 
+# ComfyUI en local
+.venv\Scripts\python -m whiteboard comfyui installer                  # ComfyUI et modèles (questions)
+.venv\Scripts\python -m whiteboard comfyui installer --modeles z-image-turbo,ltx-2.5 --jeton hf_xxx
+.venv\Scripts\python -m whiteboard comfyui verifier                   # dossier, modèles présents
+.venv\Scripts\python -m whiteboard comfyui essai                      # une image d'essai
+.venv\Scripts\python -m whiteboard dessiner mon-projet.json --moteur comfyui
+
 # Ollama et Qwen3-TTS (réglages de l'interface)
 .venv\Scripts\python -m whiteboard ollama article.txt --duree 3 -o mon-projet.json
 .venv\Scripts\python -m whiteboard tts mon-projet.json            # seulement les voix nouvelles ou modifiées
@@ -365,6 +382,7 @@ Les vidéos (`*.mp4`) et l'environnement `.venv` sont exclus du dépôt. Les tes
 | `whiteboard/ia.py` | prompt, import de la réponse d'IA, narrations et voix off |
 | `whiteboard/ollama.py` | client Ollama (flux continu, JSON, sans réflexion) |
 | `whiteboard/forfait.py` | Claude Code et Codex par abonnement (scénario, illustrations, vérifications) |
+| `whiteboard/comfyui.py` | ComfyUI en local : installation, modèles, démarrage/arrêt, workflows, illustrations |
 | `whiteboard/tts.py`, `tts_worker.py` | pilotage de Qwen3-TTS dans son propre environnement |
 | `whiteboard/config.py` | réglages enregistrés (`%APPDATA%\WhiteboardStudio\config.json`) |
 | `whiteboard/rendu.py` | mise en page (zone sûre 9:16), rythmes, animation, export |

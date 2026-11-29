@@ -21,3 +21,9 @@ mes-projets/
 *.mp3
 *.m4a
 projets/
+
+# ComfyUI et ses modèles, s'ils sont installés dans le dossier de l'appli
+ComfyUI_windows_portable/
+*.7z
+*.part
+*.safetensors

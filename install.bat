@@ -18,7 +18,7 @@ if not defined PY (
     python -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" >nul 2>nul && set "PY=python"
 )
 if not defined PY (
-    echo [1/5] Python introuvable : installation de Python 3.12 avec winget...
+    echo [1/6] Python introuvable : installation de Python 3.12 avec winget...
     where winget >nul 2>nul
     if errorlevel 1 goto :sans_winget
     winget install -e --id Python.Python.3.12 --scope user --silent --accept-package-agreements --accept-source-agreements
@@ -29,24 +29,24 @@ if not defined PY (
     )
 )
 if not defined PY goto :sans_winget
-echo [1/5] Python trouve :
+echo [1/6] Python trouve :
 %PY% --version
 
 rem ---------------------------------------------------------------
 rem 2. Environnement isole (.venv) pour ne rien toucher au systeme
 rem ---------------------------------------------------------------
 if not exist ".venv\Scripts\python.exe" (
-    echo [2/5] Creation de l'environnement .venv...
+    echo [2/6] Creation de l'environnement .venv...
     %PY% -m venv .venv
     if errorlevel 1 goto :erreur
 ) else (
-    echo [2/5] Environnement .venv deja present.
+    echo [2/6] Environnement .venv deja present.
 )
 
 rem ---------------------------------------------------------------
 rem 3. Dependances (numpy, OpenCV, Pillow, ffmpeg)
 rem ---------------------------------------------------------------
-echo [3/5] Installation des dependances (quelques minutes la premiere fois)...
+echo [3/6] Installation des dependances (quelques minutes la premiere fois)...
 ".venv\Scripts\python.exe" -m pip install --upgrade pip --disable-pip-version-check -q
 ".venv\Scripts\python.exe" -m pip install -r requirements.txt --disable-pip-version-check -q
 if errorlevel 1 goto :erreur
@@ -56,7 +56,7 @@ if errorlevel 1 goto :erreur
 rem ---------------------------------------------------------------
 rem 4. Raccourcis sur le Bureau et dans le menu Demarrer
 rem ---------------------------------------------------------------
-echo [4/5] Creation des raccourcis...
+echo [4/6] Creation des raccourcis...
 set "DOSSIER=%~dp0"
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$d = $env:DOSSIER; $w = New-Object -ComObject WScript.Shell;" ^
@@ -73,12 +73,22 @@ rem ---------------------------------------------------------------
 rem 5. Claude et ChatGPT avec l'abonnement (facultatif, sans cle API)
 rem ---------------------------------------------------------------
 echo.
-echo [5/5] Claude et ChatGPT avec votre abonnement (facultatif, sans cle API)
+echo [5/6] Claude et ChatGPT avec votre abonnement (facultatif, sans cle API)
 echo       - Claude Code redige les scenarios (abonnement Claude Pro ou Max)
 echo       - Codex dessine les illustrations (abonnement ChatGPT)
 chcp 65001 >nul
 call :claude_code
 call :codex
+
+rem ---------------------------------------------------------------
+rem 6. ComfyUI : illustrations dessinees en local (facultatif)
+rem ---------------------------------------------------------------
+echo.
+echo [6/6] ComfyUI : illustrations dessinees en local, sur la carte graphique (facultatif)
+echo       - sans abonnement : Z-Image Turbo ou FLUX.2 Klein, demarre et arrete tout seul
+echo       - un ComfyUI deja installe (Film Studio...) peut etre reutilise
+echo       - les modeles video (LTX-2.5) peuvent etre telecharges des maintenant, pour plus tard
+call :comfyui
 
 echo.
 echo  Installation terminee !
@@ -178,6 +188,18 @@ exit /b 0
 
 :codex_ignore
 echo   Sans Codex, le prompt des illustrations a copier-coller dans ChatGPT reste disponible.
+exit /b 0
+
+:comfyui
+echo.
+choice /c ON /n /m "  Installer ou configurer ComfyUI et ses modeles ? [O/N] "
+if errorlevel 2 goto :comfyui_ignore
+".venv\Scripts\python.exe" -m whiteboard comfyui installer
+if errorlevel 20 echo   ComfyUI n'est pas complet : relancez install.bat plus tard, les telechargements reprendront.
+exit /b 0
+
+:comfyui_ignore
+echo   Sans ComfyUI, les illustrations restent possibles avec ChatGPT (abonnement ou copier-coller).
 exit /b 0
 
 :sans_winget

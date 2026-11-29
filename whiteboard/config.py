@@ -1,4 +1,4 @@
-"""Réglages de l'utilisateur (Ollama, Claude, ChatGPT, Qwen3-TTS), communs à tous les projets."""
+"""Réglages de l'utilisateur (Ollama, Claude, ChatGPT, ComfyUI, Qwen3-TTS), communs à tous les projets."""
 from __future__ import annotations
 
 import json
@@ -52,6 +52,19 @@ class Reglages:
     voix_auto: bool = True                 # Assistant IA : voix off générées dès la création des scènes
     # --- Illustrations générées par une IA d'images -----------------------------
     style_illustrations: str = ""          # vide = style par défaut (illustrations.STYLE_PAR_DEFAUT)
+    moteur_images: str = "chatgpt"         # « chatgpt » (Codex, abonnement) ou « comfyui » (local)
+    # --- ComfyUI (illustrations dessinées en local) ------------------------------
+    comfyui_dossier: str = ""              # dossier de ComfyUI (portable ou non) ; vide = non installé
+    comfyui_url: str = "http://127.0.0.1:8188"
+    comfyui_modele: str = "z-image-turbo"  # « z-image-turbo », « flux2-klein-4b » ou « perso »
+    comfyui_workflow: str = ""             # workflow personnalisé, exporté au format API
+    comfyui_style: str = ""                # vide = comfyui.STYLE_LOCAL_PAR_DEFAUT (en anglais)
+    comfyui_redacteur: str = "claude"      # qui écrit les prompts d'images : « claude », « ollama », « aucun »
+    comfyui_largeur: int = 1024
+    comfyui_hauteur: int = 1024
+    comfyui_etapes: int = 0                # 0 = valeur conseillée du modèle (8 pour Z-Image, 4 pour Klein)
+    comfyui_options: str = ""              # options de lancement de ComfyUI, ex. « --lowvram »
+    comfyui_arreter_apres: bool = True     # arrêter ComfyUI (ou vider sa mémoire vidéo) après les images
     # --- Claude et ChatGPT avec l'abonnement (sans clé API) ----------------------
     claude_commande: str = ""              # chemin de claude.exe (vide = recherche automatique)
     claude_modele: str = ""                # « sonnet », « opus »… (vide = modèle par défaut de Claude Code)

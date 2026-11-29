@@ -14,8 +14,11 @@
     python -m whiteboard illustrations projet.json   → prompts d'images pour ChatGPT (lots de 10)
     python -m whiteboard images projet.json lot1.zip lot2.zip  → rattache les images aux scènes
     python -m whiteboard dessiner projet.json  → illustrations dessinées par ChatGPT (Codex, abonnement)
+    python -m whiteboard dessiner projet.json --moteur comfyui  → … ou par ComfyUI, en local
+    python -m whiteboard comfyui installer     → installe ComfyUI et télécharge ses modèles (images, vidéo)
+    python -m whiteboard comfyui verifier      → ComfyUI et ses modèles sont-ils en place ?
     python -m whiteboard verifier-ia           → Claude Code et Codex sont-ils installés et connectés ?
-(Ollama, Claude, Codex et Qwen3-TTS utilisent les réglages enregistrés depuis l'interface.)
+(Ollama, Claude, Codex, ComfyUI et Qwen3-TTS utilisent les réglages enregistrés depuis l'interface.)
 """
 from __future__ import annotations
 
@@ -109,6 +112,15 @@ def main(argv: list[str] | None = None) -> int:
     de.add_argument("projet")
     de.add_argument("--scenes", help="numéros des scènes (défaut : scènes « image et texte » et titres)")
     de.add_argument("--toutes", action="store_true", help="redessiner aussi les scènes déjà illustrées")
+    de.add_argument("--moteur", choices=["chatgpt", "comfyui"], help="défaut : celui des réglages")
+
+    cf = sous.add_parser("comfyui", help="installer ou vérifier ComfyUI (illustrations en local)")
+    cf.add_argument("action", choices=["installer", "verifier", "essai"])
+    cf.add_argument("--dossier", help="installer : ComfyUI existant, ou dossier où l'installer")
+    cf.add_argument("--modeles", help="installer : liste séparée par des virgules (z-image-turbo,flux2-klein-4b,"
+                                      "ltx-2.5) ; sans cette option, les questions sont posées")
+    cf.add_argument("--jeton", default="", help="jeton Hugging Face (modèles à accès restreint, ex. LTX-2.5)")
+    cf.add_argument("--par-defaut", action="store_true", help="installer : ComfyUI devient le moteur par défaut")
 
     vi = sous.add_parser("verifier-ia", help="vérifier Claude Code et Codex (installés, connectés)")
     vi.add_argument("--outil", choices=["claude", "codex", "tous"], default="tous")
@@ -239,6 +251,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.commande == "dessiner":
         from . import illustrations as I
         from .config import Reglages
+        from . import comfyui
         from .forfait import Demande, generer_illustrations
         sys.stdout.reconfigure(encoding="utf-8")
         chemin = Path(args.projet)
@@ -256,9 +269,15 @@ def main(argv: list[str] | None = None) -> int:
         if not demandes:
             print("Aucune scène à illustrer (déjà faites ? utilisez --toutes ou --scenes 2,4,…).")
             return 0
-        a_faire = [Demande(d.cle, f"scène {d.index + 1}", I.prompt_image(p, d, r.style_illustrations))
-                   for d in demandes]
-        images, problemes = generer_illustrations(a_faire, dossier, r, lambda m: print(f"\r{m:<70}", end=""))
+        moteur = args.moteur or r.moteur_images
+        if moteur == "comfyui":
+            a_faire = comfyui.plan_prompts(p, demandes, r.comfyui_style)
+            generer = comfyui.generer_illustrations
+        else:
+            a_faire = [Demande(d.cle, f"scène {d.index + 1}", I.prompt_image(p, d, r.style_illustrations))
+                       for d in demandes]
+            generer = generer_illustrations
+        images, problemes = generer(a_faire, dossier, r, lambda m: print(f"\r{m:<70}", end=""))
         print()
         if images:
             res = I.charger(p, images, dossier)
@@ -267,8 +286,39 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  scène {i + 1} ← {Path(f).name}")
         for pb in problemes:
             print("  •", pb)
-        print(f"{len(images)} illustration(s) sur {len(a_faire)} ; projet enregistré.")
+        print(f"{len(images)} illustration(s) sur {len(demandes)} ; projet enregistré.")
         return 0 if images or not problemes else 2
+
+    if args.commande == "comfyui":
+        from . import comfyui
+        from .config import Reglages
+        from .forfait import Demande, ErreurForfait
+        sys.stdout.reconfigure(encoding="utf-8")
+        r = Reglages.charger()
+        if args.action == "installer":
+            choix = comfyui.Choix(dossier=args.dossier or "", jeton=args.jeton,
+                                  modeles=[m.strip() for m in (args.modeles or "").split(",") if m.strip()],
+                                  moteur_par_defaut=True if args.par_defaut else None)
+            return comfyui.installer_interactif(r, choix, questions=not args.modeles)
+        if args.action == "verifier":
+            try:
+                print(comfyui.verifier(r))
+            except ErreurForfait as e:
+                print(e)
+                return 20
+            return 0
+        # essai : une image d'essai, à côté du dossier de configuration
+        sortie = comfyui.JOURNAL.parent / "essai_comfyui"
+        prompt = comfyui.prompt_final("A friendly lighthouse on a small rocky island, a seagull flying nearby",
+                                      r.comfyui_style)
+        images, problemes = comfyui.generer_illustrations([Demande("essai", "essai", prompt)], sortie, r,
+                                                          lambda m: print(f"\r{m:<70}", end=""))
+        print()
+        for pb in problemes:
+            print("  •", pb)
+        if images:
+            print(f"Image d'essai : {images[0]}")
+        return 0 if images else 20
 
     if args.commande == "verifier-ia":
         from .config import Reglages
