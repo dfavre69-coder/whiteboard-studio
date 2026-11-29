@@ -57,6 +57,7 @@ class Reglages:
     moteur_images: str = "chatgpt"         # « chatgpt » (Codex, abonnement) ou « comfyui » (local)
     # --- ComfyUI (illustrations dessinées en local) ------------------------------
     comfyui_dossier: str = ""              # dossier de ComfyUI (portable ou non) ; vide = non installé
+    comfyui_python: str = ""               # python.exe qui lance ComfyUI (vide = recherche automatique)
     comfyui_url: str = "http://127.0.0.1:8188"
     comfyui_modele: str = "z-image-turbo"  # « z-image-turbo », « flux2-klein-4b » ou « perso »
     comfyui_workflow: str = ""             # workflow personnalisé, exporté au format API

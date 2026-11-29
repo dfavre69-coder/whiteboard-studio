@@ -129,13 +129,131 @@ class Installation:
         return self.comfy / "models"
 
 
-def _python_de(comfy: Path, racine: Path) -> Path | None:
+NOMS_ENVS = (".venv", "venv", "env", ".env", "venv_comfyui", "comfyui_env", "comfy_env", "python_env")
+
+
+def _exe(dossier: Path) -> list[Path]:
+    """python.exe d'un dossier d'environnement (venv) ou d'un Python embarqué."""
+    if sys.platform == "win32":
+        return [dossier / "Scripts" / "python.exe", dossier / "python.exe"]
+    return [dossier / "bin" / "python", dossier / "bin" / "python3", dossier / "python"]
+
+
+def _pythons_des_lanceurs(dossiers: list[Path]) -> list[Path]:
+    """Le Python que lancent les scripts de démarrage (run_nvidia_gpu.bat, lancer_comfyui.bat…)."""
+    trouves: list[Path] = []
+    for d in dossiers:
+        try:
+            scripts = [f for f in d.iterdir() if f.suffix.lower() in (".bat", ".cmd", ".ps1", ".sh")][:40]
+        except OSError:
+            continue
+        for f in scripts:
+            try:
+                texte = f.read_text(encoding="utf-8", errors="replace")[:20000]
+            except OSError:
+                continue
+            if "main.py" not in texte and "comfy" not in texte.lower():
+                continue
+            texte = re.sub(r"%~dp0\\?|\$PSScriptRoot[\\/]?", lambda m: str(f.parent) + "\\", texte, flags=re.I)
+            texte = os.path.expandvars(texte)  # %USERPROFILE%, %LOCALAPPDATA%…
+            for m in re.finditer(r'"([^"\r\n]*?python[w3]?(?:\.exe)?)"|(\S*?python[w3]?\.exe)', texte, flags=re.I):
+                brut = (m.group(1) or m.group(2)).replace("\\", "/")
+                chemin = Path(brut) if Path(brut).is_absolute() else f.parent / brut
+                trouves.append(chemin)
+            # « call venv\Scripts\activate » puis « python main.py »
+            for m in re.finditer(r"([^\s\"']*?)[\\/](?:Scripts|bin)[\\/]activate", texte, flags=re.I):
+                base = m.group(1).replace("\\", "/")
+                env = Path(base) if Path(base).is_absolute() else f.parent / base
+                trouves += _exe(env)
+    return trouves
+
+
+def candidats_python(comfy: Path, impose: str = "") -> list[Path]:
+    """Tous les Python plausibles pour ce ComfyUI, du plus sûr au moins sûr (sans doublons)."""
     win = sys.platform == "win32"
-    candidats = [racine / "python_embeded" / ("python.exe" if win else "python")]
-    for env in (".venv", "venv", "env"):
-        for base in (comfy, racine):
-            candidats.append(base / env / ("Scripts/python.exe" if win else "bin/python"))
-    return next((p for p in candidats if p.is_file()), None)
+    parent = comfy.parent
+    bases = [comfy, parent, parent.parent]
+    candidats: list[Path] = []
+    if impose.strip():
+        candidats.append(Path(impose.strip().strip('"')))
+    candidats.append(parent / "python_embeded" / ("python.exe" if win else "python"))
+    candidats += _pythons_des_lanceurs([comfy, parent])
+    for base in bases:
+        for nom in NOMS_ENVS + ("python", "python_embeded", "python312", "python311", "python313"):
+            candidats += _exe(base / nom)
+    # Tout dossier d'environnement voisin de ComfyUI (pyvenv.cfg = c'est un venv)
+    for base in (comfy, parent):
+        try:
+            for d in base.iterdir():
+                if d.is_dir() and (d / "pyvenv.cfg").is_file():
+                    candidats += _exe(d)
+        except OSError:
+            continue
+    # En dernier recours : les environnements des dossiers voisins (une appli qui a installé ComfyUI
+    # dans son propre environnement, comme Film Studio) ; ils devront contenir ComfyUI (voir lointains)
+    for d in _voisins(parent):
+        candidats += _exe(d)
+    vus, uniques = set(), []
+    for c in candidats:
+        try:
+            cle = str(c.resolve()).lower()
+        except OSError:
+            continue
+        if cle not in vus and c.is_file():
+            vus.add(cle)
+            uniques.append(c)
+    return uniques
+
+
+def _voisins(parent: Path) -> list[Path]:
+    """Environnements Python (venv) des dossiers voisins de celui de ComfyUI, un niveau plus bas."""
+    trouves = []
+    try:
+        for appli in list(parent.parent.iterdir())[:60]:
+            if not appli.is_dir() or appli == parent:
+                continue
+            for nom in NOMS_ENVS:
+                if (appli / nom / "pyvenv.cfg").is_file():
+                    trouves.append(appli / nom)
+    except OSError:
+        pass
+    return trouves
+
+
+def _python_de(comfy: Path, racine: Path, impose: str = "") -> Path | None:
+    trouves = candidats_python(comfy, impose)
+    return trouves[0] if trouves else None
+
+
+_VALIDES: dict[str, bool] = {}
+
+
+def python_valide(python: Path, strict: bool = False) -> bool:
+    """Ce Python a-t-il de quoi faire tourner ComfyUI ? Résultat gardé en mémoire.
+
+    `strict` (environnements d'autres applis) : il doit aussi avoir l'interface de ComfyUI installée,
+    pour ne pas prendre par erreur l'environnement de Qwen3-TTS, qui a lui aussi torch."""
+    modules = "torch, aiohttp, yaml, safetensors" + (", comfyui_frontend_package" if strict else "")
+    cle = f"{str(python).lower()}|{strict}"
+    if cle not in _VALIDES:
+        try:
+            r = subprocess.run([str(python), "-c", f"import {modules}"], capture_output=True, timeout=180,
+                               creationflags=0x08000000 if sys.platform == "win32" else 0)
+            _VALIDES[cle] = r.returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            _VALIDES[cle] = False
+    return _VALIDES[cle]
+
+
+def choisir_python(inst: "Installation", impose: str = "") -> Path | None:
+    """Le premier candidat qui sait vraiment lancer ComfyUI ; un Python imposé est pris tel quel."""
+    if impose.strip() and Path(impose.strip().strip('"')).is_file():
+        return Path(impose.strip().strip('"'))
+    lointains = {str(e).lower() for d in _voisins(inst.comfy.parent) for e in _exe(d)}
+    for c in candidats_python(inst.comfy):
+        if python_valide(c, strict=str(c).lower() in lointains):
+            return c
+    return None
 
 
 def installation(dossier: str | Path | None) -> Installation | None:
@@ -241,12 +359,20 @@ class Serveur:
             raise ErreurForfait(
                 "ComfyUI est introuvable. Relancez install.bat (il propose de l'installer avec ses modèles), ou "
                 "indiquez son dossier dans Réglages IA et voix › ComfyUI.", bloquante=True)
-        if inst.python is None:
-            raise ErreurForfait(f"Impossible de trouver le Python de ComfyUI dans {inst.racine} (python_embeded, "
-                                ".venv ou venv).", bloquante=True)
+        if etat:
+            etat("Recherche du Python de ComfyUI…")
+        python = choisir_python(inst, self.reglages.comfyui_python)
+        if python is None:
+            essayes = candidats_python(inst.comfy)
+            raise ErreurForfait(
+                f"Impossible de trouver le Python qui fait tourner ComfyUI ({inst.comfy})."
+                + (" Essayés sans succès (torch ou aiohttp absent) : " + ", ".join(str(p) for p in essayes[:5])
+                   if essayes else " Aucun python_embeded, venv ou script de lancement trouvé à côté de lui.")
+                + "\n\nIndiquez son python.exe dans Réglages IA et voix › ComfyUI › « Python de ComfyUI » "
+                  "(celui qu'utilise votre raccourci ou votre .bat de lancement).", bloquante=True)
         port = urllib.parse.urlparse(self.url).port or 8188
         hote = urllib.parse.urlparse(self.url).hostname or "127.0.0.1"
-        cmd = [str(inst.python), "-s", str(inst.comfy / "main.py"), "--listen", hote, "--port", str(port),
+        cmd = [str(python), "-s", str(inst.comfy / "main.py"), "--listen", hote, "--port", str(port),
                "--disable-auto-launch"]
         if inst.portable:
             cmd.append("--windows-standalone-build")
@@ -254,7 +380,7 @@ class Serveur:
         JOURNAL.parent.mkdir(parents=True, exist_ok=True)
         self._journal = open(JOURNAL, "w", encoding="utf-8", errors="replace")
         drapeaux = 0x08000000 if sys.platform == "win32" else 0  # CREATE_NO_WINDOW : pas de console noire
-        self.proc = subprocess.Popen(cmd, cwd=str(inst.racine), stdout=self._journal, stderr=subprocess.STDOUT,
+        self.proc = subprocess.Popen(cmd, cwd=str(inst.racine if inst.portable else inst.comfy), stdout=self._journal, stderr=subprocess.STDOUT,
                                      stdin=subprocess.DEVNULL, creationflags=drapeaux)
         debut = time.monotonic()
         while not self.repond():
@@ -713,8 +839,10 @@ def verifier(reglages: Reglages) -> str:
             raise ErreurForfait("ComfyUI introuvable : indiquez son dossier ou lancez l'installation.",
                                 bloquante=True)
     else:
-        lignes.append(f"ComfyUI trouvé : {inst.racine}" + (" (portable)" if inst.portable else "")
-                      + ("" if inst.python else " — Python introuvable !"))
+        python = choisir_python(inst, reglages.comfyui_python)
+        lignes.append(f"ComfyUI trouvé : {inst.comfy}" + (" (portable)" if inst.portable else ""))
+        lignes.append(f"  Python : {python}" if python else
+                      "  Python introuvable : indiquez le python.exe de ComfyUI dans le champ « Python de ComfyUI ».")
         for cle, m in MODELES.items():
             manque = modeles_presents(inst, cle)
             etat_m = "complet" if not manque else ("absent" if len(manque) == len(m.fichiers)
@@ -935,6 +1063,19 @@ def installer_interactif(reglages: Reglages, choix: Choix | None = None, questio
     if choix.mise_a_jour:
         print("  Mise à jour de ComfyUI…")
         mettre_a_jour(inst)
+    print("  Recherche du Python de ComfyUI (quelques secondes)…")
+    python = choisir_python(inst, reglages.comfyui_python)
+    if python is None and questions:
+        print("  Le Python qui fait tourner ce ComfyUI est introuvable (pas de python_embeded ni de venv à côté).")
+        try:
+            saisi = input("  Chemin de son python.exe (Entrée pour passer) : ").strip().strip('"')
+        except EOFError:
+            saisi = ""
+        if saisi and Path(saisi).is_file():
+            reglages.comfyui_python = saisi
+            python = Path(saisi)
+    print(f"  Python de ComfyUI : {python}" if python else
+          "  Python de ComfyUI non trouvé : indiquez-le plus tard dans Réglages IA et voix › ComfyUI.")
     reglages.comfyui_dossier = str(inst.racine)
     reglages.enregistrer()
 

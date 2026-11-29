@@ -2270,6 +2270,12 @@ class FenetreReglages(tk.Toplevel):
         ttk.Button(cadre_dc, text="Détecter", command=self._detecter_comfyui).pack(side="left")
         ttk.Button(cadre_dc, text="Vérifier", command=self._verifier_comfyui).pack(side="left", padx=(4, 0))
         ligne(c, "Dossier de ComfyUI", cadre_dc, "Le dossier ComfyUI_windows_portable (ou celui qui contient main.py).")
+        cadre_py_cf = ttk.Frame(c)
+        ttk.Entry(cadre_py_cf, textvariable=self.v["comfyui_python"]).pack(side="left", fill="x", expand=True)
+        ttk.Button(cadre_py_cf, text="Parcourir…", command=self._choisir_python_comfyui).pack(side="left", padx=4)
+        ligne(c, "Python de ComfyUI", cadre_py_cf,
+              "Vide : recherche automatique (python_embeded, venv, scripts .bat de lancement…). Sinon, le python.exe "
+              "qu'utilise votre lanceur de ComfyUI.")
         self.v_modele_cf = tk.StringVar(value={**{k: m.libelle for k, m in comfyui.MODELES.items()},
                                                "perso": "Mon workflow (format API)"}.get(r.comfyui_modele, ""))
         self._modeles_cf = {comfyui.MODELES[k].libelle: k for k in comfyui.MODELES_IMAGES}
@@ -2419,6 +2425,13 @@ class FenetreReglages(tk.Toplevel):
         d = filedialog.askdirectory(parent=self, title="Dossier de ComfyUI (ComfyUI_windows_portable…)")
         if d:
             self.v["comfyui_dossier"].set(d)
+            self._verifier_comfyui()
+
+    def _choisir_python_comfyui(self):
+        f = filedialog.askopenfilename(parent=self, title="python.exe qui lance ComfyUI",
+                                       filetypes=[("Python", "python.exe python3 python"), ("Tous", "*.*")])
+        if f:
+            self.v["comfyui_python"].set(f)
             self._verifier_comfyui()
 
     def _choisir_workflow(self):

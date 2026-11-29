@@ -328,3 +328,44 @@ def test_nom_court_et_dossier(tmp_path):
     premier.parent.mkdir(parents=True)
     (premier.parent / "x").write_text("")
     assert automatique.chemin_projet_auto(p, tmp_path).parent.name.endswith("-ete-2")
+
+
+def _fichier(chemin: Path) -> Path:
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    chemin.write_text("")
+    return chemin
+
+
+def test_python_d_un_comfyui_non_portable(tmp_path, monkeypatch):
+    """D:\\AI\\ComfyUI\\ComfyUI : le Python est dans un venv voisin, ou désigné par un .bat de lancement."""
+    exe = (lambda d: d / "Scripts" / "python.exe") if C.sys.platform == "win32" else (lambda d: d / "bin" / "python")
+    comfy = tmp_path / "AI" / "ComfyUI" / "ComfyUI"
+    (comfy / "comfy").mkdir(parents=True)
+    (comfy / "main.py").write_text("")
+    inst = C.installation(comfy)
+    assert inst and not inst.portable and inst.python is None
+    # 1. un venv à côté du dossier ComfyUI
+    venv = _fichier(exe(tmp_path / "AI" / "ComfyUI" / "venv"))
+    assert C.candidats_python(comfy) == [venv]
+    # 2. un .bat de lancement qui désigne un autre Python : il passe devant
+    autre = _fichier(tmp_path / "AI" / "ComfyUI" / "py311" / "python.exe")
+    (tmp_path / "AI" / "ComfyUI" / "lancer.bat").write_text('@echo off\r\n"%~dp0py311\\python.exe" ComfyUI\\main.py\r\n')
+    assert C.candidats_python(comfy)[0] == autre
+    # 3. le premier qui fonctionne vraiment est retenu ; un Python imposé passe avant tout
+    monkeypatch.setattr(C, "python_valide", lambda p, strict=False: p == venv)
+    assert C.choisir_python(inst) == venv
+    impose = _fichier(tmp_path / "ailleurs" / "python.exe")
+    assert C.choisir_python(inst, str(impose)) == impose
+
+
+def test_python_d_une_autre_appli_doit_contenir_comfyui(tmp_path, monkeypatch):
+    comfy = tmp_path / "AI" / "ComfyUI" / "ComfyUI"
+    (comfy / "comfy").mkdir(parents=True)
+    (comfy / "main.py").write_text("")
+    voisin = tmp_path / "AI" / "film-studio" / ".venv"
+    _fichier(voisin / "pyvenv.cfg")
+    py = _fichier((voisin / "Scripts" / "python.exe") if C.sys.platform == "win32" else (voisin / "bin" / "python"))
+    assert C.candidats_python(comfy) == [py]
+    vus = []
+    monkeypatch.setattr(C, "python_valide", lambda p, strict=False: vus.append(strict) or strict)
+    assert C.choisir_python(C.installation(comfy)) == py and vus == [True]
