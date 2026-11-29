@@ -50,6 +50,8 @@ class Reglages:
     tts_lot: int = 4                       # phrases générées ensemble par la carte graphique
     tts_garder_minutes: int = 5            # modèle gardé en mémoire entre deux générations (0 = non)
     voix_auto: bool = True                 # Assistant IA : voix off générées dès la création des scènes
+    auto_illustrations: bool = True        # Assistant IA : puis illustrations dessinées (ChatGPT ou ComfyUI)
+    auto_video: bool = True                # Assistant IA : puis vidéo exportée (avec miniature et fiche)
     # --- Illustrations générées par une IA d'images -----------------------------
     style_illustrations: str = ""          # vide = style par défaut (illustrations.STYLE_PAR_DEFAUT)
     moteur_images: str = "chatgpt"         # « chatgpt » (Codex, abonnement) ou « comfyui » (local)

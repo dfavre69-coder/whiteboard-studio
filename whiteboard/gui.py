@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import tkinter as tk
 from copy import deepcopy
 from pathlib import Path
@@ -30,25 +31,22 @@ MODES = {"Dessin puis couleurs": "couleur", "Dessin au trait seulement": "trait"
 TRANSITIONS = {"Glisser vers la gauche": "glisser", "Fondu": "fondu", "Coupe franche": "coupe"}
 RYTHMES = {"Normal (vidéo longue)": "normal", "Short (nerveux, sans temps mort)": "short"}
 SOUS_TITRES = {"Aucun": "", "Simple (groupes de mots)": "simple", "Karaoké (mot en couleur)": "karaoke"}
-MOTEURS_IMAGES = {"ChatGPT (abonnement)": "chatgpt", "ComfyUI (local)": "comfyui"}
-
-
 def libelle_dessin(moteur: str) -> str:
     return "Dessiner avec ComfyUI (local)" if moteur == "comfyui" else "Dessiner avec ChatGPT (abonnement)"
 
 
-def choix_moteur(parent, app, rappel=None) -> ttk.Combobox:
-    """Liste « ChatGPT / ComfyUI » ; le choix est enregistré dans les réglages."""
-    v = tk.StringVar(value=_cle(MOTEURS_IMAGES, app.reglages.moteur_images) or "ChatGPT (abonnement)")
-    combo = ttk.Combobox(parent, textvariable=v, values=list(MOTEURS_IMAGES), state="readonly", width=20)
+def choix_moteur(parent, app, rappel=None) -> ttk.Checkbutton:
+    """Case « Utiliser ComfyUI (local) » : décochée, c'est ChatGPT comme avant. Enregistrée dans les réglages."""
+    v = tk.BooleanVar(value=app.reglages.moteur_images == "comfyui")
 
-    def change(_e=None):
-        app.reglages.moteur_images = MOTEURS_IMAGES[v.get()]
+    def change():
+        app.reglages.moteur_images = "comfyui" if v.get() else "chatgpt"
         app.reglages.enregistrer()
         if rappel:
             rappel(app.reglages.moteur_images)
-    combo.bind("<<ComboboxSelected>>", change)
-    return combo
+    case = ttk.Checkbutton(parent, text="Utiliser ComfyUI (local)", variable=v, command=change)
+    case.variable = v  # garde la variable en vie avec la case
+    return case
 
 
 FORMATS = {"1920 × 1080 (YouTube, Full HD)": (1920, 1080), "1280 × 720 (HD)": (1280, 720),
@@ -97,6 +95,10 @@ class Application(tk.Tk):
         self._apercu_gen = 0
         self._file: queue.Queue = queue.Queue()
         self._arret: threading.Event | None = None
+        self._arret_illus: threading.Event | None = None
+        self._auto: list[str] | None = None     # étapes restantes du pilote automatique
+        self._auto_bilan: list[str] = []
+        self._auto_debut = 0.0
 
         self._construire()
         try:
@@ -733,7 +735,8 @@ class Application(tk.Tk):
     def assistant_ia(self) -> None:
         AssistantIA(self)
 
-    def appliquer_ia(self, reponse: str, remplacer: bool, short: bool = False, voix: bool = False) -> bool:
+    def appliquer_ia(self, reponse: str, remplacer: bool, short: bool = False, voix: bool = False,
+                     auto: list[str] | None = None) -> bool:
         from .ia import ReponseIllisible, projet_depuis_ia
         try:
             nouveau, remarques = projet_depuis_ia(reponse, self.projet, short=short)
@@ -742,10 +745,14 @@ class Application(tk.Tk):
                                  "Vérifiez que vous avez copié toute la réponse (elle doit contenir le JSON).")
             return False
         self._integrer(nouveau, remplacer, short)
-        self._annoncer_creation(nouveau, short, remarques, voix=voix)
+        if auto is not None:
+            self.lancer_auto(auto, self._resume_creation(nouveau, short, remarques))
+        else:
+            self._annoncer_creation(nouveau, short, remarques, voix=voix)
         return True
 
-    def appliquer_texte_defilant(self, texte: str, remplacer: bool, short: bool = False, voix: bool = False) -> bool:
+    def appliquer_texte_defilant(self, texte: str, remplacer: bool, short: bool = False, voix: bool = False,
+                                 auto: list[str] | None = None) -> bool:
         """Sans IA : le texte devient des scènes « texte défilant » lues par la voix off."""
         from .ia import ReponseIllisible, projet_texte_defilant
         try:
@@ -755,7 +762,10 @@ class Application(tk.Tk):
             return False
         self.projet.transition = nouveau.transition
         self._integrer(nouveau, remplacer, short)
-        self._annoncer_creation(nouveau, short, [], defilant=True, voix=voix)
+        if auto is not None:
+            self.lancer_auto(auto, self._resume_creation(nouveau, short, []))
+        else:
+            self._annoncer_creation(nouveau, short, [], defilant=True, voix=voix)
         return True
 
     def _integrer(self, nouveau: Projet, remplacer: bool, short: bool) -> None:
@@ -771,6 +781,92 @@ class Application(tk.Tk):
             self.projet.scenes.extend(nouveau.scenes)
         self._marquer_modifie()
         self._rafraichir_tout()
+
+    def _resume_creation(self, nouveau: Projet, short: bool, remarques: list[str]) -> str:
+        from .ia import duree_totale
+        duree = duree_totale(self.projet)
+        texte = (f"Scènes : {len(nouveau.scenes)}{' (Short)' if short else ''}, durée estimée "
+                 f"{int(duree // 60)} min {int(duree % 60):02d} s")
+        return texte + (f", {len(remarques)} correction(s) automatique(s)." if remarques else ".")
+
+    # ------------------------------------------------------------ pilote automatique
+    def lancer_auto(self, etapes: list[str], premiere_note: str = "") -> None:
+        """Enchaîne, sans aucune question, les étapes « illustrations », « voix » et « video »."""
+        from . import automatique
+        if self._auto is not None or self._arret is not None:
+            messagebox.showinfo(TITRE_APP, "Une tâche est déjà en cours : attendez sa fin.")
+            return
+        self._auto, self._auto_bilan, self._auto_debut = [e for e in automatique.ETAPES if e in etapes], [], time.time()
+        if premiere_note:
+            self._auto_bilan.append(premiere_note)
+        if self.chemin is None:  # rangé tout seul : un dossier par vidéo dans Documents\Whiteboard Studio
+            self.chemin = automatique.chemin_projet_auto(self.projet)
+        if not self.enregistrer():
+            self._auto = None
+            return
+        self._auto_bilan.append(f"Projet : {self.chemin}")
+        self._auto_suivante()
+
+    def _auto_suivante(self, note: str | None = None) -> None:
+        if note:
+            self._auto_bilan.append(note)
+        if self._auto is None:
+            return
+        if not self._auto:
+            self._auto_fin()
+            return
+        etape = self._auto.pop(0)
+        if etape == "illustrations":
+            from . import automatique
+            indices = automatique.scenes_a_illustrer(self.projet)
+            if not indices:
+                self.after(10, self._auto_suivante, "Illustrations : aucune scène à illustrer.")
+                return
+            self._occupe(True)
+
+            def etat(t):
+                self.label_etat.configure(text=f"Automatique · illustrations · {t}")
+
+            def fin(t):
+                self._arret_illus = None
+                self._occupe(False)
+                if self._auto is not None:
+                    self.after(10, self._auto_suivante, "Illustrations : " + t)
+
+            self._arret_illus = self.dessiner_illustrations(self, etat, fin, indices, silencieux=True)
+            if self._arret_illus is None and self._auto is not None and self._arret is None:
+                self._occupe(False)  # rien n'a démarré : fin() a déjà été appelée
+        elif etape == "voix":
+            raison = self.generer_voix(auto=True)
+            if raison:
+                self.after(10, self._auto_suivante, f"Voix off : {raison}")
+        elif etape == "video":
+            sortie = self.chemin.with_suffix(".mp4")
+            self.label_etat.configure(text="Automatique · fabrication de la vidéo…")
+            self._demarrer_rendu(str(sortie), echelle=1.0, indices=None, ouvrir=False, auto=True)
+
+    def _auto_arreter(self, note: str) -> None:
+        if self._auto is not None:
+            self._auto = []
+            self._auto_bilan.append(note)
+            self._auto_fin(interrompu=True)
+
+    def _auto_fin(self, interrompu: bool = False) -> None:
+        self._auto = None
+        if self.chemin is not None:
+            self.enregistrer()
+        ecoule = time.time() - self._auto_debut
+        video = self.chemin.with_suffix(".mp4") if self.chemin else None
+        prete = video is not None and video.exists() and not interrompu and \
+            any(l.startswith("Vidéo :") for l in self._auto_bilan)
+        texte = ("Pilote automatique interrompu." if interrompu else "Pilote automatique terminé") + \
+            f" en {int(ecoule // 60)} min {int(ecoule % 60):02d} s.\n\n• " + "\n• ".join(self._auto_bilan)
+        self.label_etat.configure(text=f"Vidéo prête : {video}" if prete else "Pilote automatique terminé.")
+        if prete:
+            if messagebox.askyesno(TITRE_APP, texte + "\n\nOuvrir la vidéo maintenant ?"):
+                ouvrir_fichier(str(video))
+        else:
+            messagebox.showinfo(TITRE_APP, texte)
 
     def _annoncer_creation(self, nouveau: Projet, short: bool, remarques: list[str], defilant: bool = False,
                            voix: bool = False) -> None:
@@ -853,8 +949,8 @@ class Application(tk.Tk):
 
     def dessiner_illustrations(self, parent, etat, fin, indices: list[int] | None = None,
                                descriptions: dict | None = None, style: str | None = None, sujet: str = "",
-                               seulement_manquantes: bool = True, moteur: str | None = None
-                               ) -> threading.Event | None:
+                               seulement_manquantes: bool = True, moteur: str | None = None,
+                               silencieux: bool = False) -> threading.Event | None:
         """Illustrations dessinées par ChatGPT (Codex, abonnement) ou ComfyUI (local), en arrière-plan.
 
         `etat(texte)` reçoit l'avancement, `fin(texte)` le compte rendu ; tous deux sont appelés
@@ -880,7 +976,7 @@ class Application(tk.Tk):
         if moteur == "comfyui":
             from . import comfyui
             if comfyui.installation(reglages.comfyui_dossier) is None and not comfyui.Serveur(reglages).repond():
-                if messagebox.askyesno(TITRE_APP, "ComfyUI n'est pas encore installé (ou son dossier n'est pas "
+                if not silencieux and messagebox.askyesno(TITRE_APP, "ComfyUI n'est pas encore installé (ou son dossier n'est pas "
                                        "indiqué).\n\nOuvrir les réglages de ComfyUI ? L'installation avec les "
                                        "modèles se fait par install.bat.", parent=parent):
                     self.ouvrir_reglages(2)
@@ -994,18 +1090,21 @@ class Application(tk.Tk):
         if not oui:
             self._arret = None
 
-    def generer_voix(self, indices: list[int] | None = None) -> None:
+    def generer_voix(self, indices: list[int] | None = None, auto: bool = False) -> str | None:
         """Synthèse des narrations avec Qwen3-TTS, puis rattachement aux scènes.
 
         Sans `indices` : seules les voix manquantes ou dont la narration (ou la voix) a changé
         sont générées. Avec `indices` (bouton « Générer » d'une scène) : toujours regénérée.
+        Avec `auto` (pilote automatique) : aucune question ; renvoie la raison si rien n'est lancé.
         """
         from . import tts
         if self._arret is not None:
-            return
+            return "une autre tâche est en cours."
         try:
             tts.verifier_reglages(self.reglages)
         except tts.ErreurTTS as e:
+            if auto:
+                return f"non générées ({e})"
             if messagebox.askyesno(TITRE_APP, f"{e}\n\nOuvrir les réglages maintenant ?"):
                 self.ouvrir_reglages(3)
             return
@@ -1013,6 +1112,8 @@ class Application(tk.Tk):
         indices = list(range(len(self.projet.scenes))) if tout else indices
         avec_texte = [i for i in indices if self.projet.scenes[i].narration.strip()]
         if not avec_texte:
+            if auto:
+                return "aucune narration à lire."
             messagebox.showinfo(TITRE_APP, "Aucune narration à lire. Remplissez le champ « Narration » "
                                 "(ou utilisez l'Assistant IA).")
             return
@@ -1022,6 +1123,8 @@ class Application(tk.Tk):
                 sc = self.projet.scenes[i]
                 return bool(sc.audio) and Path(sc.audio).exists() and sc.audio_empreinte == empreintes[i]
             a_faire = [i for i in avec_texte if not a_jour(i)]
+            if not a_faire and auto:
+                return "déjà à jour."
             if not a_faire:
                 if not messagebox.askyesno(TITRE_APP, "Toutes les voix off sont à jour (aucune narration ni "
                                            "réglage de voix n'a changé).\n\nLes regénérer quand même ?"):
@@ -1065,6 +1168,7 @@ class Application(tk.Tk):
         self._tts_faits = 0
         self._tts_bilan = ""
         threading.Thread(target=travail, daemon=True).start()
+        return None
 
     def exporter_narrations(self) -> None:
         from .ia import exporter_narrations
@@ -1108,6 +1212,8 @@ class Application(tk.Tk):
         self._charger(creer_demo(Path(dossier) / "demo-whiteboard"))
 
     def _quitter(self) -> None:
+        if self._arret_illus is not None:
+            self._arret_illus.set()
         if self._arret is not None:
             if not messagebox.askyesno(TITRE_APP, "Un export est en cours. Quitter quand même ?"):
                 return
@@ -1216,12 +1322,12 @@ class Application(tk.Tk):
         if f:
             self._demarrer_rendu(f, echelle=1.0, indices=None, ouvrir=False)
 
-    def _demarrer_rendu(self, sortie: str, echelle: float, indices, ouvrir: bool) -> None:
+    def _demarrer_rendu(self, sortie: str, echelle: float, indices, ouvrir: bool, auto: bool = False) -> None:
         if self._arret is not None:
             return
         manquants = [s.image for s in self.projet.scenes if s.image and not Path(s.image).exists()]
         manquants += [s.audio for s in self.projet.scenes if s.audio and not Path(s.audio).exists()]
-        if manquants:
+        if manquants and not auto:
             if not messagebox.askyesno(TITRE_APP, "Fichiers introuvables (ils seront ignorés) :\n\n"
                                        + "\n".join(manquants[:8]) + "\n\nContinuer ?"):
                 return
@@ -1246,6 +1352,12 @@ class Application(tk.Tk):
         threading.Thread(target=travail, daemon=True).start()
 
     def _annuler(self) -> None:
+        if self._auto is not None:
+            self._auto = []  # pas d'étape suivante après celle en cours
+            self._auto_bilan.append("Annulé à votre demande.")
+        if self._arret_illus is not None:
+            self._arret_illus.set()
+            self.label_etat.configure(text="Annulation : fin de l'image en cours…")
         if self._arret is not None:
             self._arret.set()
             self.label_etat.configure(text="Annulation…")
@@ -1267,6 +1379,18 @@ class Application(tk.Tk):
                 elif genre == "progression":
                     self.barre.configure(value=msg[1])
                     self.label_etat.configure(text=msg[2])
+                elif genre == "fini" and self._auto is not None:
+                    self._fin_rendu()
+                    self.barre.configure(value=1.0)
+                    note = f"Vidéo : {msg[1]} (avec la fiche de publication)"
+                    try:
+                        from . import publication as P
+                        png = Path(msg[1]).with_name(Path(msg[1]).stem + "_miniature.png")
+                        P.exporter_miniature(self.projet, P.scene_miniature(self.projet), str(png))
+                        note += " et sa miniature"
+                    except Exception:  # noqa: BLE001
+                        pass
+                    self._auto_suivante(note + ".")
                 elif genre == "fini":
                     self._fin_rendu()
                     self.barre.configure(value=1.0)
@@ -1285,6 +1409,7 @@ class Application(tk.Tk):
                         Path(msg[1]).unlink(missing_ok=True)
                     except OSError:
                         pass
+                    self._auto_arreter("Vidéo : export annulé.")
                 elif genre == "tts_info":
                     self.label_etat.configure(text=msg[1])
                 elif genre == "tts_fait":
@@ -1315,17 +1440,26 @@ class Application(tk.Tk):
                         self.enregistrer()
                     self.label_etat.configure(text=f"{msg[1]} voix off générée(s){self._tts_bilan} — "
                                                    "projet enregistré.")
+                    if self._auto is not None:
+                        self._auto_suivante(f"Voix off : {msg[1]} générée(s){self._tts_bilan}.")
                 elif genre == "tts_annule":
                     self._occupe(False)
                     self.label_etat.configure(text=f"Synthèse vocale arrêtée ({self._tts_faits} voix générée(s)).")
+                    self._auto_arreter(f"Voix off : arrêtées ({self._tts_faits} générée(s)).")
                 elif genre == "tts_erreur":
                     self._occupe(False)
                     self.label_etat.configure(text="Erreur de synthèse vocale.")
-                    messagebox.showerror(TITRE_APP, msg[1])
+                    if self._auto is not None:  # la vidéo se fait quand même, sans les voix manquantes
+                        self._auto_suivante(f"Voix off : erreur ({msg[1][:300]}).")
+                    else:
+                        messagebox.showerror(TITRE_APP, msg[1])
                 elif genre == "erreur":
                     self._fin_rendu()
                     self.label_etat.configure(text="Erreur pendant l'export.")
-                    messagebox.showerror(TITRE_APP, f"L'export a échoué :\n\n{msg[1]}")
+                    if self._auto is not None:
+                        self._auto_arreter(f"Vidéo : échec ({msg[1][:300]}).")
+                    else:
+                        messagebox.showerror(TITRE_APP, f"L'export a échoué :\n\n{msg[1]}")
         except queue.Empty:
             pass
         self.after(100, self._lire_file)
@@ -1394,6 +1528,8 @@ class AssistantIA(tk.Toplevel):
         self.b_ollama.pack(side="left")
         self.b_stop = ttk.Button(ollama, text="Arrêter", command=self._arreter, state="disabled")
         self.b_stop.pack(side="left", padx=4)
+        self.b_auto = ttk.Button(ollama, text="▶ Tout automatiser", style="Grand.TButton", command=self._tout_auto)
+        self.b_auto.pack(side="right")
         self.lbl_ollama = ttk.Label(cadre, text="Claude, via Claude Code connecté à votre abonnement, donne en "
                                     "général le meilleur découpage, sans copier-coller ni clé API.",
                                     foreground="#555")
@@ -1422,9 +1558,14 @@ class AssistantIA(tk.Toplevel):
         ttk.Radiobutton(bas, text="Remplacer les scènes actuelles", variable=self.v_remplacer, value=True).pack(side="left")
         ttk.Radiobutton(bas, text="Ajouter à la suite", variable=self.v_remplacer, value=False).pack(side="left", padx=10)
         ttk.Button(bas, text="Créer les scènes", style="Grand.TButton", command=self._creer).pack(side="right", padx=6)
+        self.v_auto_video = tk.BooleanVar(value=app.reglages.auto_video)
         self.v_voix_auto = tk.BooleanVar(value=app.reglages.voix_auto)
-        ttk.Checkbutton(bas, text="puis générer les voix off (Qwen3-TTS)", variable=self.v_voix_auto,
-                        command=self._memoriser_voix_auto).pack(side="right", padx=(0, 4))
+        self.v_auto_illus = tk.BooleanVar(value=app.reglages.auto_illustrations)
+        for texte, var in (("vidéo", self.v_auto_video), ("voix off", self.v_voix_auto),
+                           ("illustrations", self.v_auto_illus)):
+            ttk.Checkbutton(bas, text=texte, variable=var, command=self._memoriser_voix_auto).pack(side="right")
+        ttk.Label(bas, text="puis, tout seul :").pack(side="right", padx=(0, 4))
+        self._auto_apres = False
 
         # --- 4. Illustrations sur mesure (facultatif) ---------------------------
         ttk.Label(cadre, text="4. Illustrations sur mesure (facultatif) : second prompt, pour une IA d'images",
@@ -1571,10 +1712,13 @@ class AssistantIA(tk.Toplevel):
                     self.b_ollama.configure(state="normal")
                     self.b_claude.configure(state="normal")
                     self.b_stop.configure(state="disabled")
+                    auto, self._auto_apres = self._auto_apres, False
                     if msg[0] == "fini":
                         self.t_reponse.delete("1.0", "end")
                         self.t_reponse.insert("1.0", msg[1])
                         self.lbl_ollama.configure(text="Réponse reçue : vérifiez-la si besoin, puis « Créer les scènes ».")
+                        if auto:
+                            self.after(50, self._creer)
                     elif msg[0] == "arrete":
                         self.lbl_ollama.configure(text="Génération arrêtée.")
                     else:
@@ -1664,16 +1808,22 @@ class AssistantIA(tk.Toplevel):
             if not texte:
                 messagebox.showinfo(TITRE_APP, "Collez d'abord votre texte dans la zone 1.", parent=self)
                 return
+            etapes = [e for e in self._etapes() if e != "illustrations"]  # pas d'images en texte défilant
             if self.app.appliquer_texte_defilant(texte, bool(self.v_remplacer.get()), short=bool(self.v_short.get()),
-                                                 voix=bool(self.v_voix_auto.get())):
+                                                 auto=etapes or None):
                 self._fermer()
             return
         reponse = self.t_reponse.get("1.0", "end-1c").strip()
         if not reponse:
             messagebox.showinfo(TITRE_APP, "Collez la réponse de l'IA dans la zone 3.", parent=self)
             return
-        if self.app.appliquer_ia(reponse, bool(self.v_remplacer.get()), short=bool(self.v_short.get()),
-                                 voix=bool(self.v_voix_auto.get())):
+        etapes = self._etapes()
+        if etapes:  # la suite s'enchaîne toute seule dans la fenêtre principale
+            if self.app.appliquer_ia(reponse, bool(self.v_remplacer.get()), short=bool(self.v_short.get()),
+                                     auto=etapes):
+                self._fermer()
+            return
+        if self.app.appliquer_ia(reponse, bool(self.v_remplacer.get()), short=bool(self.v_short.get())):
             self._prompts_illus = []
             self._activer_illus()
             self.lbl_illus.configure(text="Scènes créées. Pour des images sur mesure : « Dessiner » (ChatGPT ou ComfyUI), "
@@ -1683,7 +1833,44 @@ class AssistantIA(tk.Toplevel):
 
     def _memoriser_voix_auto(self):
         self.app.reglages.voix_auto = bool(self.v_voix_auto.get())
+        self.app.reglages.auto_illustrations = bool(self.v_auto_illus.get())
+        self.app.reglages.auto_video = bool(self.v_auto_video.get())
         self.app.reglages.enregistrer()
+
+    def _etapes(self) -> list[str]:
+        return [e for e, v in (("illustrations", self.v_auto_illus), ("voix", self.v_voix_auto),
+                               ("video", self.v_auto_video)) if v.get()]
+
+    def _tout_auto(self):
+        """Du texte à la vidéo : scénario, scènes, puis les étapes cochées, sans aucune question."""
+        from .forfait import trouver
+        if self._arret_ollama is not None:
+            return
+        if not self.t_source.get("1.0", "end-1c").strip():
+            messagebox.showinfo(TITRE_APP, "Collez d'abord votre texte dans la zone 1.", parent=self)
+            return
+        if not self._etapes():  # « Tout automatiser » : toutes les étapes, même décochées
+            for v in (self.v_auto_illus, self.v_voix_auto, self.v_auto_video):
+                v.set(True)
+            self._memoriser_voix_auto()
+        if self.v_defil.get():
+            self._creer()
+            return
+        self._auto_apres = True
+        if trouver("claude", self.app.reglages.claude_commande):
+            self._claude()
+        elif self.v_modele.get().strip():
+            self._ollama()
+        if self._arret_ollama is None:  # rien n'est parti (prompt vide…)
+            self._auto_apres = False
+            return
+        else:
+            self._auto_apres = False
+            messagebox.showinfo(TITRE_APP, "Pour tout automatiser, il faut Claude Code (relancez install.bat) "
+                                "ou un modèle Ollama choisi dans la liste.", parent=self)
+            return
+        self.lbl_ollama.configure(text="Pilote automatique : le scénario est en cours d'écriture, la suite "
+                                       "s'enchaînera toute seule.")
 
     # --- illustrations ------------------------------------------------------
     def _activer_illus(self):
@@ -2073,10 +2260,10 @@ class FenetreReglages(tk.Toplevel):
                        "vidéo pour plus tard) ; un ComfyUI déjà installé, celui de Film Studio par exemple, convient "
                        "aussi.").grid(row=lignes, column=0, columnspan=2, sticky="w", pady=(0, 8))
         lignes += 1
-        self.v_moteur = tk.StringVar(value=_cle(MOTEURS_IMAGES, r.moteur_images) or "ChatGPT (abonnement)")
-        ligne(c, "Dessiner avec", ttk.Combobox(c, textvariable=self.v_moteur, values=list(MOTEURS_IMAGES),
-                                                state="readonly", width=22),
-              "Le choix par défaut des boutons « Dessiner » (modifiable aussi dans la fenêtre des illustrations).")
+        self.v_moteur = tk.BooleanVar(value=r.moteur_images == "comfyui")
+        ligne(c, "", ttk.Checkbutton(c, text="Utiliser ComfyUI (local) pour dessiner les illustrations",
+                                     variable=self.v_moteur),
+              "Décochée : ChatGPT, comme avant. La même case se trouve à côté des boutons « Dessiner ».")
         cadre_dc = ttk.Frame(c)
         ttk.Entry(cadre_dc, textvariable=self.v["comfyui_dossier"]).pack(side="left", fill="x", expand=True)
         ttk.Button(cadre_dc, text="Parcourir…", command=self._choisir_comfyui).pack(side="left", padx=4)
@@ -2191,7 +2378,7 @@ class FenetreReglages(tk.Toplevel):
                 val = defaut
             setattr(r, nom, val)
         from . import comfyui
-        r.moteur_images = MOTEURS_IMAGES.get(self.v_moteur.get(), "chatgpt")
+        r.moteur_images = "comfyui" if self.v_moteur.get() else "chatgpt"
         r.comfyui_modele = self._modeles_cf.get(self.v_modele_cf.get(), "z-image-turbo")
         r.comfyui_redacteur = _cle(comfyui.LIBELLES_REDACTEURS, self.v_redacteur.get()) or "aucun"
         style = self.t_style_cf.get("1.0", "end").strip()

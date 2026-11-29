@@ -876,7 +876,7 @@ class Choix:
     dossier: str = ""                          # ComfyUI existant ou dossier où installer
     modeles: list[str] = field(default_factory=list)
     jeton: str = ""
-    moteur_par_defaut: bool | None = None
+    moteur_par_defaut: bool = False
     mise_a_jour: bool = False
 
 
@@ -987,13 +987,12 @@ def installer_interactif(reglages: Reglages, choix: Choix | None = None, questio
     if images:
         if reglages.comfyui_modele not in images and reglages.comfyui_modele != "perso":
             reglages.comfyui_modele = images[0]
-        defaut = choix.moteur_par_defaut
-        if defaut is None:
-            defaut = _oui("\n  Utiliser ComfyUI par défaut pour dessiner les illustrations ?") if questions else True
-        if defaut:
+        if choix.moteur_par_defaut:  # seulement sur demande (option --par-defaut) : ChatGPT reste le défaut
             reglages.moteur_images = "comfyui"
         reglages.enregistrer()
-        print(f"\n  ComfyUI est prêt ({MODELES[reglages.comfyui_modele].libelle if reglages.comfyui_modele in MODELES else 'workflow perso'}).")
+        nom = MODELES[reglages.comfyui_modele].libelle if reglages.comfyui_modele in MODELES else "workflow perso"
+        print(f"\n  ComfyUI est prêt ({nom}). Pour l'utiliser, cochez « Utiliser ComfyUI (local) » à côté du "
+              "bouton Dessiner.")
     else:
         print("\n  Aucun modèle d'images complet : relancez « python -m whiteboard comfyui installer » plus tard.")
         code = max(code, 10)

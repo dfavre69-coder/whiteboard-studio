@@ -95,6 +95,14 @@ Cochez **Short (vertical, < 1 min)** pour un Short YouTube : la durée visée pa
 
 L'IA renvoie aussi un bloc **publication** (titres YouTube, description, hashtags, texte de miniature, commentaire à épingler, variantes d'accroche) conservé dans le projet : voir « Publier ».
 
+### Tout automatique, du texte à la vidéo
+
+Dans l'**Assistant IA**, collez votre texte puis cliquez sur **▶ Tout automatiser** : Claude (ou, à défaut, le modèle Ollama choisi) écrit le scénario, les scènes sont créées, puis s'enchaînent sans aucune question les étapes cochées en bas de la fenêtre, **puis, tout seul : illustrations, voix off, vidéo**. Les illustrations sont dessinées par ChatGPT, ou par ComfyUI si la case **Utiliser ComfyUI (local)** est cochée ; la vidéo est exportée avec sa miniature, ses sous-titres et sa fiche de publication.
+
+Un projet encore jamais enregistré est rangé tout seul dans `Documents\Whiteboard Studio\<date>-<titre>\`. L'avancement s'affiche en bas de la fenêtre principale ; **Annuler** arrête après l'étape en cours. Une étape impossible (voix off non réglées, ComfyUI absent…) est sautée et signalée dans le bilan final, qui propose d'ouvrir la vidéo. Les mêmes cases servent au bouton **Créer les scènes** quand vous collez vous-même la réponse d'une IA.
+
+En ligne de commande : `.venv\Scripts\python -m whiteboard auto article.txt` (options `--short`, `--duree`, `--redacteur ollama`, `--moteur comfyui`, `--sans illustrations,video`).
+
 ### Des Shorts qui retiennent le pouce
 
 Sur téléphone, chaque seconde sans nouveauté à l'écran fait décrocher. Les réglages d'un Short (bouton **Régler pour un Short** dans la fenêtre principale, automatiques depuis l'Assistant IA, ou `python -m whiteboard short projet.json`) :
@@ -134,9 +142,9 @@ Tout se fait depuis l'**Assistant IA**, étape 4, une fois les scènes créées.
 
 **Automatiquement, avec votre abonnement ChatGPT** : cliquez sur **Dessiner avec ChatGPT (abonnement)**. Pour chaque scène « Image et texte » ou « Titre de chapitre » encore sans illustration, l'appli confie à Codex un prompt d'une image (même contenu et même style que ci-dessous) ; Codex la dessine avec ChatGPT Images et l'enregistre, puis l'appli la range et la rattache à sa scène. Comptez environ une minute par image ; le bouton devient **Arrêter le dessin** (les images déjà faites sont gardées). Si une image échoue, les suivantes sont quand même tentées ; si Codex n'est pas connecté ou que la limite de l'abonnement est atteinte, l'appli s'arrête et le dit. La génération d'images consomme vite le quota de Codex : pour une longue vidéo, faites-la en plusieurs fois, ou terminez par copier-coller.
 
-**En local, avec ComfyUI** : choisissez **ComfyUI (local)** dans la liste à côté du bouton, qui devient **Dessiner avec ComfyUI (local)**. L'appli démarre ComfyUI (s'il ne tourne pas déjà), lui envoie un workflow par image, récupère les images et les rattache, puis arrête ComfyUI pour rendre la carte graphique à Qwen3-TTS. Avant de démarrer ComfyUI, une seule demande à **Claude** (abonnement) ou à **Ollama** rédige, en anglais, la description de la meilleure image pour chaque scène (à partir du texte, de la voix off et de l'idée imposée) ; le style tableau blanc est ajouté à chaque prompt. Sans rédacteur, ou s'il échoue, le prompt reprend l'idée imposée, sinon le titre et la voix off. Une fois le modèle chargé, comptez quelques secondes par image avec Z-Image Turbo.
+**En local, avec ComfyUI** : cochez **Utiliser ComfyUI (local)** à côté du bouton, qui devient **Dessiner avec ComfyUI (local)** (décochée, c'est ChatGPT, comme avant ; le choix est retenu). L'appli démarre ComfyUI (s'il ne tourne pas déjà), lui envoie un workflow par image, récupère les images et les rattache, puis arrête ComfyUI pour rendre la carte graphique à Qwen3-TTS. Avant de démarrer ComfyUI, une seule demande à **Claude** (abonnement) ou à **Ollama** rédige, en anglais, la description de la meilleure image pour chaque scène (à partir du texte, de la voix off et de l'idée imposée) ; le style tableau blanc est ajouté à chaque prompt. Sans rédacteur, ou s'il échoue, le prompt reprend l'idée imposée, sinon le titre et la voix off. Une fois le modèle chargé, comptez quelques secondes par image avec Z-Image Turbo.
 
-**Réglages IA et voix… → ComfyUI (images locales)** : moteur par défaut, dossier de ComfyUI (boutons **Détecter** et **Vérifier**), modèle (Z-Image Turbo, FLUX.2 Klein, ou **votre propre workflow** exporté par *Workflow › Export (API)*, avec `{PROMPT}` dans le champ du prompt et, si besoin, `{LARGEUR}`, `{HAUTEUR}`, `{GRAINE}`), qui rédige les prompts, taille des images, nombre d'étapes, style (en anglais), options de lancement (`--lowvram`…) et arrêt de ComfyUI après les images. Le journal de ComfyUI est dans `%APPDATA%\WhiteboardStudio\comfyui.log`.
+**Réglages IA et voix… → ComfyUI (images locales)** : la même case, le dossier de ComfyUI (boutons **Détecter** et **Vérifier**), modèle (Z-Image Turbo, FLUX.2 Klein, ou **votre propre workflow** exporté par *Workflow › Export (API)*, avec `{PROMPT}` dans le champ du prompt et, si besoin, `{LARGEUR}`, `{HAUTEUR}`, `{GRAINE}`), qui rédige les prompts, taille des images, nombre d'étapes, style (en anglais), options de lancement (`--lowvram`…) et arrêt de ComfyUI après les images. Le journal de ComfyUI est dans `%APPDATA%\WhiteboardStudio\comfyui.log`.
 
 **Par copier-coller** :
 
@@ -314,6 +322,9 @@ Utile pour automatiser la production :
 .venv\Scripts\python -m whiteboard comfyui essai                      # une image d'essai
 .venv\Scripts\python -m whiteboard dessiner mon-projet.json --moteur comfyui
 
+# Tout automatique : scénario, illustrations, voix off, vidéo
+.venv\Scripts\python -m whiteboard auto article.txt --short
+
 # Ollama et Qwen3-TTS (réglages de l'interface)
 .venv\Scripts\python -m whiteboard ollama article.txt --duree 3 -o mon-projet.json
 .venv\Scripts\python -m whiteboard tts mon-projet.json            # seulement les voix nouvelles ou modifiées
@@ -382,6 +393,7 @@ Les vidéos (`*.mp4`) et l'environnement `.venv` sont exclus du dépôt. Les tes
 | `whiteboard/ia.py` | prompt, import de la réponse d'IA, narrations et voix off |
 | `whiteboard/ollama.py` | client Ollama (flux continu, JSON, sans réflexion) |
 | `whiteboard/forfait.py` | Claude Code et Codex par abonnement (scénario, illustrations, vérifications) |
+| `whiteboard/automatique.py` | pilote automatique : texte → scénario → illustrations → voix off → vidéo |
 | `whiteboard/comfyui.py` | ComfyUI en local : installation, modèles, démarrage/arrêt, workflows, illustrations |
 | `whiteboard/tts.py`, `tts_worker.py` | pilotage de Qwen3-TTS dans son propre environnement |
 | `whiteboard/config.py` | réglages enregistrés (`%APPDATA%\WhiteboardStudio\config.json`) |

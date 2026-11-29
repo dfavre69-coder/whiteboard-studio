@@ -17,6 +17,7 @@
     python -m whiteboard dessiner projet.json --moteur comfyui  → … ou par ComfyUI, en local
     python -m whiteboard comfyui installer     → installe ComfyUI et télécharge ses modèles (images, vidéo)
     python -m whiteboard comfyui verifier      → ComfyUI et ses modèles sont-ils en place ?
+    python -m whiteboard auto texte.txt        → tout automatique : scénario, illustrations, voix off, vidéo
     python -m whiteboard verifier-ia           → Claude Code et Codex sont-ils installés et connectés ?
 (Ollama, Claude, Codex, ComfyUI et Qwen3-TTS utilisent les réglages enregistrés depuis l'interface.)
 """
@@ -113,6 +114,16 @@ def main(argv: list[str] | None = None) -> int:
     de.add_argument("--scenes", help="numéros des scènes (défaut : scènes « image et texte » et titres)")
     de.add_argument("--toutes", action="store_true", help="redessiner aussi les scènes déjà illustrées")
     de.add_argument("--moteur", choices=["chatgpt", "comfyui"], help="défaut : celui des réglages")
+
+    au = sous.add_parser("auto", help="tout automatique : scénario, illustrations, voix off et vidéo")
+    au.add_argument("texte", help="fichier texte source")
+    au.add_argument("--duree", type=float, default=3)
+    au.add_argument("--ton", default="")
+    au.add_argument("--short", action="store_true", help="Short YouTube : vertical, moins d'une minute")
+    au.add_argument("--redacteur", choices=["claude", "ollama"], default="claude", help="qui écrit le scénario")
+    au.add_argument("--moteur", choices=["chatgpt", "comfyui"], help="illustrations (défaut : celui des réglages)")
+    au.add_argument("--sans", default="", help="étapes à sauter, ex. illustrations,video")
+    au.add_argument("-o", "--sortie", help="projet JSON à créer (défaut : Documents\\Whiteboard Studio\\date-titre)")
 
     cf = sous.add_parser("comfyui", help="installer ou vérifier ComfyUI (illustrations en local)")
     cf.add_argument("action", choices=["installer", "verifier", "essai"])
@@ -289,6 +300,22 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{len(images)} illustration(s) sur {len(demandes)} ; projet enregistré.")
         return 0 if images or not problemes else 2
 
+    if args.commande == "auto":
+        from . import automatique
+        from .config import Reglages
+        sys.stdout.reconfigure(encoding="utf-8")
+        sans = {e.strip() for e in args.sans.split(",") if e.strip()}
+        texte = Path(args.texte).read_text(encoding="utf-8", errors="replace")
+        duree = 0.75 if args.short and args.duree == 3 else args.duree
+        bilan = automatique.tout_faire(
+            texte, Reglages.charger(), duree=duree, ton=args.ton, short=args.short, redacteur=args.redacteur,
+            moteur=args.moteur, etapes=tuple(e for e in automatique.ETAPES if e not in sans), sortie=args.sortie,
+            afficher=lambda m: (sys.stdout.write(m), sys.stdout.flush()))
+        print("\nBilan :")
+        for ligne in bilan.lignes:
+            print("  " + ligne)
+        return 0 if bilan.ok else 2
+
     if args.commande == "comfyui":
         from . import comfyui
         from .config import Reglages
@@ -298,7 +325,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.action == "installer":
             choix = comfyui.Choix(dossier=args.dossier or "", jeton=args.jeton,
                                   modeles=[m.strip() for m in (args.modeles or "").split(",") if m.strip()],
-                                  moteur_par_defaut=True if args.par_defaut else None)
+                                  moteur_par_defaut=args.par_defaut)
             return comfyui.installer_interactif(r, choix, questions=not args.modeles)
         if args.action == "verifier":
             try:

@@ -285,7 +285,10 @@ def test_installer_sans_question(faux, tmp_path, monkeypatch):
     code = C.installer_interactif(r, C.Choix(dossier=str(racine), modeles=["z-image-turbo"]), questions=False)
     assert code == 0 and (racine / "ComfyUI" / "models" / "vae" / "ae.safetensors").is_file()
     relu = Reglages.charger()
-    assert relu.comfyui_dossier == str(racine) and relu.moteur_images == "comfyui"
+    assert relu.comfyui_dossier == str(racine) and relu.moteur_images == "chatgpt"  # ChatGPT reste le défaut
+    C.installer_interactif(r, C.Choix(dossier=str(racine), modeles=["z-image-turbo"], moteur_par_defaut=True),
+                           questions=False)
+    assert Reglages.charger().moteur_images == "comfyui"
 
 
 def test_cli_dessiner_avec_comfyui(faux, tmp_path, capsys):
@@ -296,3 +299,32 @@ def test_cli_dessiner_avec_comfyui(faux, tmp_path, capsys):
     p = Projet.charger(chemin)
     assert Path(p.scenes[0].image).name == "illus_01.png" and Path(p.scenes[0].image).is_file()
     assert "2 illustration(s) sur 2" in capsys.readouterr().out
+
+
+SCENARIO = {"titre_video": "Le thé", "scenes": [
+    {"modele": "titre", "titre": "Le thé", "texte": "Une histoire", "image": "", "narration": "Voici le thé."},
+    {"modele": "libre", "titre": "Les origines", "texte": "En Chine", "image": "", "narration": "En Chine."},
+]}
+
+
+def test_tout_automatique(faux, tmp_path, monkeypatch):
+    from whiteboard import automatique, forfait
+    monkeypatch.setattr(forfait, "generer_claude", lambda *a, **k: json.dumps(SCENARIO))
+    bilan = automatique.tout_faire("Un texte sur le thé.", _reglages(faux), short=True, racine=tmp_path,
+                                   afficher=lambda m: None)
+    texte = "\n".join(bilan.lignes)
+    assert bilan.ok and bilan.projet.parent.parent == tmp_path and bilan.projet.name == "le-the.json"
+    assert "Illustrations : 2 sur 2" in texte and "Voix off : non générées" in texte
+    assert bilan.video.is_file() and bilan.miniature.is_file()
+    p = Projet.charger(bilan.projet)
+    assert all(Path(s.image).name.startswith("illus_") for s in p.scenes)
+
+
+def test_nom_court_et_dossier(tmp_path):
+    from whiteboard import automatique
+    assert automatique.nom_court("Le thé : une histoire !") == "le-the-une-histoire"
+    p = Projet(scenes=[Scene(modele="titre", titre="Été")])
+    premier = automatique.chemin_projet_auto(p, tmp_path)
+    premier.parent.mkdir(parents=True)
+    (premier.parent / "x").write_text("")
+    assert automatique.chemin_projet_auto(p, tmp_path).parent.name.endswith("-ete-2")
