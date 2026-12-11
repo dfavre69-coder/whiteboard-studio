@@ -23,6 +23,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from .i18n import tr
 from .projet import Projet, Scene
 
 TAILLE_LOT = 10
@@ -166,10 +167,10 @@ def _lire_images(sources: list[str | Path]) -> list[tuple[str, bytes]]:
                     if Path(nom).suffix.lower() not in EXTENSIONS:
                         continue
                     if info.file_size > TAILLE_MAX_IMAGE:
-                        raise ValueError(f"« {nom} » est trop volumineux.")
+                        raise ValueError(tr("“{name}” is too large.", name=nom))
                     total += info.file_size
                     if total > TAILLE_MAX_TOTALE:
-                        raise ValueError(f"Le zip « {source.name} » est trop volumineux.")
+                        raise ValueError(tr("The zip “{name}” is too large.", name=source.name))
                     images.append((nom, z.read(info)))
         elif source.suffix.lower() in EXTENSIONS:
             images.append((source.name, source.read_bytes()))
@@ -179,7 +180,7 @@ def _lire_images(sources: list[str | Path]) -> list[tuple[str, bytes]]:
 def _ouvrir(contenu: bytes) -> Image.Image:
     img = Image.open(io.BytesIO(contenu))
     if img.width * img.height > PIXELS_MAX:
-        raise ValueError("image trop grande")
+        raise ValueError(tr("Image too large"))
     img.load()
     return img.convert("RGBA") if "A" in img.getbands() or img.mode == "P" else img.convert("RGB")
 
@@ -198,7 +199,7 @@ def charger(projet: Projet, sources: list[str | Path], dossier: str | Path) -> R
         try:
             img = _ouvrir(contenu)
         except Exception:  # noqa: BLE001
-            remarques.append(f"« {nom} » n'est pas une image lisible, ignorée.")
+            remarques.append(tr("“{name}” is not a readable image, ignored.", name=nom))
             continue
         cle = Path(nom).stem.lower()
         if cle not in attendues:
@@ -215,14 +216,15 @@ def charger(projet: Projet, sources: list[str | Path], dossier: str | Path) -> R
     for (nom, img), cle in zip(sans_cle, restantes):
         associees.append(_ranger(projet, attendues[cle], cle, img, dossier))
         deja.add(cle)
-        remarques.append(f"« {nom} » ne portait pas un nom attendu : rattachée à la scène "
-                         f"{attendues[cle] + 1} ({cle}), dans l'ordre. Vérifiez qu'elle correspond.")
+        remarques.append(tr("“{name}” did not have an expected name: attached to scene {n} ({cle}), in order. "
+                            "Check that it matches.", name=nom, n=attendues[cle] + 1, cle=cle))
     for nom, _ in sans_cle[len(restantes):]:
-        remarques.append(f"« {nom} » : aucune scène ne l'attend, ignorée.")
+        remarques.append(tr("“{name}”: no scene is waiting for it, ignored.", name=nom))
     manquantes = [c for c in attendues if c not in deja and not _a_deja_image(projet.scenes[attendues[c]], dossier)]
     if manquantes:
-        remarques.append("Encore sans illustration : " + ", ".join(
-            f"scène {attendues[c] + 1} ({c})" for c in sorted(manquantes, key=lambda c: _numero(c) or 0)) + ".")
+        remarques.append(tr("Still without an illustration: {scenes}.", scenes=", ".join(
+            tr("scene {n} ({cle})", n=attendues[c] + 1, cle=c)
+            for c in sorted(manquantes, key=lambda c: _numero(c) or 0))))
     return Resultat(associees, remarques)
 
 

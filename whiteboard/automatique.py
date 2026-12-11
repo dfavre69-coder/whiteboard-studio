@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Callable
 
 from .config import Reglages
+from .i18n import tr, tr_n
 from .projet import Projet
 
 ETAPES = ("illustrations", "voix", "video")
@@ -91,24 +92,27 @@ def tout_faire(texte: str, reglages: Reglages, *, duree: float = 3, ton: str = "
 
     # 1. Scénario
     prompt = construire_prompt(texte, duree, ton, short=short)
-    afficher(f"1. Scénario rédigé par {'Claude' if redacteur == 'claude' else 'Ollama'}…")
+    afficher(tr("1. Script written by {author}…", author="Claude" if redacteur == "claude" else "Ollama"))
     try:
         if redacteur == "claude":
             reponse = forfait.generer_claude(prompt, reglages,
-                                             lambda s: afficher(f"\r   Claude rédige… {int(s)} s   "))
+                                             lambda s: afficher(tr("\r   Claude is writing… {n} s   ", n=int(s))))
         else:
             from .ollama import generer
-            reponse = generer(prompt, reglages, lambda t, st: afficher(f"\r   {st.caracteres} caractères   "))
+            reponse = generer(prompt, reglages, lambda t, st: afficher(
+                tr_n("\r   {n} character   ", "\r   {n} characters   ", st.caracteres, n=st.caracteres)))
         projet, remarques = projet_depuis_ia(reponse, short=short)
     except Exception as e:  # noqa: BLE001 — sans scénario, rien d'autre n'est possible
         bilan.ok = False
-        bilan.note(f"Scénario : échec ({e}).")
+        bilan.note(tr("Script: failure ({error}).", error=e))
         return bilan
     chemin = Path(sortie) if sortie else chemin_projet_auto(projet, racine)
     projet.enregistrer(chemin)
     bilan.projet = chemin
-    bilan.note(f"Scénario : {len(projet.scenes)} scène(s)" + (f", {len(remarques)} correction(s) automatique(s)"
-                                                              if remarques else "") + f" → {chemin}")
+    bilan.note(tr_n("Script: {n} scene{corrections} → {path}", "Script: {n} scenes{corrections} → {path}",
+                   len(projet.scenes), n=len(projet.scenes), path=chemin,
+                   corrections=tr_n(", {c} automatic correction", ", {c} automatic corrections",
+                                    len(remarques), c=len(remarques)) if remarques else ""))
     afficher(f"\n   {bilan.lignes[-1]}\n")
 
     # 2. Illustrations
@@ -116,30 +120,30 @@ def tout_faire(texte: str, reglages: Reglages, *, duree: float = 3, ton: str = "
         moteur = moteur or reglages.moteur_images
         indices = scenes_a_illustrer(projet)
         if not indices:
-            bilan.note("Illustrations : aucune scène à illustrer.")
+            bilan.note(tr("Illustrations: no scene to illustrate."))
         else:
-            afficher(f"2. Illustrations ({comfyui.LIBELLES_MOTEURS.get(moteur, moteur)})…\n")
+            afficher(tr("2. Illustrations ({engine})…\n", engine=comfyui.LIBELLES_MOTEURS.get(moteur, moteur)))
             demandes = I.preparer(projet, indices)
             dossier = chemin.parent / f"{chemin.stem}_illustrations"
             if moteur == "comfyui":
                 a_faire, generer_images = comfyui.plan_prompts(projet, demandes, reglages.comfyui_style), \
                     comfyui.generer_illustrations
             else:
-                a_faire = [forfait.Demande(d.cle, f"scène {d.index + 1}",
+                a_faire = [forfait.Demande(d.cle, tr("scene {n}", n=d.index + 1),
                                            I.prompt_image(projet, d, reglages.style_illustrations)) for d in demandes]
                 generer_images = forfait.generer_illustrations
             images, problemes = generer_images(a_faire, dossier, reglages, lambda m: afficher(f"\r   {m:<70}"))
             if images:
                 I.charger(projet, images, dossier)
                 projet.enregistrer(chemin)
-            bilan.note(f"Illustrations : {len(images)} sur {len(demandes)}."
+            bilan.note(tr("Illustrations: {done} of {total}.", done=len(images), total=len(demandes))
                        + ("".join(f"\n  • {p}" for p in problemes[:6])))
             afficher(f"\n   {bilan.lignes[-1]}\n")
 
     # 3. Voix off
     if "voix" in etapes:
         from . import tts
-        afficher("3. Voix off (Qwen3-TTS)…\n")
+        afficher(tr("3. Voice-over (Qwen3-TTS)…\n"))
         try:
             tts.verifier_reglages(reglages)
             dossier = chemin.parent / f"{chemin.stem}_voix"
@@ -149,33 +153,35 @@ def tout_faire(texte: str, reglages: Reglages, *, duree: float = 3, ton: str = "
             phrases = [tts.Phrase(projet.scenes[i].narration.strip(), str(dossier / f"{i + 1:0{largeur}d}.wav"), i)
                        for i in empreintes]
             faits = tts.generer(phrases, reglages, lambda m: m.get("etat") == "fait" and afficher(
-                f"\r   scène {m['cle'] + 1} : {m['duree']} s      "), persistant=False)
+                tr("\r   scene {n}: {duration} s      ", n=m['cle'] + 1, duration=m['duree'])),
+                persistant=False)
             for f in faits:
                 sc = projet.scenes[f["cle"]]
                 sc.audio, sc.caler_sur_audio, sc.audio_empreinte = f["fichier"], True, empreintes[f["cle"]]
             projet.enregistrer(chemin)
-            bilan.note(f"Voix off : {len(faits)} sur {len(phrases)}.")
+            bilan.note(tr("Voice-over: {done} of {total}.", done=len(faits), total=len(phrases)))
         except Exception as e:  # noqa: BLE001 — la vidéo se fait quand même, sans voix
-            bilan.note(f"Voix off : non générées ({e}).")
+            bilan.note(tr("Voice-over: not generated ({error}).", error=e))
         afficher(f"\n   {bilan.lignes[-1]}\n")
 
     # 4. Vidéo, miniature et fiche de publication
     if "video" in etapes:
         from . import publication as P
         from .rendu import exporter
-        afficher("4. Vidéo…\n")
+        afficher(tr("4. Video…\n"))
         video = chemin.with_suffix(".mp4")
         try:
             exporter(projet, str(video), lambda f, m: afficher(f"\r   {f * 100:5.1f} %  {m[:50]:<50}"))
             bilan.video = video
-            bilan.note(f"Vidéo : {video}")
+            bilan.note(tr("Video: {path}", path=video))
             if projet.scenes:
                 png = video.with_name(video.stem + "_miniature.png")
                 P.exporter_miniature(projet, P.scene_miniature(projet), str(png))
                 bilan.miniature = png
         except Exception as e:  # noqa: BLE001
             bilan.ok = False
-            bilan.note(f"Vidéo : échec ({e}).")
+            bilan.note(tr("Video: failure ({error}).", error=e))
         afficher(f"\n   {bilan.lignes[-1]}\n")
-    bilan.note(f"Terminé en {int((time.time() - debut) // 60)} min {int((time.time() - debut) % 60):02d} s.")
+    ecoule = time.time() - debut
+    bilan.note(tr("Completed in {min} min {sec} s.", min=int(ecoule // 60), sec=f"{int(ecoule % 60):02d}"))
     return bilan

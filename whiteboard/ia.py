@@ -15,6 +15,7 @@ import re
 import unicodedata
 from pathlib import Path
 
+from .i18n import tr
 from .modeles import MODELES
 from .projet import Projet, Scene
 from .vecteur import (PREFIXE_CLIPART, PREFIXE_ICONE, catalogue_cliparts, catalogue_icones, chercher_cliparts,
@@ -208,7 +209,7 @@ def extraire_json(reponse: str):
         texte = bloc.group(1).strip()
     debuts = [i for i in (texte.find("{"), texte.find("[")) if i >= 0]
     if not debuts:
-        raise ReponseIllisible("Aucun JSON trouvé dans la réponse.")
+        raise ReponseIllisible(tr("No JSON found in the response."))
     debut = min(debuts)
     fin = max(texte.rfind("}"), texte.rfind("]"))
     texte = texte[debut:fin + 1]
@@ -227,7 +228,7 @@ def extraire_json(reponse: str):
             return json.loads(e, strict=False)
         except json.JSONDecodeError as err:
             erreur = err
-    raise ReponseIllisible(f"JSON invalide : {erreur}")
+    raise ReponseIllisible(tr("Invalid JSON: {error}", error=erreur))
 
 
 def resoudre_icone(nom: str) -> str | None:
@@ -276,7 +277,7 @@ def _visuel(valeur: str, remarques: list[str], ou: str) -> str:
     if re.search(r"[\\/]|\.(svg|png|jpe?g|webp|bmp|gif)$", valeur, re.I):
         if Path(valeur).exists():
             return valeur
-        remarques.append(f"{ou} : fichier « {valeur} » introuvable, visuel retiré.")
+        remarques.append(tr("{where}: file “{name}” not found, visual removed.", where=ou, name=valeur))
         return ""
     if valeur.lower().startswith(PREFIXE_CLIPART):
         brut = valeur[len(PREFIXE_CLIPART):].strip()
@@ -285,24 +286,28 @@ def _visuel(valeur: str, remarques: list[str], ou: str) -> str:
             # pas de clipart approchant : une icône au trait fera l'affaire
             icone = resoudre_icone(brut)
             if icone is None:
-                remarques.append(f"{ou} : clipart « {brut} » inconnu, retiré.")
+                remarques.append(tr("{where}: clipart “{name}” unknown, removed.", where=ou, name=brut))
                 return ""
-            remarques.append(f"{ou} : clipart « {brut} » inconnu, remplacé par l'icône « {icone} ».")
+            remarques.append(tr("{where}: clipart “{name}” unknown, replaced by the icon “{icon}”.",
+                               where=ou, name=brut, icon=icone))
             return PREFIXE_ICONE + icone
         if nom != brut:
-            remarques.append(f"{ou} : clipart « {brut} » remplacé par « {nom} ».")
+            remarques.append(tr("{where}: clipart “{name}” replaced by “{replacement}”.", where=ou, name=brut,
+                               replacement=nom))
         return PREFIXE_CLIPART + nom
     nom = resoudre_icone(valeur)
     if nom is None:
         clip = resoudre_clipart(valeur.lower().removeprefix(PREFIXE_ICONE))
         if clip is not None:
-            remarques.append(f"{ou} : « {valeur} » remplacé par le clipart « {clip} ».")
+            remarques.append(tr("{where}: “{name}” replaced by the clipart “{clip}”.", where=ou, name=valeur,
+                               clip=clip))
             return PREFIXE_CLIPART + clip
-        remarques.append(f"{ou} : icône « {valeur} » inconnue, retirée.")
+        remarques.append(tr("{where}: icon “{name}” unknown, removed.", where=ou, name=valeur))
         return ""
     brut = valeur.lower().removeprefix(PREFIXE_ICONE).strip()
     if nom != brut:
-        remarques.append(f"{ou} : icône « {brut} » remplacée par « {nom} ».")
+        remarques.append(tr("{where}: icon “{name}” replaced by “{replacement}”.", where=ou, name=brut,
+                           replacement=nom))
     return PREFIXE_ICONE + nom
 
 
@@ -375,7 +380,7 @@ def projet_depuis_ia(reponse: str, base: Projet | None = None, short: bool = Fal
     else:
         brutes = donnees
     if not isinstance(brutes, list) or not brutes:
-        raise ReponseIllisible("La réponse ne contient pas de liste « scenes ».")
+        raise ReponseIllisible(tr("The response does not contain a “scenes” list."))
 
     projet = Projet.depuis_dict(base.vers_dict()) if base is not None else Projet()
     projet.scenes = []
@@ -390,14 +395,15 @@ def projet_depuis_ia(reponse: str, base: Projet | None = None, short: bool = Fal
             projet.publication = pub
     for i, brute in enumerate(brutes, start=1):
         if not isinstance(brute, dict):
-            remarques.append(f"Scène {i} ignorée (format inattendu).")
+            remarques.append(tr("Scene {n} ignored (unexpected format).", n=i))
             continue
         d = {_sans_accents(str(k)).lower().strip(): v for k, v in brute.items()}
-        ou = f"Scène {i}"
+        ou = tr("Scene {n}", n=i)
         code_brut = _sans_accents(str(d.get("modele") or d.get("model") or d.get("type") or "libre"))
         code = SYNONYMES.get(re.sub(r"[^a-z]", "", code_brut.lower()), None)
         if code is None:
-            remarques.append(f"{ou} : modèle « {code_brut} » inconnu, remplacé par « libre ».")
+            remarques.append(tr("{where}: model “{name}” unknown, replaced by “libre”.", where=ou,
+                               name=code_brut))
             code = "libre"
         narration = str(d.get("narration") or d.get("voix") or d.get("voixoff") or d.get("voice") or "").strip()
         scene = Scene(
@@ -416,7 +422,7 @@ def projet_depuis_ia(reponse: str, base: Projet | None = None, short: bool = Fal
             scene.duree_dessin, scene.pause = 3.0, 1.0
         projet.scenes.append(scene)
     if not projet.scenes:
-        raise ReponseIllisible("Aucune scène exploitable dans la réponse.")
+        raise ReponseIllisible(tr("No usable scene in the response."))
     if short:
         regler_short(projet)
     return projet, remarques
@@ -502,7 +508,7 @@ def projet_texte_defilant(texte: str, base: Projet | None = None, short: bool = 
     """Le texte devient une suite de scènes « texte défilant » ; chaque passage est aussi la narration."""
     passages = decouper_texte_defilant(texte)
     if not passages:
-        raise ReponseIllisible("Le texte est vide.")
+        raise ReponseIllisible(tr("The text is empty."))
     projet = Projet.depuis_dict(base.vers_dict()) if base is not None else Projet()
     projet.scenes = []
     for i, passage in enumerate(passages):
