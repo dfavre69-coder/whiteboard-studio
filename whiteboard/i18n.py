@@ -129,8 +129,11 @@ def catalogue(code: str) -> dict[str, str]:
         fusion: dict[str, str] = {}
         for chemin in sorted((DOSSIER_LOCALES / code).glob("*.json")):
             try:
-                fusion.update(json.loads(chemin.read_text(encoding="utf-8")))
-            except (OSError, ValueError):       # ValueError couvre un JSON mal formé ou un encodage invalide
+                donnees = json.loads(chemin.read_text(encoding="utf-8"))
+                if not isinstance(donnees, dict):
+                    raise ValueError("catalogue sans objet")
+                fusion.update(donnees)
+            except (OSError, ValueError):       # ValueError : JSON mal formé, encodage invalide ou fichier sans objet
                 print(f"Catalogue illisible : {chemin}", file=sys.stderr)
         _catalogues[code] = fusion
     return _catalogues[code]

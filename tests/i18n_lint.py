@@ -84,6 +84,8 @@ def chaines_ui_hors_tr(chemin: Path, debut: int = 1, fin: int = 10**9) -> list[t
 
     Ces places doivent porter un appel tr()/tr_n() ou une variable : un mot français sans accent
     (« Titre », « Retirer ») y est invisible pour chaines_hors_tr. Chaîne vide ignorée.
+    Une f-string y est toujours signalée (« <f-string> » suivi de ses parties littérales) : l'interpolation
+    doit passer par tr("…", **kw).
     """
     arbre = _analyser(chemin)
     cles = _arguments_cles(arbre)
@@ -95,10 +97,22 @@ def chaines_ui_hors_tr(chemin: Path, debut: int = 1, fin: int = 10**9) -> list[t
         if _nom_fonction(appel) in _FONCTIONS_MESSAGEBOX:
             candidats += appel.args[:2]
         for candidat in candidats:
-            if (_est_chaine(candidat) and candidat.value.strip() and candidat not in cles
-                    and debut <= candidat.lineno <= fin):
-                trouves.append(((candidat.lineno, candidat.col_offset), candidat.value))
+            if candidat in cles or not debut <= candidat.lineno <= fin:
+                continue
+            if isinstance(candidat, ast.JoinedStr):
+                litteral = _texte_fstring(candidat)
+            elif _est_chaine(candidat) and candidat.value.strip():
+                litteral = candidat.value
+            else:
+                continue
+            trouves.append(((candidat.lineno, candidat.col_offset), litteral))
     return [(position[0], litteral) for position, litteral in sorted(trouves, key=lambda trouve: trouve[0])]
+
+
+def _texte_fstring(noeud: ast.JoinedStr) -> str:
+    """« <f-string> » suivi des parties littérales de la f-string, pour reconnaître la chaîne signalée."""
+    parties = "".join(valeur.value for valeur in noeud.values if isinstance(valeur, ast.Constant))
+    return f"<f-string> {parties}" if parties else "<f-string>"
 
 
 def _analyser(chemin: Path) -> ast.AST:

@@ -151,10 +151,12 @@ def test_tr_repli_et_format(catalogues_tmp):
 def test_catalogue_illisible(catalogues_tmp, capsys):
     """Un fichier de catalogue illisible est sauté, avec une ligne sur stderr ; les autres fichiers restent lus."""
     (catalogues_tmp / "fr" / "c.json").write_text('{"Hello": "Salut", ', encoding="utf-8")   # JSON incomplet
+    (catalogues_tmp / "fr" / "d.json").write_text("42", encoding="utf-8")                      # JSON valide, mais pas un objet
     i18n.definir_langue("fr")
     assert i18n.catalogue("fr") == {"Hello": "Bonjour", "Bye": "Au revoir"}
     assert i18n.tr("Hello") == "Bonjour"
-    assert capsys.readouterr().err.strip() == f"Catalogue illisible : {catalogues_tmp / 'fr' / 'c.json'}"
+    attendues = [f"Catalogue illisible : {catalogues_tmp / 'fr' / nom}" for nom in ("c.json", "d.json")]
+    assert capsys.readouterr().err.splitlines() == attendues
 
 
 def test_tr_n_pluriels(catalogues_tmp):
@@ -300,12 +302,14 @@ def _ui(fen, titre):
     messagebox.showerror("Erreur", "Détail")
     messagebox.showinfo("Titre", message="Texte", detail="Détail")
     messagebox.askyesno(tr("Confirm"), "Tout effacer ?")
+    ttk.Button(fen, text=f"Étape {n}").pack()
+    messagebox.showerror("Erreur", f"Détail {x}")
 '''
 
 
 def test_chaines_ui_hors_tr(tmp_path):
     """Positions d'interface (text=, label=, title=, message=, detail=, messagebox.*) : un littéral y est signalé,
-    un appel tr()/tr_n() ou une variable non ; la chaîne vide est ignorée."""
+    un appel tr()/tr_n() ou une variable non ; la chaîne vide est ignorée ; une f-string toujours signalée."""
     chemin = tmp_path / "exemple.py"
     chemin.write_text(SOURCE_INTERFACE, encoding="utf-8")
     assert chaines_ui_hors_tr(chemin) == [
@@ -313,5 +317,7 @@ def test_chaines_ui_hors_tr(tmp_path):
         (13, "Erreur"), (13, "Détail"),      # titre et message de messagebox.showerror
         (14, "Titre"), (14, "Texte"), (14, "Détail"),   # positionnel, puis mots-clés message= et detail=
         (15, "Tout effacer ?"),              # le second argument, le premier étant un appel tr()
+        (16, "<f-string> Étape "),           # ttk.Button(text=f"Étape {n}") : l'interpolation doit passer par tr(…, **kw)
+        (17, "Erreur"), (17, "<f-string> Détail "),      # messagebox.showerror("Erreur", f"Détail {x}")
     ]
     assert chaines_ui_hors_tr(chemin, debut=14, fin=14) == [(14, "Titre"), (14, "Texte"), (14, "Détail")]
