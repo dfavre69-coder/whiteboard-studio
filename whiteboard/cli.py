@@ -20,6 +20,8 @@
     python -m whiteboard auto texte.txt        → tout automatique : scénario, illustrations, voix off, vidéo
     python -m whiteboard verifier-ia           → Claude Code et Codex sont-ils installés et connectés ?
     python -m whiteboard <sous-commande> … --lang es   → … dans la langue demandée (en, fr, es) : aide comprise
+    Les sous-commandes et options ont aussi un nom anglais, alias du français (render, import, draw, check-ai… ;
+    --output, --preview, --duration…) : les deux syntaxes font le même travail.
 (Ollama, Claude, Codex, ComfyUI et Qwen3-TTS utilisent les réglages enregistrés depuis l'interface.)
 """
 from __future__ import annotations
@@ -37,6 +39,11 @@ def _barre(f: float, msg: str) -> None:
     n = int(f * 30)
     sys.stdout.write(f"\r[{'#' * n}{'.' * (30 - n)}] {f * 100:5.1f} %  {msg[:60]:<60}")
     sys.stdout.flush()
+
+
+# Valeurs anglaises d'un choix, ramenées à la valeur française que lit le code.
+ALIAS_ACTIONS_COMFYUI = {"install": "installer", "check": "verifier", "try": "essai"}
+ALIAS_OUTILS = {"all": "tous"}
 
 
 def _langue_demandee(argv: list[str]) -> str | None:
@@ -66,129 +73,149 @@ def main(argv: list[str] | None = None) -> int:
                                  parents=[commun])
     sous = ap.add_subparsers(dest="commande")
 
-    r = sous.add_parser("rendu", help=tr("render a project's video"), parents=[commun])
+    def sous_commande(nom: str, alias: str = "", **aide) -> argparse.ArgumentParser:
+        """Ajoute une sous-commande, avec son nom anglais (`alias`) quand il diffère du français : l'aide d'argparse
+        montre les deux. `args.commande` reçoit toujours le nom français, alias compris — le code ci-dessous ne
+        lit que lui."""
+        parser = sous.add_parser(nom, aliases=[alias] if alias else [], parents=[commun], **aide)
+        parser.set_defaults(commande=nom)
+        return parser
+
+    r = sous_commande("rendu", "render", help=tr("render a project's video"))
     r.add_argument("projet")
-    r.add_argument("-o", "--sortie", help=tr("MP4 file (default: next to the project)"))
-    r.add_argument("--apercu", action="store_true", help=tr("quick low-definition render"))
+    r.add_argument("-o", "--sortie", "--output", help=tr("MP4 file (default: next to the project)"))
+    r.add_argument("--apercu", "--preview", action="store_true", help=tr("quick low-definition render"))
     r.add_argument("--scenes", help=tr("numbers of the scenes to render, e.g. 1,3"))
-    r.add_argument("--sans-annexes", action="store_true", help=tr("do not write the .srt or the publication sheet"))
-    r.add_argument("--miniature", action="store_true",
+    r.add_argument("--sans-annexes", "--no-extras", action="store_true",
+                   help=tr("do not write the .srt or the publication sheet"))
+    r.add_argument("--miniature", "--thumbnail", action="store_true",
                    help=tr("also write the thumbnail (PNG) next to the video"))
 
-    dm = sous.add_parser("demo", help=tr("create the demonstration project"), parents=[commun])
+    dm = sous_commande("demo", help=tr("create the demonstration project"))
     dm.add_argument("dossier", nargs="?", default="demo")
 
-    pl = sous.add_parser("plan", help=tr("create a project from a text outline (# Title / text)"), parents=[commun])
+    pl = sous_commande("plan", "outline", help=tr("create a project from a text outline (# Title / text)"))
     pl.add_argument("fichier")
-    pl.add_argument("-o", "--sortie", help=tr("JSON project to create"))
+    pl.add_argument("-o", "--sortie", "--output", help=tr("JSON project to create"))
 
-    pr = sous.add_parser("prompt", help=tr("prepare the “text → video” prompt for an AI"), parents=[commun])
+    pr = sous_commande("prompt", help=tr("prepare the “text → video” prompt for an AI"))
     pr.add_argument("texte", help=tr("source text file"))
-    pr.add_argument("--duree", type=float, default=3, help=tr("target length in minutes (default 3)"))
-    pr.add_argument("--ton", default="", help=tr("target audience and tone"))
+    pr.add_argument("--duree", "--duration", type=float, default=3,
+                    help=tr("target length in minutes (default 3)"))
+    pr.add_argument("--ton", "--tone", default="", help=tr("target audience and tone"))
     pr.add_argument("--short", action="store_true", help=tr("YouTube Short: vertical, under a minute"))
-    pr.add_argument("-o", "--sortie", help=tr("file where the prompt is written (otherwise: displayed)"))
+    pr.add_argument("-o", "--sortie", "--output",
+                    help=tr("file where the prompt is written (otherwise: displayed)"))
 
-    ia = sous.add_parser("ia", help=tr("create a project from an AI's answer"), parents=[commun])
+    ia = sous_commande("ia", "import", help=tr("create a project from an AI's answer"))
     ia.add_argument("reponse", help=tr("file containing the AI's answer"))
-    ia.add_argument("-o", "--sortie", help=tr("JSON project to create"))
+    ia.add_argument("-o", "--sortie", "--output", help=tr("JSON project to create"))
     ia.add_argument("--base", help=tr("project whose settings are reused (format, hand, music…)"))
     ia.add_argument("--short", action="store_true", help=tr("Short format (1080 × 1920, fast pacing)"))
 
-    na = sous.add_parser("narrations", help=tr("export the voice-over texts (01.txt, 02.txt…)"), parents=[commun])
+    na = sous_commande("narrations", help=tr("export the voice-over texts (01.txt, 02.txt…)"))
     na.add_argument("projet")
     na.add_argument("dossier")
 
-    vo = sous.add_parser("voix", help=tr("attach a folder's audio files to the scenes"), parents=[commun])
+    vo = sous_commande("voix", "voice", help=tr("attach a folder's audio files to the scenes"))
     vo.add_argument("projet")
     vo.add_argument("dossier")
 
-    ol = sous.add_parser("ollama", help=tr("have the project written by a local Ollama model"), parents=[commun])
+    ol = sous_commande("ollama", help=tr("have the project written by a local Ollama model"))
     ol.add_argument("texte", help=tr("source text file"))
-    ol.add_argument("-o", "--sortie", help=tr("JSON project to create"))
-    ol.add_argument("--duree", type=float, default=3)
-    ol.add_argument("--ton", default="")
+    ol.add_argument("-o", "--sortie", "--output", help=tr("JSON project to create"))
+    ol.add_argument("--duree", "--duration", type=float, default=3)
+    ol.add_argument("--ton", "--tone", default="")
     ol.add_argument("--short", action="store_true", help=tr("YouTube Short: vertical, under a minute"))
-    ol.add_argument("--modele", help=tr("Ollama model (otherwise: the one from the Settings)"))
+    ol.add_argument("--modele", "--model", help=tr("Ollama model (otherwise: the one from the Settings)"))
 
-    cl = sous.add_parser("claude", help=tr("have the project written by Claude (subscription, through Claude Code)"),
-                         parents=[commun])
+    cl = sous_commande("claude", help=tr("have the project written by Claude (subscription, through Claude Code)"))
     cl.add_argument("texte", help=tr("source text file"))
-    cl.add_argument("-o", "--sortie", help=tr("JSON project to create"))
-    cl.add_argument("--duree", type=float, default=3)
-    cl.add_argument("--ton", default="")
+    cl.add_argument("-o", "--sortie", "--output", help=tr("JSON project to create"))
+    cl.add_argument("--duree", "--duration", type=float, default=3)
+    cl.add_argument("--ton", "--tone", default="")
     cl.add_argument("--short", action="store_true", help=tr("YouTube Short: vertical, under a minute"))
-    cl.add_argument("--modele", help=tr("Claude model: sonnet, opus… (otherwise: the one from the Settings)"))
+    cl.add_argument("--modele", "--model",
+                    help=tr("Claude model: sonnet, opus… (otherwise: the one from the Settings)"))
 
-    tt = sous.add_parser("tts", help=tr("generate the voice-overs of the narrations with Qwen3-TTS"),
-                         parents=[commun])
+    tt = sous_commande("tts", help=tr("generate the voice-overs of the narrations with Qwen3-TTS"))
     tt.add_argument("projet")
-    tt.add_argument("--toutes", action="store_true", help=tr("also regenerate the up-to-date voice-overs"))
+    tt.add_argument("--toutes", "--all", action="store_true",
+                    help=tr("also regenerate the up-to-date voice-overs"))
 
-    il = sous.add_parser("illustrations", help=tr("prepare the image prompts (batches of 10) for ChatGPT"),
-                         parents=[commun])
+    il = sous_commande("illustrations", help=tr("prepare the image prompts (batches of 10) for ChatGPT"))
     il.add_argument("projet")
-    il.add_argument("-o", "--sortie", help=tr("text file of the prompts (otherwise: displayed)"))
+    il.add_argument("-o", "--sortie", "--output", help=tr("text file of the prompts (otherwise: displayed)"))
     il.add_argument("--scenes", help=tr("numbers of the scenes (default: “image and text” scenes and titles)"))
 
-    im = sous.add_parser("images", help=tr("attach the images of one or more zip files to the scenes"),
-                         parents=[commun])
+    im = sous_commande("images", help=tr("attach the images of one or more zip files to the scenes"))
     im.add_argument("projet")
     im.add_argument("fichiers", nargs="+", help=tr("zip or images"))
 
-    de = sous.add_parser("dessiner", help=tr("have the illustrations drawn by ChatGPT (Codex, subscription)"),
-                         parents=[commun])
+    de = sous_commande("dessiner", "draw",
+                  help=tr("have the illustrations drawn by ChatGPT (Codex, subscription)"))
     de.add_argument("projet")
     de.add_argument("--scenes", help=tr("numbers of the scenes (default: “image and text” scenes and titles)"))
-    de.add_argument("--toutes", action="store_true", help=tr("also redraw the scenes already illustrated"))
-    de.add_argument("--moteur", choices=["chatgpt", "comfyui"], help=tr("default: the one from the Settings"))
+    de.add_argument("--toutes", "--all", action="store_true",
+                    help=tr("also redraw the scenes already illustrated"))
+    de.add_argument("--moteur", "--engine", choices=["chatgpt", "comfyui"],
+                    help=tr("default: the one from the Settings"))
 
-    au = sous.add_parser("auto", help=tr("fully automatic: script, illustrations, voice-over and video"),
-                         parents=[commun])
+    au = sous_commande("auto", help=tr("fully automatic: script, illustrations, voice-over and video"))
     au.add_argument("texte", help=tr("source text file"))
-    au.add_argument("--duree", type=float, default=3)
-    au.add_argument("--ton", default="")
+    au.add_argument("--duree", "--duration", type=float, default=3)
+    au.add_argument("--ton", "--tone", default="")
     au.add_argument("--short", action="store_true", help=tr("YouTube Short: vertical, under a minute"))
-    au.add_argument("--redacteur", choices=["claude", "ollama"], default="claude", help=tr("who writes the script"))
-    au.add_argument("--moteur", choices=["chatgpt", "comfyui"],
+    au.add_argument("--redacteur", "--writer", choices=["claude", "ollama"], default="claude",
+                    help=tr("who writes the script"))
+    au.add_argument("--moteur", "--engine", choices=["chatgpt", "comfyui"],
                     help=tr("illustrations (default: the one from the Settings)"))
-    au.add_argument("--sans", default="", help=tr("steps to skip, e.g. illustrations,video"))
-    au.add_argument("-o", "--sortie",
+    au.add_argument("--sans", "--skip", default="", help=tr("steps to skip, e.g. illustrations,video"))
+    au.add_argument("-o", "--sortie", "--output",
                     help=tr("JSON project to create (default: Documents\\Whiteboard Studio\\date-title)"))
 
-    cf = sous.add_parser("comfyui", help=tr("install or check ComfyUI (local illustrations)"), parents=[commun])
-    cf.add_argument("action", choices=["installer", "verifier", "essai"])
-    cf.add_argument("--dossier", help=tr("installer: an existing ComfyUI, or the folder where it will be installed"))
-    cf.add_argument("--modeles", help=tr("installer: comma-separated list (z-image-turbo,flux2-klein-4b,ltx-2.5); "
-                                        "without this option, the questions are asked"))
-    cf.add_argument("--jeton", default="", help=tr("Hugging Face token (restricted-access models, e.g. LTX-2.5)"))
-    cf.add_argument("--par-defaut", action="store_true",
+    cf = sous_commande("comfyui", help=tr("install or check ComfyUI (local illustrations)"))
+    cf.add_argument("action", choices=["installer", "verifier", "essai", *ALIAS_ACTIONS_COMFYUI])
+    cf.add_argument("--dossier", "--dir",
+                    help=tr("installer: an existing ComfyUI, or the folder where it will be installed"))
+    cf.add_argument("--modeles", "--models",
+                    help=tr("installer: comma-separated list (z-image-turbo,flux2-klein-4b,ltx-2.5); "
+                            "without this option, the questions are asked"))
+    cf.add_argument("--jeton", "--token", default="",
+                    help=tr("Hugging Face token (restricted-access models, e.g. LTX-2.5)"))
+    cf.add_argument("--par-defaut", "--as-default", action="store_true",
                     help=tr("installer: ComfyUI becomes the default engine"))
 
-    vi = sous.add_parser("verifier-ia", help=tr("check Claude Code and Codex (installed, logged in)"),
-                         parents=[commun])
-    vi.add_argument("--outil", choices=["claude", "codex", "tous"], default="tous")
-    vi.add_argument("--sans-essai", action="store_true", help=tr("Claude: do not send a test question"))
+    vi = sous_commande("verifier-ia", "check-ai", help=tr("check Claude Code and Codex (installed, logged in)"))
+    vi.add_argument("--outil", "--tool", choices=["claude", "codex", "tous", *ALIAS_OUTILS], default="tous")
+    vi.add_argument("--sans-essai", "--no-test", action="store_true",
+                    help=tr("Claude: do not send a test question"))
 
-    mi = sous.add_parser("miniature", help=tr("make a project's YouTube thumbnail (PNG)"), parents=[commun])
+    mi = sous_commande("miniature", "thumbnail", help=tr("make a project's YouTube thumbnail (PNG)"))
     mi.add_argument("projet")
-    mi.add_argument("-o", "--sortie", help=tr("PNG file (default: project-name_thumbnail.png)"))
-    mi.add_argument("--scene", type=int, help=tr("number of the scene to use (default: the most telling one)"))
-    mi.add_argument("--texte", default="", help=tr("thumbnail text (default: the AI's, otherwise the title)"))
+    mi.add_argument("-o", "--sortie", "--output", help=tr("PNG file (default: project-name_thumbnail.png)"))
+    mi.add_argument("--scene", type=int,
+                    help=tr("number of the scene to use (default: the most telling one)"))
+    mi.add_argument("--texte", "--text", default="",
+                    help=tr("thumbnail text (default: the AI's, otherwise the title)"))
 
-    pu = sous.add_parser("publication", help=tr("display the publication sheet (titles, description, hashtags…)"),
-                         parents=[commun])
+    pu = sous_commande("publication", "publish",
+                  help=tr("display the publication sheet (titles, description, hashtags…)"))
     pu.add_argument("projet")
-    pu.add_argument("-o", "--sortie", help=tr("text file (otherwise: displayed)"))
+    pu.add_argument("-o", "--sortie", "--output", help=tr("text file (otherwise: displayed)"))
 
-    sh = sous.add_parser("short", help=tr("turn a project into a Short: vertical, brisk pacing, subtitles"),
-                         parents=[commun])
+    sh = sous_commande("short", help=tr("turn a project into a Short: vertical, brisk pacing, subtitles"))
     sh.add_argument("projet")
-    sh.add_argument("-o", "--sortie",
+    sh.add_argument("-o", "--sortie", "--output",
                     help=tr("JSON project to create (default: project-name_short.json)"))
-    sh.add_argument("--sous-titres", choices=["", "simple", "karaoke"], default="karaoke")
+    sh.add_argument("--sous-titres", "--subtitles", choices=["", "simple", "karaoke"], default="karaoke")
 
     args = ap.parse_args(argv)
+    # Forme anglaise d'un choix : le code ci-dessous ne lit que la valeur française.
+    if args.commande == "comfyui":
+        args.action = ALIAS_ACTIONS_COMFYUI.get(args.action, args.action)
+    elif args.commande == "verifier-ia":
+        args.outil = ALIAS_OUTILS.get(args.outil, args.outil)
     if getattr(args, "lang", None):
         definir_langue(args.lang)       # déjà appliquée plus haut, sauf option abrégée (« --la es ») : la valeur retenue fait foi
 
