@@ -1546,6 +1546,24 @@ class Application(tk.Tk):
         self.after(100, self._lire_file)
 
 
+def _largeur_requise(cadre) -> int:
+    """Largeur que demandent les lignes d'un cadre grille : pour chaque rangée, la somme des largeurs demandées de
+    ses widgets (winfo_reqwidth : texte des libellés et des boutons non coupé) ; la plus grande l'emporte."""
+    return max((sum(w.winfo_reqwidth() for w in cadre.grid_slaves(row=r)) for r in range(cadre.grid_size()[1])),
+               default=0)
+
+
+def adapter_geometrie(fenetre, cadre, largeur: int, hauteur: int, marge: int = 0) -> None:
+    """Géométrie d'origine de la fenêtre (celle de l'auteur, en français) : en français, jamais touchée. Dans les
+    autres langues, les textes plus longs (anglais, espagnol) demandent parfois plus que cette taille : la fenêtre
+    prend alors ce que demandent ses lignes (winfo_reqwidth, winfo_reqheight : rien n'est rogné), jamais moins."""
+    if langue_courante() == "fr":
+        return
+    fenetre.update_idletasks()
+    requise = max(_largeur_requise(cadre), cadre.winfo_reqwidth()) + marge
+    fenetre.geometry(f"{max(largeur, requise)}x{max(hauteur, cadre.winfo_reqheight() + marge)}")
+
+
 class AssistantIA(tk.Toplevel):
     """Texte → prompt pour une IA → réponse collée → scènes."""
 
@@ -1554,7 +1572,7 @@ class AssistantIA(tk.Toplevel):
         self.app = app
         self.title(tr("AI Assistant: from text to video"))
         self.transient(app)
-        self.geometry("1160x920")
+        self.geometry("880x900")
         self.minsize(700, 600)
         cadre = ttk.Frame(self, padding=12)
         cadre.pack(fill="both", expand=True)
@@ -1667,25 +1685,23 @@ class AssistantIA(tk.Toplevel):
         self.b_dessin.pack(side="left", padx=(6, 0))
         choix_moteur(illus, app, lambda m: self._arret_dessin is None and self.b_dessin.configure(
             text=libelle_dessin(m))).pack(side="left", padx=(4, 0))
-        ttk.Button(illus, text=tr("Close"), command=self._fermer).pack(side="right")
-        # Deuxième ligne : la ligne du dessus est pleine (en anglais et en espagnol, les libellés sont plus longs)
-        illus2 = ttk.Frame(cadre)
-        illus2.grid(row=12, column=0, columnspan=2, sticky="ew", pady=(0, 4))
-        self.b_choisir = ttk.Button(illus2, text=tr("Choose the scenes…"), command=self.app.illustrations_ia,
+        self.b_choisir = ttk.Button(illus, text=tr("Choose the scenes…"), command=self.app.illustrations_ia,
                                     state="disabled")
-        self.b_choisir.pack(side="left")
+        self.b_choisir.pack(side="left", padx=6)
+        ttk.Button(illus, text=tr("Close"), command=self._fermer).pack(side="right")
         self.lbl_illus = ttk.Label(cadre, foreground="#555", wraplength=820, justify="left",
                                    text=tr("Available once the scenes are created. “Draw” generates and attaches "
                                         "the images all by itself: ChatGPT (Codex, your subscription) or ComfyUI "
                                         "(locally, on your graphics card); otherwise, copy the prompt batch by batch "
                                         "into ChatGPT and load the zip file returned."))
-        self.lbl_illus.grid(row=13, column=0, columnspan=2, sticky="w")
+        self.lbl_illus.grid(row=12, column=0, columnspan=2, sticky="w")
         self._prompts_illus: list[str] = []
         self._arret_dessin: threading.Event | None = None
         if any(s.titre or s.texte or s.image for s in app.projet.scenes):
             self._activer_illus()
         self.bind("<Escape>", lambda e: self._fermer())
         self.protocol("WM_DELETE_WINDOW", self._fermer)
+        adapter_geometrie(self, cadre, 880, 900)
         self.t_source.focus_set()
 
     # --- Ollama ---------------------------------------------------------------
@@ -2287,7 +2303,7 @@ class FenetreReglages(tk.Toplevel):
         self.app = app
         self.title(tr("AI and voice settings"))
         self.transient(app)
-        self.geometry("860x680")
+        self.geometry("780x660")
         r = app.reglages
         self.v = {nom: (tk.BooleanVar(value=val) if isinstance(val, bool) else tk.StringVar(value=str(val)))
                   for nom, val in vars(r).items()}
@@ -2411,7 +2427,7 @@ class FenetreReglages(tk.Toplevel):
         ligne(c, tr("My workflow"), cadre_wf)
         self.v_redacteur = tk.StringVar(value=_cle(redacteurs_prompts(), r.comfyui_redacteur))
         ligne(c, tr("Prompts written by"), ttk.Combobox(c, textvariable=self.v_redacteur, state="readonly",
-                                                        values=[tr(k) for k in redacteurs_prompts()], width=42),
+                                                        values=[tr(k) for k in redacteurs_prompts()], width=36),
               tr("One single request for all the images: the AI describes in English the best image for each scene. “None”: the imposed idea, otherwise the title and the voice-over."))
         cadre_tl = ttk.Frame(c)
         ttk.Spinbox(cadre_tl, from_=512, to=2048, increment=64, width=6,
@@ -2493,6 +2509,7 @@ class FenetreReglages(tk.Toplevel):
         ttk.Button(bas, text=tr("Cancel"), command=self.destroy).pack(side="right")
         ttk.Button(bas, text=tr("Save"), command=self._enregistrer).pack(side="right", padx=6)
         carnet.select(onglet)
+        adapter_geometrie(self, carnet, 780, 660, marge=20)
         self._file: queue.Queue = queue.Queue()
         self.after(150, self._lire)
 
@@ -2707,47 +2724,38 @@ class FenetreReglages(tk.Toplevel):
 # --- Bibliothèque de visuels ---------------------------------------------------------------------
 # Ce que l'utilisateur lit est traduit ; ce qui est écrit dans le projet reste le mot-clé français
 # (« personne:femme,cheveux courts », « clipart:nom+etoile ») : c'est la syntaxe des projets existants.
-# Les libellés anglais des choix de personnages sont donnés dans le même ordre que personnages.CHOIX_EMOTION,
-# CHOIX_COIFFURE, CHOIX_PILOSITE, CHOIX_ACCESSOIRE, CHOIX_PEAU et CHOIX_VETEMENT (voir choix_personnage).
-P_EMOTIONS_EN = ['happy', 'joyful', 'laughing', 'calm', 'thoughtful', 'explaining', 'focused', 'surprised', 'worried', 'sad', 'scared', 'angry', 'tired', 'suspicious', 'in love', 'overwhelmed', 'mischievous']
-P_COIFFURES_EN = ['short hair', 'long hair', 'shoulder-length', 'bob cut', 'curly', 'afro', 'bun', 'bangs', 'braids', 'dreadlocks', 'bald', 'shaved head', 'gray hair', 'white hair', 'beanie', 'hat', 'hijab', 'turban', 'mohawk']
-P_PILOSITE_EN = ['beard', 'short beard', 'goatee', 'mustache']
-P_ACCESSOIRES_EN = ['glasses', 'round glasses', 'sunglasses', 'mask']
-P_PEAUX_EN = ['light skin', 'tanned skin', 'olive skin', 'brown skin', 'dark skin']
-P_VETEMENTS_EN = ['red', 'orange', 'yellow', 'green', 'turquoise', 'blue', 'pink', 'purple', 'gray', 'black']
-# Choix « non précisé » et genre : libellé anglais → mot-clé français (« au hasard », « aucun » ne s'écrivent pas).
-P_MOTS_EN = {"random": "au hasard", "none": "aucun", "no beard": "aucune", "woman": "femme", "man": "homme"}
+# Les libellés anglais des choix (mots-clés de personnages, pastilles, catégories de cliparts) sont dans
+# personnages.LIBELLES_EN, mot-clé → libellé : l'affichage ne dépend de l'ordre d'aucune liste (voir choix_personnage).
 # Visages atteignables seulement par un mot-clé tapé à la main : libellé anglais → pièce Open Peeps.
 VISAGES_EN = {"neutral": "blank", "anxious": "concernedFear", "furious": "veryAngry", "annoyed": "angryWithFang",
               "greedy": "eatingHappy", "cute": "cute", "solemn": "solemn", "eyes closed": "eyesClosed",
               "contemptuous": "contempt", "old": "old"}
-# Pastilles : libellé anglais → nom écrit dans le projet après « + » (vide = sans pastille).
-PASTILLES_EN = {"No badge": "", "OK": "ok", "No": "non", "Warning": "attention", "Question": "question",
-                "Plus": "plus", "Minus": "moins", "Star": "etoile", "Heart": "coeur", "Up": "hausse",
-                "Down": "baisse"}
-# Catégories de cliparts (les données les portent en français) : libellés anglais, dans l'ordre des données.
-CATEGORIES_CLIPARTS_EN = ["Activities", "Animals and nature", "Food and drinks", "Objects", "People and body",
-                          "Smileys and emotions", "Symbols", "Travel and places"]
+# Pastilles proposées, dans cet ordre : nom écrit dans le projet après « + » (vide = sans pastille) ; libellé dans
+# personnages.LIBELLES_EN, seules les pastilles connues de vecteur sont proposées.
+PASTILLES_PROPOSEES = ("", "ok", "non", "attention", "question", "plus", "moins", "etoile", "coeur", "hausse",
+                       "baisse")
 
 
-def _choix(libelles: list[str], mots: list[str]) -> list[tuple[str, str]]:
-    """(libellé anglais, mot-clé français) de chaque choix, rang à rang ; les deux listes doivent correspondre."""
-    if len(libelles) != len(mots):
-        raise ValueError(tr("Internal error: {n} labels for {m} persona keywords", n=len(libelles), m=len(mots)))
-    return list(zip(libelles, mots))
+def _libelle(P, mot: str) -> str:
+    """Libellé anglais (clé de tr()) d'un mot-clé français ; le mot-clé lui-même s'il n'est pas dans la table."""
+    return P.LIBELLES_EN.get(mot, mot)
+
+
+def _choix(P, mots) -> list[tuple[str, str]]:
+    """(libellé anglais, mot-clé français) de chaque choix, lu dans personnages.LIBELLES_EN."""
+    return [(_libelle(P, mot), mot) for mot in mots]
 
 
 def choix_personnage(P) -> list[tuple[str, list[tuple[str, str]]]]:
     """Champs d'un personnage : (libellé anglais, choix en (libellé anglais, mot-clé français))."""
-    hasard, aucun, sans_barbe = P_MOTS_EN["random"], P_MOTS_EN["none"], P_MOTS_EN["no beard"]
     return [
-        ("Gender", [(k, P_MOTS_EN[k]) for k in ("random", "woman", "man")]),
-        ("Expression", _choix(P_EMOTIONS_EN, P.CHOIX_EMOTION)),
-        ("Hair", [("random", hasard)] + _choix(P_COIFFURES_EN, P.CHOIX_COIFFURE)),
-        ("Beard", [("no beard", sans_barbe)] + _choix(P_PILOSITE_EN, P.CHOIX_PILOSITE)),
-        ("Accessory", [("none", aucun)] + _choix(P_ACCESSOIRES_EN, P.CHOIX_ACCESSOIRE)),
-        ("Skin", [("random", hasard)] + _choix(P_PEAUX_EN, P.CHOIX_PEAU)),
-        ("Clothing", [("random", hasard)] + _choix(P_VETEMENTS_EN, P.CHOIX_VETEMENT)),
+        ("Gender", _choix(P, ("au hasard", "femme", "homme"))),
+        ("Expression", _choix(P, P.CHOIX_EMOTION)),
+        ("Hair", _choix(P, ("au hasard",)) + _choix(P, P.CHOIX_COIFFURE)),
+        ("Beard", _choix(P, ("aucune",)) + _choix(P, P.CHOIX_PILOSITE)),
+        ("Accessory", _choix(P, ("aucun",)) + _choix(P, P.CHOIX_ACCESSOIRE)),
+        ("Skin", _choix(P, ("au hasard",)) + _choix(P, P.CHOIX_PEAU)),
+        ("Clothing", _choix(P, ("au hasard",)) + _choix(P, P.CHOIX_VETEMENT)),
     ]
 
 
@@ -2755,11 +2763,9 @@ def resume_personnage(P, description: str) -> str:
     """Ce qui a été compris d'une description de personnage, dans la langue de l'interface — pendant traduit de
     personnages.description_lisible (qui résume en français) : mêmes mots-clés retenus, même ordre."""
     c = P.analyser(description)
-    expression = next((k for k, m in zip(P_EMOTIONS_EN, P.CHOIX_EMOTION)
-                       if P.EMOTIONS.get(P._norm(m)) == c["face"]), None) \
+    expression = next((_libelle(P, m) for m in P.CHOIX_EMOTION if P.EMOTIONS.get(P._norm(m)) == c["face"]), None) \
         or next((k for k, visage in VISAGES_EN.items() if visage == c["face"]), c["face"])
-    coiffure = next((k for k, m in zip(P_COIFFURES_EN, P.CHOIX_COIFFURE)
-                     if P.COIFFURES.get(P._norm(m)) == c["head"]), None)
+    coiffure = next((_libelle(P, m) for m in P.CHOIX_COIFFURE if P.COIFFURES.get(P._norm(m)) == c["head"]), None)
     elements = [tr('expression “{expression}”', expression=tr(expression)),
                 tr('hair “{hair}”', hair=tr(coiffure)) if coiffure else tr("hair drawn at random")]
     elements += [tr(mot) for mot, present in (("beard", c["facialHair"]), ("glasses", c["accessories"]),
@@ -2767,10 +2773,10 @@ def resume_personnage(P, description: str) -> str:
     return ", ".join(elements)
 
 
-def libelle_categorie(categorie: str) -> str:
+def libelle_categorie(P, categorie: str) -> str:
     """Libellé anglais d'une catégorie de visuels : traduit si les cliparts la portent en français, telle quelle
     sinon (les icônes la portent déjà en anglais, ou catégorie ajoutée depuis)."""
-    return next((k for k in CATEGORIES_CLIPARTS_EN if tr(k, "fr") == categorie), categorie)
+    return _libelle(P, categorie)
 
 
 class SelecteurIcones(tk.Toplevel):
@@ -2869,8 +2875,8 @@ class SelecteurIcones(tk.Toplevel):
         ttk.Button(bas, text=tr("Cancel"), command=self.destroy).pack(side="right")
         self.b_ok = ttk.Button(bas, text=tr("Choose"), command=self._valider, state="disabled")
         self.b_ok.pack(side="right", padx=6)
-        # Libellés des pastilles → nom écrit dans le projet ; seules les pastilles connues de vecteur sont proposées.
-        self._pastilles = {k: v for k, v in PASTILLES_EN.items() if not v or v in PASTILLES}
+        # Pastilles : nom écrit dans le projet → libellé affiché ; seules les pastilles connues de vecteur sont proposées.
+        self._pastilles = {_libelle(P, nom): nom for nom in PASTILLES_PROPOSEES if not nom or nom in PASTILLES}
         self.v_pastille = tk.StringVar(value=tr(next(iter(self._pastilles))))
         ttk.Combobox(bas, textvariable=self.v_pastille, values=[tr(k) for k in self._pastilles],
                      state="readonly", width=13).pack(side="right", padx=6)
@@ -2896,8 +2902,9 @@ class SelecteurIcones(tk.Toplevel):
         self.cadre_recherche.pack(fill="both", expand=True)
         self.champ.focus_set()
         categories = self._g[3]()
-        self.combo_cat.configure(values=[tr("All categories")] + [tr(libelle_categorie(cat)) for cat in categories])
-        self._categories = {tr(libelle_categorie(cat)): cat for cat in categories}
+        self.combo_cat.configure(values=[tr("All categories")] + [tr(libelle_categorie(self.P, cat))
+                                                               for cat in categories])
+        self._categories = {tr(libelle_categorie(self.P, cat)): cat for cat in categories}
         self.v_cat.set(tr("All categories"))
         self.b_ok.configure(state="disabled")
         self._planifier(10)
@@ -2945,7 +2952,6 @@ class SelecteurIcones(tk.Toplevel):
         self._job = None
         if self.v_genre.get() == "personne":
             return
-        cat = self.v_cat.get()
         cat = self._categories.get(self.v_cat.get(), "")
         self._noms = self._g[2](self.v_req.get(), cat, limite=self.MAX)
         self.lbl_nb.configure(text=tr_n("{n}{plus} result", "{n}{plus} results", len(self._noms), n=len(self._noms),

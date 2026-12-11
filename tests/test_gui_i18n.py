@@ -311,27 +311,36 @@ def test_parcours_des_fenetres(ouvrir, gui, code):
             fen.destroy()
 
 
-@pytest.mark.parametrize("code", ["en", "es"])
+@pytest.mark.parametrize("code", ["en", "es", "fr"])
 def test_rien_de_coupe_assistant_et_reglages(ouvrir, gui, code):
-    """Rien de tronqué dans l'Assistant IA et les Réglages à leur taille par défaut : chaque bouton, case, libellé et
-    liste déroulante affiché a la largeur qu'il demande (lignes d'options, ligne du bas, colonne des libellés)."""
+    """En anglais et en espagnol, rien de tronqué dans l'Assistant IA et les Réglages à leur taille d'ouverture : chaque
+    bouton, case, libellé et liste déroulante affiché a la largeur qu'il demande et rien ne dépasse du bas ; la fenêtre
+    prend la largeur (et la hauteur) que demandent ses lignes quand la langue en a besoin. En français, la géométrie
+    est exactement celle de l'auteur (880 × 900 et 780 × 660)."""
     app = ouvrir(code)
     ouverts = []
     app.deiconify()                                  # une fenêtre fille d'une fenêtre retirée reste à 1 × 1
     try:
-        for fabrique in (lambda: gui.AssistantIA(app), lambda: gui.FenetreReglages(app)):
+        for fabrique, origine in ((lambda: gui.AssistantIA(app), (880, 900)),
+                                  (lambda: gui.FenetreReglages(app), (780, 660))):
             fen = fabrique()
             ouverts.append(fen)
             fen.update()
             assert fen.winfo_width() > 1, "fenêtre non affichée"
+            largeur, hauteur = (int(v) for v in fen.geometry().split("+")[0].split("x"))
+            assert (largeur, hauteur) == origine if code == "fr" else (largeur >= origine[0] and hauteur >= origine[1])
             for onglet in (w for w in _widgets(fen) if isinstance(w, ttk.Notebook)):
                 for t in onglet.tabs():
                     onglet.select(t)
                     fen.update()
+            if code == "fr":                         # la fenêtre de l'auteur, telle quelle : pas de contrôle de rognage
+                continue
+            bas = fen.winfo_rooty() + fen.winfo_height()
             rognes = [(type(w).__name__, w.cget("text") if "text" in w.keys() else w.winfo_width())
                       for w in _widgets(fen)
                       if isinstance(w, (ttk.Label, ttk.Button, ttk.Checkbutton, ttk.Radiobutton, ttk.Combobox))
-                      and w.winfo_ismapped() and w.winfo_width() < w.winfo_reqwidth()]
+                      and w.winfo_ismapped() and (w.winfo_width() < w.winfo_reqwidth()
+                                                  or w.winfo_rooty() + w.winfo_height() > bas)]
             assert not rognes, f"{code} : widgets rognés dans {type(fen).__name__} : {rognes}"
     finally:
         for fen in ouverts:
