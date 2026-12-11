@@ -302,13 +302,72 @@ def test_pas_de_texte_interface_hors_tr():
     assert not restes, "texte d'interface hors tr() :\n" + "\n".join(restes)
 
 
+# Français « doré » : le contenu (fin de vidéo, fiche de publication) et les textes d'interface de gui.py écrits par
+# l'auteur restent, octet pour octet, des valeurs du catalogue français fusionné.
+FRANCAIS_DORE = (
+    "Abonnez-vous", "J'aime", "Commentez", "Merci d'avoir regardé !", "TITRE (choisir, 60 caractères max.)",
+    # boutons, cases, onglets, options et modèles de la fenêtre principale et de ses fenêtres
+    "Dessiner avec ChatGPT (abonnement)", "Dessiner avec ComfyUI (local)", "Utiliser ComfyUI (local)",
+    "▶ Tout automatiser", "Réglages IA et voix…", "Aperçu animé", "Exporter la vidéo…", "+ Ajouter ▾",
+    "Dessin puis couleurs", "Dessin au trait seulement", "Glisser vers la gauche", "Coupe franche",
+    "Normal (vidéo longue)", "Aucun", "Simple (groupes de mots)", "Karaoké (mot en couleur)",
+    "Image et texte", "Titre de chapitre", "Fin de vidéo", "Ma première scène",
+    # titres des boîtes de dialogue (filedialog, simpledialog) : « Ouvrir un projet » et les autres
+    "Ouvrir un projet", "Enregistrer le projet", "Plan texte (# Titre puis texte)", "Choisir une image",
+    "Choisir la voix off", "Choisir la musique de fond", "Choisir une police",
+    "Dossier où écrire les narrations (01.txt, 02.txt…)", "Dossier contenant 01.wav, 02.wav…",
+    "Dossier où créer la démonstration", "Enregistrer la miniature", "Exporter la vidéo", "Texte source",
+    "Enregistrer le prompt", "Enregistrer le prompt des illustrations", "Zip ou images renvoyés par l'IA",
+    "PNG transparent d'une main (pointe du stylo en bas à gauche)",
+    "python.exe de l'environnement Qwen3-TTS", "Extrait de la voix à cloner", "Programme « {name} »",
+    "Dossier de ComfyUI (ComfyUI_windows_portable…)", "python.exe qui lance ComfyUI",
+    "Workflow ComfyUI au format API",
+)
+
+
 def test_i18n_francais_inchange():
-    """Le français écrit par l'auteur pour le contenu (fin de vidéo, fiche de publication) reste, octet pour octet,
-    une valeur du catalogue français fusionné."""
     valeurs = set(i18n.catalogue("fr").values())
-    for texte in ("Abonnez-vous", "J'aime", "Commentez", "Merci d'avoir regardé !",
-                  "TITRE (choisir, 60 caractères max.)"):
+    for texte in FRANCAIS_DORE:
         assert texte in valeurs, texte
+
+
+# Même clé dans deux catalogues de l'espagnol avec deux valeurs : comfyui.json et illustrations.json appartiennent à la
+# consolidation 7b-2 (hors de portée de 7b-1) — à retirer dès que l'un des deux est aligné sur l'autre.
+DOUBLONS_A_ALIGNER: set[tuple[str, str]] = {
+    ("es", "Voice-over: {text}"),
+    ("es", "None: imposed idea, title and voice-over"),     # gui.json dit « voz en off » ; comfyui.json reste à aligner
+}
+
+
+def _doublons_entre_fichiers(dossier: Path) -> list[tuple[str, str, str]]:
+    """(clé, fichier 1, fichier 2) des clés présentes dans deux catalogues du dossier avec des valeurs différentes."""
+    vues: dict[str, tuple[str, str]] = {}
+    doublons = []
+    for fichier in sorted(dossier.glob("*.json")):
+        for cle, valeur in json.loads(fichier.read_text(encoding="utf-8")).items():
+            if cle in vues and vues[cle][1] != valeur:
+                doublons.append((cle, vues[cle][0], fichier.name))
+            vues.setdefault(cle, (fichier.name, valeur))
+    return doublons
+
+
+def test_pas_de_doublons_entre_fichiers():
+    """Une clé peut vivre dans plusieurs catalogues d'une langue (même valeur : toléré) mais jamais avec deux
+    traductions différentes : l'une des deux s'afficherait selon l'ordre de lecture des fichiers."""
+    restes = [(langue, cle, f1, f2) for langue in ("fr", "es")
+              for cle, f1, f2 in _doublons_entre_fichiers(i18n.DOSSIER_LOCALES / langue)
+              if (langue, cle) not in DOUBLONS_A_ALIGNER]
+    assert not restes, "clés en double avec des valeurs différentes :\n" + "\n".join(map(str, restes))
+
+
+def test_doublons_entre_fichiers_detectes(tmp_path):
+    """Le contrôle ci-dessus voit le défaut sur un catalogue temporaire (fr/a.json et fr/b.json)."""
+    dossier = tmp_path / "fr"
+    dossier.mkdir()
+    (dossier / "a.json").write_text(json.dumps({"Hello": "Bonjour", "Bye": "Au revoir"}), encoding="utf-8")
+    (dossier / "b.json").write_text(json.dumps({"Hello": "Salut", "Bye": "Au revoir"}), encoding="utf-8")
+    assert _doublons_entre_fichiers(dossier) == [("Hello", "a.json", "b.json")]     # même valeur : toléré
+    assert not _doublons_entre_fichiers(i18n.DOSSIER_LOCALES / "fr")
 
 
 def test_definir_langue_invalide():

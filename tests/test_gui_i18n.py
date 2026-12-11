@@ -9,6 +9,7 @@ Tk absent → tout le fichier est sauté ; Tk présent mais sans affichage → s
 from __future__ import annotations
 
 import importlib
+from itertools import chain
 
 import pytest
 
@@ -35,17 +36,18 @@ def gui():
 
 @pytest.fixture
 def ouvrir(gui, monkeypatch):
-    """Ouvre des fenêtres Application() avec des réglages vierges dont la langue vaut `code` (None : pas de
-    réglage, la langue vient du système) ; ferme chaque fenêtre en fin de test."""
+    """Ouvre des fenêtres Application() sur des réglages dont la langue vaut `reglages` (None : réglages vierges,
+    la langue vient du système) ; `langue` est l'option --lang de la CLI (Application(langue=…)), qui l'emporte sur le
+    réglage ; ferme chaque fenêtre en fin de test."""
     fenetres: list = []
 
-    def ouvrir_fenetre(code: str | None = None):
-        reglages = gui.Reglages()
-        if code is not None:
-            reglages.langue = code
-        monkeypatch.setattr(gui.Reglages, "charger", staticmethod(lambda: reglages))
+    def ouvrir_fenetre(langue: str | None = None, reglages: str | None = None):
+        r = gui.Reglages()
+        if reglages is not None:
+            r.langue = reglages
+        monkeypatch.setattr(gui.Reglages, "charger", staticmethod(lambda: r))
         try:
-            app = gui.Application()
+            app = gui.Application(langue=langue)
         except tkinter.TclError as e:      # Tk se charge, mais aucun affichage n'est disponible
             pytest.skip(f"Tk sans affichage : {e}")
         app.withdraw()
@@ -216,3 +218,131 @@ def test_projet_langue_liste(ouvrir):
     app.projet.langue = "es"
     app._rafraichir_tout()
     assert liste.get() == "Español"
+
+
+def test_langue_forcee_par_argument(ouvrir):
+    """`langue` (option --lang de la CLI, lancer(langue=…)) l'emporte sur le réglage enregistré, ici français :
+    l'interface est en espagnol, le réglage n'est pas modifié."""
+    i18n.definir_langue("fr")
+    app = ouvrir("es", reglages="fr")
+    assert app.reglages.langue == "fr"
+    assert i18n.langue_courante() == "es"
+    assert app.title() == "Sin título — Whiteboard Studio"
+    assert _textes(app, ttk.Button)[0] == "Nuevo"
+
+
+@pytest.mark.parametrize("code, libelles", [
+    ("fr", ["Image et texte", "Titre de chapitre", "Fin de vidéo"]),
+    ("en", ["Image and text", "Chapter title", "End of video"]),
+    ("es", ["Imagen y texto", "Título de capítulo", "Fin del vídeo"]),
+])
+def test_modeles_traduits(ouvrir, gui, code, libelles):
+    """Les modèles (liste déroulante, menu « + Ajouter ▾ », description, aides, liste des scènes) passent par les
+    helpers de modeles.py : des libellés traduits, et la comparaison avec la liste déroulante aussi."""
+    app = ouvrir(code)
+    valeurs = [str(v) for v in _combobox(app, app.v_modele)["values"]]
+    assert valeurs[:2] == libelles[:2] and libelles[2] in valeurs
+    menu = [app.menu_modeles.entrycget(i, "label") for i in range(app.menu_modeles.index("end") + 1)
+            if app.menu_modeles.type(i) == "command"]
+    assert menu[0].startswith(libelles[0] + " — ") and menu[-1] == i18n.tr("Empty scene")
+    info = gui.MODELES["libre"]
+    assert app.lbl_modele.cget("text") == i18n.tr(info.description)
+    assert app.lbl_titre.cget("text") == i18n.tr(info.aide_titre)
+    assert app.lbl_aide.cget("text") == i18n.tr(info.aide_texte)
+    app.v_modele.set(libelles[1])                 # ce que l'utilisateur choisit dans la liste
+    app._formulaire_modifie()
+    assert app.scene.modele == "titre"
+    app._rafraichir_liste()
+    assert libelles[1] in app.liste.get(0)
+
+
+def _menus(fenetre):
+    """Libellés de toutes les entrées (hors séparateurs) des menus tk de l'arbre."""
+    for w in _widgets(fenetre):
+        if isinstance(w, tkinter.Menu):
+            for i in range(w.index("end") + 1):
+                if w.type(i) != "separator":
+                    yield w.entrycget(i, "label")
+
+
+def _est_identifiant(texte: str) -> bool:
+    """Noms des langues (chacun dans sa langue) et slugs (clipart:nom, icone:nom, medaille-d-or) : jamais traduits."""
+    return texte in i18n.LANGUES.values() or (("-" in texte or ":" in texte) and " " not in texte)
+
+
+@pytest.mark.parametrize("code", ["en", "fr", "es"])
+def test_parcours_des_fenetres(ouvrir, gui, code):
+    """Fenêtre principale, Assistant IA, Réglages et Bibliothèque : boutons, cases et libellés non vides, listes
+    déroulantes et entrées de menu remplies ; rien de français en espagnol, rien d'étranger en anglais."""
+    app = ouvrir(code)
+    fabriques = [lambda: gui.AssistantIA(app), lambda: gui.FenetreReglages(app),
+                 lambda: gui.SelecteurIcones(app, lambda source: None)]
+    fenetres: list = []
+    interdits = CARACTERES_NON_ANGLAIS if code == "en" else CARACTERES_FRANCAIS_SEULS
+    try:
+        for fen in chain([app], (f() for f in fabriques)):     # fenêtre suivante créée après la visite de la précédente
+            if fen is not app:
+                fenetres.append(fen)
+            fen.withdraw()
+            for onglet in (w for w in _widgets(fen) if isinstance(w, ttk.Notebook)):
+                for t in onglet.tabs():              # chaque page est visitée : ses widgets ont une taille affichable
+                    onglet.select(t)
+            fen.update_idletasks()
+            textes = []
+            for w in _widgets(fen):
+                if isinstance(w, (ttk.Button, ttk.Checkbutton, ttk.Radiobutton)):
+                    textes.append(w.cget("text"))
+                elif isinstance(w, ttk.Label):
+                    # libellés vides structurels : rangs d'espacement du formulaire des Réglages, états de la Bibliothèque
+                    if w.cget("text").strip() or not isinstance(fen, (gui.FenetreReglages, gui.SelecteurIcones)):
+                        textes.append(w.cget("text"))
+                elif isinstance(w, ttk.Combobox):
+                    # entrée « vide = valeur par défaut » (modèle Claude) et listes dynamiques (modèles Ollama, lots)
+                    textes += [str(v) for v in w["values"] if str(v).strip()]
+                elif isinstance(w, ttk.Notebook):
+                    textes += [onglet.tab(t, "text") for t in w.tabs()]
+            textes += list(_menus(fen))
+            assert not [t for t in textes if not t.strip()], f"texte vide ({code}, {fen.winfo_name()})"
+            affiches = [t for t in textes if not _est_identifiant(t)]
+            reste = [t for t in affiches if any(c in t.lower() for c in interdits)] if code != "fr" else []
+            assert not reste, f"textes non traduits ({code}) : {reste}"
+    finally:
+        for fen in fenetres:
+            fen.destroy()
+
+
+@pytest.mark.parametrize("code", ["en", "es"])
+def test_rien_de_coupe_assistant_et_reglages(ouvrir, gui, code):
+    """Rien de tronqué dans l'Assistant IA et les Réglages à leur taille par défaut : chaque bouton, case, libellé et
+    liste déroulante affiché a la largeur qu'il demande (lignes d'options, ligne du bas, colonne des libellés)."""
+    app = ouvrir(code)
+    ouverts = []
+    app.deiconify()                                  # une fenêtre fille d'une fenêtre retirée reste à 1 × 1
+    try:
+        for fabrique in (lambda: gui.AssistantIA(app), lambda: gui.FenetreReglages(app)):
+            fen = fabrique()
+            ouverts.append(fen)
+            fen.update()
+            assert fen.winfo_width() > 1, "fenêtre non affichée"
+            for onglet in (w for w in _widgets(fen) if isinstance(w, ttk.Notebook)):
+                for t in onglet.tabs():
+                    onglet.select(t)
+                    fen.update()
+            rognes = [(type(w).__name__, w.cget("text") if "text" in w.keys() else w.winfo_width())
+                      for w in _widgets(fen)
+                      if isinstance(w, (ttk.Label, ttk.Button, ttk.Checkbutton, ttk.Radiobutton, ttk.Combobox))
+                      and w.winfo_ismapped() and w.winfo_width() < w.winfo_reqwidth()]
+            assert not rognes, f"{code} : widgets rognés dans {type(fen).__name__} : {rognes}"
+    finally:
+        for fen in ouverts:
+            fen.destroy()
+        app.withdraw()
+
+
+@pytest.mark.parametrize("code", ["en", "fr", "es"])
+def test_prefixe_note_video_egal_a_la_cle_produite(code):
+    """L'autopilote repère la note « Vidéo : … » du bilan par son préfixe (gui.py, _auto_fin) : dans chaque langue, le
+    préfixe cherché est bien celui de la note produite quand la vidéo est lancée."""
+    i18n.definir_langue(code)
+    note = i18n.tr("Video: {path} (with the publication sheet) and its thumbnail.", path="film.mp4")
+    assert note.startswith(i18n.tr("Video: {path}", path=""))
