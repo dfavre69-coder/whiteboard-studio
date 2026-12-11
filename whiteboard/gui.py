@@ -998,9 +998,9 @@ class Application(tk.Tk):
             try:
                 file.put(("fini", generer(a_faire, dossier, reglages, lambda m: file.put(("etat", m)), arret)))
             except forfait.Arrete:
-                file.put(("fini", ([], ["Génération arrêtée."])))
+                file.put(("fini", ([], [tr("Generation stopped.")])))
             except Exception as e:  # noqa: BLE001
-                file.put(("fini", ([], [f"{type(e).__name__} : {e}"])))
+                file.put(("fini", ([], [tr("{name}: {error}", name=type(e).__name__, error=e)])))
 
         def lire():
             try:
@@ -1017,58 +1017,61 @@ class Application(tk.Tk):
             self.after(300, lire)
 
         threading.Thread(target=travail, daemon=True).start()
-        etat(f"Préparation de {total} image(s)…")
+        etat(tr_n("Preparing {n} image…", "Preparing {n} images…", total, n=total))
         self.after(300, lire)
         return arret
 
     def _rattacher_dessins(self, images, problemes: list[str], dossier: Path, total: int,
                            moteur: str = "chatgpt") -> str:
         from . import illustrations as I
-        texte = f"{len(images)} illustration(s) dessinée(s) sur {total}."
+        texte = tr_n("{n} illustration drawn out of {total}.", "{n} illustrations drawn out of {total}.",
+                     len(images), n=len(images), total=total)
         if images:
             res = I.charger(self.projet, images, dossier)
             self._marquer_modifie()
             self.enregistrer()
             self._rafraichir_tout()
-            texte += " Rattachées : scène(s) " + ", ".join(str(i + 1) for i, _ in sorted(res.associees)) + "."
+            texte += tr(" Attached: scene(s) {scenes}.", scenes=", ".join(str(i + 1) for i, _ in sorted(res.associees)))
             problemes = res.remarques + problemes
         if problemes:
             texte += "\n• " + "\n• ".join(problemes)
             if not images:
-                texte += ("\n\nVous pouvez toujours passer par le prompt à copier-coller dans ChatGPT, "
-                          "puis « Charger les zip »" + (", ou dessiner avec ComfyUI." if moteur == "chatgpt"
-                                                       else ", ou dessiner avec ChatGPT (abonnement)."))
+                texte += (tr("\n\nYou can still use the prompt to copy-paste into ChatGPT, "
+                               "then « Load the zip files »")
+                      + (tr(", or draw with ComfyUI.") if moteur == "chatgpt"
+                         else tr(", or draw with ChatGPT (subscription).")))
         return texte
 
     def charger_illustrations(self, parent) -> str | None:
         """Demande les zip (ou images) et les rattache aux scènes ; renvoie le compte rendu."""
         from . import illustrations as I
         if self.chemin is None:
-            messagebox.showinfo(TITRE_APP, "Enregistrez d'abord le projet : les images seront rangées à côté.",
+            messagebox.showinfo(TITRE_APP, tr("Save the project first: the images will be stored next to it."),
                                 parent=parent)
             if not self.enregistrer_sous():
                 return None
         if not any(s.illustration_cle for s in self.projet.scenes):
-            messagebox.showinfo(TITRE_APP, "Préparez d'abord le prompt des illustrations : il indique à l'IA "
-                                "le nom de chaque image.", parent=parent)
+            messagebox.showinfo(TITRE_APP, tr("Prepare the illustrations prompt first: it tells the AI "
+                                              "the name of each image."), parent=parent)
             return None
-        fichiers = filedialog.askopenfilenames(parent=parent, title="Zip ou images renvoyés par l'IA",
-                                               filetypes=[("Zip ou images", "*.zip *.png *.jpg *.jpeg *.webp")])
+        fichiers = filedialog.askopenfilenames(parent=parent, title=tr("Zip or images returned by the AI"),
+                                               filetypes=[(tr("Zip or images"), "*.zip *.png *.jpg *.jpeg *.webp")])
         if not fichiers:
             return None
         dossier = self.chemin.parent / f"{self.chemin.stem}_illustrations"
         try:
             res = I.charger(self.projet, list(fichiers), dossier)
         except Exception as e:  # noqa: BLE001
-            messagebox.showerror(TITRE_APP, f"Impossible de lire ces fichiers :\n\n{e}", parent=parent)
+            messagebox.showerror(TITRE_APP, tr("Cannot read these files:\n\n{error}", error=e), parent=parent)
             return None
         if res.associees:
             self._marquer_modifie()
             self.enregistrer()
             self._rafraichir_tout()
-        texte = (f"{len(res.associees)} illustration(s) rattachée(s) : scène(s) "
-                 + ", ".join(str(i + 1) for i, _ in sorted(res.associees))) if res.associees else \
-            "Aucune image rattachée."
+        texte = (tr_n("{n} illustration attached: scene(s) {scenes}", "{n} illustrations attached: scene(s) {scenes}",
+                      len(res.associees), n=len(res.associees),
+                      scenes=", ".join(str(i + 1) for i, _ in sorted(res.associees)))) if res.associees else \
+            tr("No image attached.")
         if res.remarques:
             texte += "\n• " + "\n• ".join(res.remarques)
         return texte
@@ -1080,7 +1083,7 @@ class Application(tk.Tk):
         if self.scene.audio and Path(self.scene.audio).exists():
             ouvrir_fichier(self.scene.audio)
         else:
-            messagebox.showinfo(TITRE_APP, "Cette scène n'a pas encore de voix off.")
+            messagebox.showinfo(TITRE_APP, tr("This scene has no voice-over yet."))
 
     def _occupe(self, oui: bool) -> None:
         etat = "disabled" if oui else "normal"
@@ -1099,13 +1102,13 @@ class Application(tk.Tk):
         """
         from . import tts
         if self._arret is not None:
-            return "une autre tâche est en cours."
+            return tr("another task is in progress.")
         try:
             tts.verifier_reglages(self.reglages)
         except tts.ErreurTTS as e:
             if auto:
-                return f"non générées ({e})"
-            if messagebox.askyesno(TITRE_APP, f"{e}\n\nOuvrir les réglages maintenant ?"):
+                return tr("not generated ({error})", error=e)
+            if messagebox.askyesno(TITRE_APP, tr("{error}\n\nOpen the settings now?", error=e)):
                 self.ouvrir_reglages(3)
             return
         tout = indices is None
@@ -1113,9 +1116,9 @@ class Application(tk.Tk):
         avec_texte = [i for i in indices if self.projet.scenes[i].narration.strip()]
         if not avec_texte:
             if auto:
-                return "aucune narration à lire."
-            messagebox.showinfo(TITRE_APP, "Aucune narration à lire. Remplissez le champ « Narration » "
-                                "(ou utilisez l'Assistant IA).")
+                return tr("no narration to read.")
+            messagebox.showinfo(TITRE_APP, tr("No narration to read. Fill in the « Narration » field "
+                                              "(or use the AI Assistant)."))
             return
         empreintes = {i: tts.empreinte(self.projet.scenes[i].narration, self.reglages) for i in avec_texte}
         if tout:
@@ -1124,16 +1127,16 @@ class Application(tk.Tk):
                 return bool(sc.audio) and Path(sc.audio).exists() and sc.audio_empreinte == empreintes[i]
             a_faire = [i for i in avec_texte if not a_jour(i)]
             if not a_faire and auto:
-                return "déjà à jour."
+                return tr("already up to date.")
             if not a_faire:
-                if not messagebox.askyesno(TITRE_APP, "Toutes les voix off sont à jour (aucune narration ni "
-                                           "réglage de voix n'a changé).\n\nLes regénérer quand même ?"):
+                if not messagebox.askyesno(TITRE_APP, tr("All voice-overs are up to date (no narration or "
+                                                        "voice setting has changed).\n\nRegenerate them anyway?")):
                     return
                 a_faire = avec_texte
             avec_texte = a_faire
         if self.chemin is None:
-            messagebox.showinfo(TITRE_APP, "Enregistrez d'abord le projet : les voix off seront rangées "
-                                "dans un dossier à côté de lui.")
+            messagebox.showinfo(TITRE_APP, tr("Save the project first: the voice-overs will be stored "
+                                              "in a folder next to it."))
             if not self.enregistrer_sous():
                 return
         dossier = self.chemin.parent / f"{self.chemin.stem}_voix"
@@ -1145,8 +1148,8 @@ class Application(tk.Tk):
         self._arret = arret
         self._tts_empreintes = empreintes
         self.barre.configure(value=0)
-        self.label_etat.configure(text="Qwen3-TTS : modèle déjà chargé, génération…" if tts.modele_charge()
-                                  else "Démarrage de Qwen3-TTS…")
+        self.label_etat.configure(text=tr("Qwen3-TTS: model already loaded, generating…") if tts.modele_charge()
+                                  else tr("Starting Qwen3-TTS…"))
 
         def evenement(msg):
             if msg.get("etat") == "fait":
@@ -1173,39 +1176,44 @@ class Application(tk.Tk):
     def exporter_narrations(self) -> None:
         from .ia import exporter_narrations
         if not any(s.narration.strip() for s in self.projet.scenes):
-            messagebox.showinfo(TITRE_APP, "Aucune scène n'a de narration. Remplissez le champ « Narration » "
-                                "ou utilisez l'Assistant IA.")
+            messagebox.showinfo(TITRE_APP, tr("No scene has a narration. Fill in the « Narration » field "
+                                              "or use the AI Assistant."))
             return
-        dossier = filedialog.askdirectory(title="Dossier où écrire les narrations (01.txt, 02.txt…)")
+        dossier = filedialog.askdirectory(title=tr("Folder where to write the narrations (01.txt, 02.txt…)"))
         if dossier:
             n = exporter_narrations(self.projet, dossier)
-            self.label_etat.configure(text=f"{n} narration(s) écrite(s) dans {dossier}")
-            if messagebox.askyesno(TITRE_APP, f"{n} fichier(s) texte écrit(s), plus script_complet.txt.\n\n"
-                                   "Générez les voix (01.wav, 02.wav…) puis utilisez « Associer un dossier "
-                                   "de voix off ».\n\nOuvrir le dossier ?"):
+            self.label_etat.configure(text=tr_n("{n} narration written to {folder}", "{n} narrations written to {folder}",
+                                                n, n=n, folder=dossier))
+            if messagebox.askyesno(TITRE_APP, tr_n(
+                    "{n} text file written, plus script_complet.txt.\n\nGenerate the voice-overs (01.wav, 02.wav…) "
+                    "then use « Attach a voice-over folder ».\n\nOpen the folder?",
+                    "{n} text files written, plus script_complet.txt.\n\nGenerate the voice-overs (01.wav, 02.wav…) "
+                    "then use « Attach a voice-over folder ».\n\nOpen the folder?", n, n=n)):
                 ouvrir_fichier(dossier)
 
     def associer_voix(self) -> None:
         from .ia import associer_voix
-        dossier = filedialog.askdirectory(title="Dossier contenant 01.wav, 02.wav…")
+        dossier = filedialog.askdirectory(title=tr("Folder containing 01.wav, 02.wav…"))
         if not dossier:
             return
         trouves = associer_voix(self.projet, dossier)
         if not trouves:
-            messagebox.showinfo(TITRE_APP, "Aucun fichier audio numéroté trouvé (ex. 01.wav, 02.mp3…).")
+            messagebox.showinfo(TITRE_APP, tr("No numbered audio file found (e.g. 01.wav, 02.mp3…)."))
             return
         self._marquer_modifie()
         self._rafraichir_tout()
         manquantes = [str(i) for i in range(1, len(self.projet.scenes) + 1) if not self.projet.scenes[i - 1].audio]
-        msg = f"{len(trouves)} voix off rattachée(s) ; la durée de ces scènes suit maintenant la voix."
+        msg = tr_n("{n} voice-over attached; the duration of these scenes now follows the voice.",
+                   "{n} voice-overs attached; the duration of these scenes now follows the voice.",
+                   len(trouves), n=len(trouves))
         if manquantes:
-            msg += f"\n\nScènes sans voix off : {', '.join(manquantes)}"
+            msg += tr("\n\nScenes without voice-over: {scenes}", scenes=", ".join(manquantes))
         messagebox.showinfo(TITRE_APP, msg)
 
     def demo(self) -> None:
         if not self._confirmer_abandon():
             return
-        dossier = filedialog.askdirectory(title="Dossier où créer la démonstration")
+        dossier = filedialog.askdirectory(title=tr("Folder where to create the demonstration"))
         if not dossier:
             return
         from .demo import creer_demo
@@ -1215,7 +1223,7 @@ class Application(tk.Tk):
         if self._arret_illus is not None:
             self._arret_illus.set()
         if self._arret is not None:
-            if not messagebox.askyesno(TITRE_APP, "Un export est en cours. Quitter quand même ?"):
+            if not messagebox.askyesno(TITRE_APP, tr("An export is in progress. Quit anyway?")):
                 return
             self._arret.set()
         if self._confirmer_abandon():
@@ -1263,7 +1271,7 @@ class Application(tk.Tk):
         regler_short(self.projet)
         self._marquer_modifie()
         self._rafraichir_tout()
-        self.label_etat.configure(text="Réglages Short appliqués : 1080 × 1920, rythme nerveux, coupes, sous-titres karaoké.")
+        self.label_etat.configure(text=tr("Short settings applied: 1080 × 1920, brisk pace, cuts, karaoke subtitles."))
 
     def exporter_miniature(self) -> None:
         """La miniature YouTube : la scène la plus parlante, avec le texte choc de l'IA (modifiable)."""
@@ -1272,53 +1280,54 @@ class Application(tk.Tk):
             return
         scene = P.scene_miniature(self.projet)
         if self.scene is not scene and messagebox.askyesno(
-                TITRE_APP, f"Utiliser la scène sélectionnée ({self.index + 1}) plutôt que la scène "
-                           f"« {scene.titre or scene.modele} » choisie automatiquement ?"):
+                TITRE_APP, tr("Use the selected scene ({index}) rather than the scene « {title} » "
+                              "chosen automatically?", index=self.index + 1, title=scene.titre or scene.modele)):
             scene = self.scene
         defaut = self.projet.publication.get("texte_miniature") or scene.titre or ""
-        texte = simpledialog.askstring(TITRE_APP, "Texte de la miniature (2 à 4 mots, lisibles en petit) :",
+        texte = simpledialog.askstring(TITRE_APP, tr("Thumbnail text (2 to 4 words, readable when small):"),
                                        initialvalue=defaut, parent=self)
         if texte is None:
             return
         initial = (self.chemin.stem if self.chemin else "ma-video") + "_miniature.png"
-        f = filedialog.asksaveasfilename(title="Enregistrer la miniature", defaultextension=".png",
-                                         initialfile=initial, filetypes=[("Image PNG", "*.png"), ("Image JPEG", "*.jpg")])
+        f = filedialog.asksaveasfilename(title=tr("Save the thumbnail"), defaultextension=".png",
+                                         initialfile=initial,
+                                         filetypes=[(tr("PNG image"), "*.png"), (tr("JPEG image"), "*.jpg")])
         if not f:
             return
         try:
             P.exporter_miniature(self.projet, scene, f, texte)
         except Exception as e:  # noqa: BLE001
-            messagebox.showerror(TITRE_APP, f"Impossible de créer la miniature :\n{e}")
+            messagebox.showerror(TITRE_APP, tr("Cannot create the thumbnail:\n{error}", error=e))
             return
-        self.label_etat.configure(text=f"Miniature enregistrée : {f}")
-        if messagebox.askyesno(TITRE_APP, f"Miniature créée :\n{f}\n\nL'ouvrir maintenant ?"):
+        self.label_etat.configure(text=tr("Thumbnail saved: {path}", path=f))
+        if messagebox.askyesno(TITRE_APP, tr("Thumbnail created:\n{path}\n\nOpen it now?", path=f)):
             ouvrir_fichier(f)
 
     def fiche_publication(self) -> None:
         """Titres, description, hashtags, commentaire à épingler : à coller dans YouTube Studio."""
         from .publication import texte_publication
         fen = tk.Toplevel(self)
-        fen.title("Fiche de publication")
+        fen.title(tr("Publication sheet"))
         fen.geometry("640x520")
         zone = tk.Text(fen, wrap="word", font=("Segoe UI", 10))
         zone.pack(fill="both", expand=True, padx=8, pady=8)
         zone.insert("1.0", texte_publication(self.projet))
         bas = ttk.Frame(fen, padding=(8, 0, 8, 8))
         bas.pack(fill="x")
-        ttk.Label(bas, text="La fiche complète (avec les chapitres) est écrite à côté du MP4 à chaque export.",
+        ttk.Label(bas, text=tr("The full sheet (with chapters) is written next to the MP4 at every export."),
                   foreground="#555").pack(side="left")
 
         def copier():
             self.clipboard_clear()
             self.clipboard_append(zone.get("1.0", "end").strip())
-            fen.title("Fiche de publication — copiée")
+            fen.title(tr("Publication sheet — copied"))
 
-        ttk.Button(bas, text="Copier", command=copier).pack(side="right")
+        ttk.Button(bas, text=tr("Copy"), command=copier).pack(side="right")
 
     def exporter(self) -> None:
         initial = (self.chemin.stem if self.chemin else "ma-video") + ".mp4"
-        f = filedialog.asksaveasfilename(title="Exporter la vidéo", defaultextension=".mp4",
-                                         initialfile=initial, filetypes=[("Vidéo MP4", "*.mp4")])
+        f = filedialog.asksaveasfilename(title=tr("Export the video"), defaultextension=".mp4",
+                                         initialfile=initial, filetypes=[(tr("MP4 video"), "*.mp4")])
         if f:
             self._demarrer_rendu(f, echelle=1.0, indices=None, ouvrir=False)
 
@@ -1328,8 +1337,8 @@ class Application(tk.Tk):
         manquants = [s.image for s in self.projet.scenes if s.image and not Path(s.image).exists()]
         manquants += [s.audio for s in self.projet.scenes if s.audio and not Path(s.audio).exists()]
         if manquants and not auto:
-            if not messagebox.askyesno(TITRE_APP, "Fichiers introuvables (ils seront ignorés) :\n\n"
-                                       + "\n".join(manquants[:8]) + "\n\nContinuer ?"):
+            if not messagebox.askyesno(TITRE_APP, tr("Files not found (they will be ignored):\n\n{files}\n\n"
+                                                    "Continue?", files="\n".join(manquants[:8]))):
                 return
         arret, projet = threading.Event(), deepcopy(self.projet)
         self._occupe(True)
@@ -1354,13 +1363,13 @@ class Application(tk.Tk):
     def _annuler(self) -> None:
         if self._auto is not None:
             self._auto = []  # pas d'étape suivante après celle en cours
-            self._auto_bilan.append("Annulé à votre demande.")
+            self._auto_bilan.append(tr("Cancelled at your request."))
         if self._arret_illus is not None:
             self._arret_illus.set()
-            self.label_etat.configure(text="Annulation : fin de l'image en cours…")
+            self.label_etat.configure(text=tr("Cancelling: finishing the current image…"))
         if self._arret is not None:
             self._arret.set()
-            self.label_etat.configure(text="Annulation…")
+            self.label_etat.configure(text=tr("Cancelling…"))
 
     def _fin_rendu(self) -> None:
         self._occupe(False)
@@ -1374,7 +1383,7 @@ class Application(tk.Tk):
                     self._afficher_apercu(msg[2])
                 elif genre == "apercu_erreur" and msg[1] == self._apercu_gen:
                     self.canvas.delete("all")
-                    self.canvas.create_text(20, 20, anchor="nw", text=f"Aperçu impossible :\n{msg[2]}",
+                    self.canvas.create_text(20, 20, anchor="nw", text=tr("Preview impossible:\n{error}", error=msg[2]),
                                             fill="#a00", width=max(200, self.canvas.winfo_width() - 40))
                 elif genre == "progression":
                     self.barre.configure(value=msg[1])
@@ -1382,34 +1391,38 @@ class Application(tk.Tk):
                 elif genre == "fini" and self._auto is not None:
                     self._fin_rendu()
                     self.barre.configure(value=1.0)
-                    note = f"Vidéo : {msg[1]} (avec la fiche de publication)"
+                    miniature = False
                     try:
                         from . import publication as P
                         png = Path(msg[1]).with_name(Path(msg[1]).stem + "_miniature.png")
                         P.exporter_miniature(self.projet, P.scene_miniature(self.projet), str(png))
-                        note += " et sa miniature"
+                        miniature = True
                     except Exception:  # noqa: BLE001
                         pass
-                    self._auto_suivante(note + ".")
+                    self._auto_suivante(tr("Video: {path} (with the publication sheet and its thumbnail).",
+                                          path=msg[1]) if miniature
+                                        else tr("Video: {path} (with the publication sheet).", path=msg[1]))
                 elif genre == "fini":
                     self._fin_rendu()
                     self.barre.configure(value=1.0)
-                    self.label_etat.configure(text=f"Vidéo prête : {msg[1]}")
+                    self.label_etat.configure(text=tr("Video ready: {path}", path=msg[1]))
                     if msg[2]:
                         ouvrir_fichier(msg[1])
-                    elif messagebox.askyesno(TITRE_APP, f"Vidéo créée :\n{msg[1]}\n\nÀ côté : la fiche de publication "
-                                             f"(_publication.txt){' et les sous-titres (.srt)' if self.projet.sous_titres else ''}."
-                                             f"\n\nL'ouvrir maintenant ?"):
+                    elif messagebox.askyesno(TITRE_APP, tr("Video created:\n{path}\n\nNext to it: the publication sheet "
+                                                           "(_publication.txt) and the subtitles (.srt).\n\n"
+                                                           "Open it now?", path=msg[1]) if self.projet.sous_titres
+                                             else tr("Video created:\n{path}\n\nNext to it: the publication sheet "
+                                                     "(_publication.txt).\n\nOpen it now?", path=msg[1])):
                         ouvrir_fichier(msg[1])
                 elif genre == "annule":
                     self._fin_rendu()
                     self.barre.configure(value=0)
-                    self.label_etat.configure(text="Export annulé.")
+                    self.label_etat.configure(text=tr("Export cancelled."))
                     try:
                         Path(msg[1]).unlink(missing_ok=True)
                     except OSError:
                         pass
-                    self._auto_arreter("Vidéo : export annulé.")
+                    self._auto_arreter(tr("Video: export cancelled."))
                 elif genre == "tts_info":
                     self.label_etat.configure(text=msg[1])
                 elif genre == "tts_fait":
@@ -1426,40 +1439,48 @@ class Application(tk.Tk):
                         self._rafraichir_liste()
                         self.index = sel
                     self.barre.configure(value=self._tts_faits / max(1, total))
-                    self.label_etat.configure(text=f"Voix off {self._tts_faits}/{total} générée "
-                                                   f"(scène {(i or 0) + 1}, {duree} s)")
+                    self.label_etat.configure(text=tr("Voice-over {done}/{total} generated (scene {scene}, {duree} s)",
+                                                      done=self._tts_faits, total=total,
+                                                      scene=(i or 0) + 1, duree=duree))
                 elif genre == "tts_bilan":
                     duree_audio, secondes = msg[1], msg[2]
                     if secondes:
-                        self._tts_bilan = (f" ({duree_audio:.0f} s de voix en {secondes:.0f} s, "
-                                           f"×{duree_audio / secondes:.1f} le temps réel)")
+                        self._tts_bilan = tr(" ({voice} s of voice in {elapsed} s, ×{ratio} real time)",
+                                             voice=f"{duree_audio:.0f}", elapsed=f"{secondes:.0f}",
+                                             ratio=f"{duree_audio / secondes:.1f}")
                 elif genre == "tts_fin":
                     self._occupe(False)
                     self.barre.configure(value=1.0)
                     if self.chemin is not None:
                         self.enregistrer()
-                    self.label_etat.configure(text=f"{msg[1]} voix off générée(s){self._tts_bilan} — "
-                                                   "projet enregistré.")
+                    self.label_etat.configure(text=tr_n("{n} voice-over generated{details} — project saved.",
+                                                        "{n} voice-overs generated{details} — project saved.",
+                                                        msg[1], n=msg[1], details=self._tts_bilan))
                     if self._auto is not None:
-                        self._auto_suivante(f"Voix off : {msg[1]} générée(s){self._tts_bilan}.")
+                        self._auto_suivante(tr_n("Voice-over: {n} generated{details}.",
+                                                 "Voice-overs: {n} generated{details}.", msg[1], n=msg[1],
+                                                 details=self._tts_bilan))
                 elif genre == "tts_annule":
                     self._occupe(False)
-                    self.label_etat.configure(text=f"Synthèse vocale arrêtée ({self._tts_faits} voix générée(s)).")
-                    self._auto_arreter(f"Voix off : arrêtées ({self._tts_faits} générée(s)).")
+                    self.label_etat.configure(text=tr_n("Speech synthesis stopped ({n} voice generated).",
+                                                        "Speech synthesis stopped ({n} voices generated).",
+                                                        self._tts_faits, n=self._tts_faits))
+                    self._auto_arreter(tr_n("Voice-over: stopped ({n} generated).", "Voice-overs: stopped ({n} generated).",
+                                            self._tts_faits, n=self._tts_faits))
                 elif genre == "tts_erreur":
                     self._occupe(False)
-                    self.label_etat.configure(text="Erreur de synthèse vocale.")
+                    self.label_etat.configure(text=tr("Speech synthesis error."))
                     if self._auto is not None:  # la vidéo se fait quand même, sans les voix manquantes
-                        self._auto_suivante(f"Voix off : erreur ({msg[1][:300]}).")
+                        self._auto_suivante(tr("Voice-over: error ({error}).", error=msg[1][:300]))
                     else:
                         messagebox.showerror(TITRE_APP, msg[1])
                 elif genre == "erreur":
                     self._fin_rendu()
-                    self.label_etat.configure(text="Erreur pendant l'export.")
+                    self.label_etat.configure(text=tr("Error during the export."))
                     if self._auto is not None:
-                        self._auto_arreter(f"Vidéo : échec ({msg[1][:300]}).")
+                        self._auto_arreter(tr("Video: failed ({error}).", error=msg[1][:300]))
                     else:
-                        messagebox.showerror(TITRE_APP, f"L'export a échoué :\n\n{msg[1]}")
+                        messagebox.showerror(TITRE_APP, tr("The export failed:\n\n{error}", error=msg[1]))
         except queue.Empty:
             pass
         self.after(100, self._lire_file)
