@@ -2441,7 +2441,15 @@ class FenetreReglages(tk.Toplevel):
         ttk.Combobox(cadre_ap, textvariable=self.v["tts_precision"], width=9, state="readonly",
                      values=["bfloat16", "float16", "float32"]).pack(side="left", padx=4)
         ttk.Label(cadre_ap, text=tr("  Language")).pack(side="left")
-        ttk.Combobox(cadre_ap, textvariable=self.v["tts_langue"], width=10, values=LANGUES_TTS).pack(side="left", padx=4)
+        # Langue de la voix off : réglage vide = langue du projet. Libellé traduit à l'écran, nom anglais enregistré.
+        self._langues_tts = {tr("Project language"): "", **{nom: nom for nom in LANGUES_TTS}}
+        if r.tts_langue and r.tts_langue not in LANGUES_TTS:   # valeur libre saisie autrefois : montrée et conservée
+            self._langues_tts[r.tts_langue] = r.tts_langue
+        self.v.pop("tts_langue")
+        self.v_tts_langue = tk.StringVar(value=r.tts_langue if r.tts_langue in self._langues_tts else tr("Project language"))
+        ttk.Combobox(cadre_ap, textvariable=self.v_tts_langue, width=18,
+                     values=list(self._langues_tts)).pack(side="left", padx=4)
+        self.v_tts_langue.trace_add("write", lambda *_: self._maj_note_langue_tts())
         ligne(t, tr("Compute"), cadre_ap)
         cadre_ref = ttk.Frame(t)
         ttk.Entry(cadre_ref, textvariable=self.v["tts_voix_reference"]).pack(side="left", fill="x", expand=True)
@@ -2466,6 +2474,9 @@ class FenetreReglages(tk.Toplevel):
         self.lbl_tts = ttk.Label(cadre_essai, text="", foreground="#555", wraplength=360)
         self.lbl_tts.pack(side="left", padx=8)
         ligne(t, "", cadre_essai)
+        self.lbl_note_tts = ttk.Label(t, text="", foreground="#b00020", wraplength=640, justify="left")
+        ligne(t, "", self.lbl_note_tts)
+        self._maj_note_langue_tts()
 
         bas = ttk.Frame(self, padding=(10, 0, 10, 10))
         bas.pack(fill="x")
@@ -2492,6 +2503,9 @@ class FenetreReglages(tk.Toplevel):
             except (ValueError, tk.TclError):
                 val = defaut
             setattr(r, nom, val)
+        # Langue de la voix off : libellé traduit (« Langue du projet » = vide) ou nom de langue saisi tel quel
+        texte = self.v_tts_langue.get()
+        r.tts_langue = self._langues_tts.get(texte, texte.strip().strip('"'))
         from . import comfyui
         r.moteur_images = "comfyui" if self.v_moteur.get() else "chatgpt"
         r.comfyui_modele = _valeur(self._modeles_cf, self.v_modele_cf.get(), "z-image-turbo")
@@ -2612,16 +2626,37 @@ class FenetreReglages(tk.Toplevel):
         from . import tts
         from .i18n import langue_courante
         r = self._lire_valeurs()
+        projet = getattr(self.app, "projet", None)   # lu ici : Tkinter ne se lit pas depuis un autre fil
         sortie = str(Path(tempfile.gettempdir()) / "whiteboard_essai_voix.wav")
-        # Texte parlé, pas texte d'interface : dans la langue de la synthèse vocale si l'application la connaît.
-        langue_essai = {"French": "fr", "Spanish": "es", "English": "en"}.get(r.tts_langue) or langue_courante()
+        # Texte parlé, pas texte d'interface : dans la langue de la synthèse vocale (celle du projet si le réglage
+        # est vide) si l'application la connaît.
+        langue_essai = {"French": "fr", "English": "en", "Spanish": "es"}.get(tts.langue_tts(r, projet)) or langue_courante()
         phrase = tts.Phrase(tr("Hello! Here is a sample voice-over for Whiteboard Studio.", langue_essai), sortie)
         self.lbl_tts.configure(text=tr("Generating the sample (loading the model: please be patient)…"))
 
         def faire():
-            tts.generer([phrase], r)
+            tts.generer([phrase], r, projet=projet)
             return sortie
         self._en_tache(faire, "essai")
+
+    def _maj_note_langue_tts(self):
+        """Affiche, sous les réglages de Qwen3-TTS, une note quand la langue de la voix off n'est pas celle du
+        projet ouvert (« Langue du projet » la suit toujours)."""
+        from . import tts
+        from .i18n import LANGUES
+        if not self.winfo_exists():
+            return
+        texte = self.v_tts_langue.get()
+        langue = self._langues_tts.get(texte, texte.strip().strip('"'))   # « Langue du projet » → vide
+        projet = getattr(self.app, "projet", None)
+        du_projet = tts.langue_tts(Reglages(tts_langue=""), projet)
+        if tts.langue_tts(Reglages(tts_langue=langue), projet) == du_projet:
+            self.lbl_note_tts.grid_remove()
+            return
+        self.lbl_note_tts.configure(text=tr(
+            "Note: the voice-over language differs from the project language ({lang}).",
+            lang=LANGUES.get(getattr(projet, "langue", None), langue)))
+        self.lbl_note_tts.grid()
 
     def _lire(self):
         if not self.winfo_exists():

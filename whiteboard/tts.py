@@ -23,10 +23,13 @@ import tempfile
 import threading
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
+from typing import TYPE_CHECKING, Callable
 
 from .config import Reglages
 from .i18n import langue_courante, tr
+
+if TYPE_CHECKING:
+    from .projet import Projet
 
 SCRIPT_TRAVAIL = Path(__file__).parent / "tts_worker.py"
 _CREATION = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
@@ -47,6 +50,15 @@ class Phrase:
     cle: object = None   # identifiant libre (ex. index de la scène)
 
 
+LANGUE_PAR_PROJET = {"fr": "French", "en": "English", "es": "Spanish"}   # langue du projet → nom compris par Qwen3-TTS
+
+
+def langue_tts(reglages: Reglages, projet: Projet | None) -> str:
+    """Langue parlée par la voix off : le réglage explicite (tout config.json existant contient « French », son ancien
+    défaut), sinon celle du projet. Sans projet — ou projet d'une langue inconnue — : français, comme avant."""
+    return reglages.tts_langue or LANGUE_PAR_PROJET.get(getattr(projet, "langue", None), "French")
+
+
 def verifier_reglages(r: Reglages) -> None:
     if not r.tts_python or not Path(r.tts_python).exists():
         raise ErreurTTS(tr("In “AI and voice settings”, indicate the python.exe of the environment where "
@@ -56,11 +68,18 @@ def verifier_reglages(r: Reglages) -> None:
                           "(10 to 20 seconds of clear speech) in “AI and voice settings”."))
 
 
-def empreinte(texte: str, r: Reglages) -> str:
-    """Identifie une voix off : si le texte ou un réglage de voix change, l'empreinte change."""
+def empreinte(texte: str, r: Reglages, projet: Projet | None = None) -> str:
+    """Identifie une voix off : si le texte ou un réglage de voix change, l'empreinte change.
+
+    `projet` est celui de la narration : sa langue est parlée quand `r.tts_langue` est vide. C'est la langue
+    résolue qui entre dans l'empreinte, à la place du réglage : avec « French » (fichiers existants) ou un projet
+    français, elle est identique à celle d'avant — les voix off déjà générées restent à jour. Le locuteur est
+    celui des réglages ; quand il est vide, tts_worker.py prend le premier du modèle, quelle que soit la langue
+    (Qwen3-TTS n'associe aucun locuteur à une langue) : la langue suffit donc à l'identifier.
+    """
     ref = Path(r.tts_voix_reference) if r.tts_voix_reference else None
     infos_ref = (str(ref), ref.stat().st_mtime, ref.stat().st_size) if ref and ref.exists() else None
-    contenu = json.dumps([texte.strip(), r.tts_modele, r.tts_langue, infos_ref, r.tts_texte_reference.strip(),
+    contenu = json.dumps([texte.strip(), r.tts_modele, langue_tts(r, projet), infos_ref, r.tts_texte_reference.strip(),
                           r.tts_locuteur, r.tts_consigne, r.tts_temperature], ensure_ascii=False)
     return hashlib.sha1(contenu.encode("utf-8")).hexdigest()[:16]
 
@@ -86,10 +105,10 @@ def diagnostiquer(r: Reglages) -> str:
               torch=infos["torch"], qwen_tts=version, gpu=carte)
 
 
-def _travail(phrases: list[Phrase], r: Reglages) -> dict:
+def _travail(phrases: list[Phrase], r: Reglages, projet: Projet | None = None) -> dict:
     return {
         "modele": r.tts_modele, "appareil": r.tts_appareil, "precision": r.tts_precision,
-        "langue": r.tts_langue, "voix_reference": r.tts_voix_reference,
+        "langue": langue_tts(r, projet), "voix_reference": r.tts_voix_reference,
         "langue_interface": langue_courante(),   # langue des messages de tts_worker.py (« langue » = celle de la voix)
         "texte_reference": r.tts_texte_reference, "locuteur": r.tts_locuteur,
         "consigne": r.tts_consigne, "temperature": r.tts_temperature, "lot": r.tts_lot,
@@ -152,7 +171,8 @@ class ServeurTTS:
         else:
             self.arreter()
 
-    def generer(self, phrases: list[Phrase], r: Reglages, evenement=None, arret=None) -> list[dict]:
+    def generer(self, phrases: list[Phrase], r: Reglages, evenement=None, arret=None,
+                projet: Projet | None = None) -> list[dict]:
         with self._verrou:
             if self._minuteur is not None:
                 self._minuteur.cancel()
@@ -160,7 +180,7 @@ class ServeurTTS:
                 self._demarrer(r.tts_python)
             self._numero += 1
             ident = self._numero
-            travail = dict(_travail(phrases, r), commande="generer", id=ident)
+            travail = dict(_travail(phrases, r, projet), commande="generer", id=ident)
             proc = self._proc
             try:
                 proc.stdin.write(json.dumps(travail, ensure_ascii=False) + "\n")
@@ -231,12 +251,14 @@ def modele_charge() -> bool:
 
 def generer(phrases: list[Phrase], r: Reglages,
             evenement: Callable[[dict], None] | None = None,
-            arret: threading.Event | None = None, persistant: bool | None = None) -> list[dict]:
+            arret: threading.Event | None = None, persistant: bool | None = None,
+            projet: Projet | None = None) -> list[dict]:
     """Génère les fichiers audio. `evenement` reçoit chaque message du script de travail.
 
     Renvoie la liste des messages « fait ». Par défaut, le modèle reste chargé entre deux
     appels si `r.tts_garder_minutes` > 0 (interface) ; la ligne de commande passe
-    persistant=False.
+    persistant=False. `projet` est celui des narrations : sa langue est parlée si `r.tts_langue`
+    est vide (voir langue_tts).
     """
     verifier_reglages(r)
     if not phrases:
@@ -244,13 +266,13 @@ def generer(phrases: list[Phrase], r: Reglages,
     if persistant is None:
         persistant = r.tts_garder_minutes > 0
     if persistant:
-        return _SERVEUR.generer(phrases, r, evenement, arret)
-    return _generer_une_fois(phrases, r, evenement, arret)
+        return _SERVEUR.generer(phrases, r, evenement, arret, projet)
+    return _generer_une_fois(phrases, r, evenement, arret, projet)
 
 
-def _generer_une_fois(phrases, r, evenement, arret) -> list[dict]:
+def _generer_une_fois(phrases, r, evenement, arret, projet=None) -> list[dict]:
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
-        json.dump(_travail(phrases, r), f, ensure_ascii=False)
+        json.dump(_travail(phrases, r, projet), f, ensure_ascii=False)
         chemin = f.name
     proc = subprocess.Popen([r.tts_python, "-u", str(SCRIPT_TRAVAIL), chemin], stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", env=_env(),
