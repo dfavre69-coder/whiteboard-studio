@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from . import i18n
 from .projet import Scene
 from .vecteur import PREFIXE_ICONE, Chemin
 
@@ -811,6 +812,8 @@ def construire(fab, scene: Scene):
     return [e for e in FONCTIONS.get(scene.modele, modele_libre)(fab, scene) if e is not None]
 
 
-def scene_exemple(code: str) -> Scene:
+def scene_exemple(code: str, langue: str | None = None) -> Scene:
+    """Scène d'exemple d'un modèle ; ses textes suivent `langue` (par défaut : la langue en service)."""
     info = MODELES.get(code, MODELES["libre"])
-    return Scene(modele=code, **info.exemple)
+    with i18n.langue_contenu(langue or i18n.langue_courante()):
+        return Scene(modele=code, **info.exemple)

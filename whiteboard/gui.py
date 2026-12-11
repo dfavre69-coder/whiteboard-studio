@@ -102,7 +102,7 @@ class Application(tk.Tk):
 
         self.reglages = Reglages.charger()
         i18n.definir_langue(i18n.resoudre_langue(getattr(self.reglages, "langue", "")))   # avant tout texte affiché
-        self.projet = Projet(scenes=[Scene(titre=tr("My first scene"))])
+        self.projet = Projet(scenes=[Scene(titre=tr("My first scene"))], langue=i18n.langue_courante())
         self.chemin: Path | None = None
         self.modifie = False
         self.index = 0
@@ -311,6 +311,7 @@ class Application(tk.Tk):
         self.v_transition = tk.StringVar()
         self.v_rythme = tk.StringVar()
         self.v_sous_titres = tk.StringVar()
+        self.v_langue = tk.StringVar()
         self.v_ducking = tk.BooleanVar(value=True)
         self.v_normaliser = tk.BooleanVar(value=True)
         self.v_musique = tk.StringVar()
@@ -338,6 +339,12 @@ class Application(tk.Tk):
         r += 1
         ttk.Label(droite, text=tr("Pace")).grid(row=r, column=0, sticky="w", pady=3)
         ttk.Combobox(droite, textvariable=self.v_rythme, values=[tr(k) for k in RYTHMES], state="readonly",
+                     width=22).grid(row=r, column=1, columnspan=2, sticky="ew")
+        r += 1
+        # Langue des textes de la vidéo (échantillons, fin de vidéo, publication, prompts) : celle du projet, pas de
+        # l'interface. Les noms s'affichent dans leur propre langue, tels quels.
+        ttk.Label(droite, text=tr("Project language")).grid(row=r, column=0, sticky="w", pady=3)
+        ttk.Combobox(droite, textvariable=self.v_langue, values=list(i18n.LANGUES.values()), state="readonly",
                      width=22).grid(row=r, column=1, columnspan=2, sticky="ew")
         r += 1
         ttk.Label(droite, text=tr("Subtitles")).grid(row=r, column=0, sticky="w", pady=3)
@@ -396,7 +403,7 @@ class Application(tk.Tk):
             row=r, column=0, columnspan=3, sticky="w")
         droite.columnconfigure(1, weight=1)
 
-        for v in (self.v_format, self.v_fps, self.v_transition, self.v_rythme, self.v_sous_titres):
+        for v in (self.v_format, self.v_fps, self.v_transition, self.v_rythme, self.v_sous_titres, self.v_langue):
             v.trace_add("write", lambda *a: self._reglages_modifies())
         for v in (self.v_volume, self.v_ducking, self.v_normaliser):
             v.trace_add("write", lambda *a: self._reglages_modifies(apercu=False))
@@ -427,6 +434,7 @@ class Application(tk.Tk):
         self.v_transition.set(_cle(TRANSITIONS, p.transition))
         self.v_rythme.set(_cle(RYTHMES, p.rythme))
         self.v_sous_titres.set(_cle(SOUS_TITRES, p.sous_titres))
+        self.v_langue.set(i18n.LANGUES.get(p.langue) or i18n.LANGUES[i18n.CODE_PAR_DEFAUT])
         self.v_ducking.set(p.ducking)
         self.v_normaliser.set(p.normaliser)
         self.v_musique.set(Path(p.musique).name if p.musique else "")
@@ -553,6 +561,9 @@ class Application(tk.Tk):
         p.transition = _valeur(TRANSITIONS, self.v_transition.get(), "glisser")
         p.rythme = _valeur(RYTHMES, self.v_rythme.get(), "normal")
         p.sous_titres = _valeur(SOUS_TITRES, self.v_sous_titres.get(), "")
+        langue = {nom: code for code, nom in i18n.LANGUES.items()}.get(self.v_langue.get())
+        if langue:                      # nom affiché → code de langue ; un texte qui n'en est pas un ne change rien
+            p.langue = langue
         try:
             p.volume_musique = int(self.v_volume.get()) / 100
             p.ducking, p.normaliser = bool(self.v_ducking.get()), bool(self.v_normaliser.get())
@@ -591,7 +602,7 @@ class Application(tk.Tk):
             self.menu_modeles.grab_release()
 
     def ajouter(self, modele: str | None = None) -> None:
-        self.projet.scenes.insert(self.index + 1, scene_exemple(modele) if modele else Scene())
+        self.projet.scenes.insert(self.index + 1, scene_exemple(modele, self.projet.langue) if modele else Scene())
         self.index += 1
         self._marquer_modifie()
         self._rafraichir_liste()
@@ -696,7 +707,8 @@ class Application(tk.Tk):
 
     def nouveau(self) -> None:
         if self._confirmer_abandon():
-            self.projet, self.chemin, self.modifie, self.index = Projet(scenes=[Scene()]), None, False, 0
+            self.projet, self.chemin, self.modifie, self.index = \
+                Projet(scenes=[Scene()], langue=i18n.langue_courante()), None, False, 0
             self._rafraichir_tout()
 
     def ouvrir(self) -> None:

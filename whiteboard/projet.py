@@ -51,6 +51,7 @@ class Projet:
     normaliser: bool = True     # niveau sonore normalisé (-14 LUFS, cible YouTube)
     publication: dict = field(default_factory=dict)  # titres, description, hashtags, texte de miniature…
     scenes: list[Scene] = field(default_factory=list)
+    langue: str = "fr"         # langue des textes de la vidéo (échantillons, fin, publication, prompts)
 
     # --- persistance ---------------------------------------------------
     def vers_dict(self, dossier: Path | None = None) -> dict:

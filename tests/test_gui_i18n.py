@@ -201,3 +201,18 @@ def test_francais_inchange(ouvrir, gui):
     assert app.label_duree.cget("text") == "1 scène · ≈ 0 min 08 s\n(hors calage sur les voix off)"
     app._marquer_modifie()
     assert app.title() == "● Sans titre — Whiteboard Studio"
+
+
+def test_projet_langue_liste(ouvrir):
+    """La liste « Langue du projet » affiche les noms des langues, chacun dans sa langue ; un projet neuf prend la
+    langue de l'interface, et le choix change projet.langue et marque le projet modifié."""
+    app = ouvrir("en")
+    noms = list(i18n.LANGUES.values())
+    liste = next(w for w in _widgets(app) if isinstance(w, ttk.Combobox) and list(w["values"]) == noms)
+    assert liste.get() == "English" and app.projet.langue == "en"
+    assert str(liste.cget("state")) == "readonly"
+    liste.set("Français")                        # ce que fait Tk quand l'utilisateur choisit une entrée
+    assert app.projet.langue == "fr" and app.modifie
+    app.projet.langue = "es"
+    app._rafraichir_tout()
+    assert liste.get() == "Español"
