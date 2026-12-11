@@ -2162,13 +2162,20 @@ class FenetreIllustrations(tk.Toplevel):
         self.lbl3.configure(text=f"{n} scène(s) revenue(s) à leur visuel d'origine.")
 
 
+# Qui rédige les prompts d'images de ComfyUI : libellé anglais (clé de tr()) → valeur enregistrée dans les
+# réglages (clé de comfyui.LIBELLES_REDACTEURS).
+REDACTEURS_PROMPTS = {"Claude (subscription)": "claude", "Ollama (local)": "ollama",
+                      "None: imposed idea, title and voice-over": "aucun"}
+
+
 class FenetreReglages(tk.Toplevel):
     """Réglages d'Ollama, de Claude et ChatGPT, de ComfyUI et de Qwen3-TTS (enregistrés pour tous les projets)."""
 
     def __init__(self, app: Application, onglet: int = 0):
+        from .i18n import LANGUES
         super().__init__(app)
         self.app = app
-        self.title("Réglages IA et voix")
+        self.title(tr("AI and voice settings"))
         self.transient(app)
         self.geometry("780x660")
         r = app.reglages
@@ -2179,7 +2186,7 @@ class FenetreReglages(tk.Toplevel):
 
         # --- Ollama ---------------------------------------------------------
         o = ttk.Frame(carnet, padding=12)
-        carnet.add(o, text="Ollama (rédaction des scènes)")
+        carnet.add(o, text=tr("Ollama (scene writing)"))
         o.columnconfigure(1, weight=1)
         lignes = 0
 
@@ -2193,175 +2200,177 @@ class FenetreReglages(tk.Toplevel):
                     row=lignes, column=1, sticky="w")
                 lignes += 1
 
-        ligne(o, "Adresse", ttk.Entry(o, textvariable=self.v["ollama_url"]))
+        # --- Langue de l'interface ---------------------------------------------
+        # Réglage vide = celle du système ; le choix s'applique au prochain démarrage (voir _enregistrer).
+        self._langues = {tr("System default"): "", **{nom: code for code, nom in LANGUES.items()}}
+        code = getattr(r, "langue", "")
+        self.v_langue = tk.StringVar(value=LANGUES[code] if code in LANGUES else tr("System default"))
+        ligne(o, tr("Language"), ttk.Combobox(o, textvariable=self.v_langue, state="readonly", width=20,
+                                              values=list(self._langues)),
+              tr("The new language will be used the next time the application starts."))
+
+        ligne(o, tr("Address"), ttk.Entry(o, textvariable=self.v["ollama_url"]))
         cadre_m = ttk.Frame(o)
         self.combo_ollama = ttk.Combobox(cadre_m, textvariable=self.v["ollama_modele"])
         self.combo_ollama.pack(side="left", fill="x", expand=True)
-        ttk.Button(cadre_m, text="Tester la connexion", command=self._tester_ollama).pack(side="left", padx=6)
-        ligne(o, "Modèle", cadre_m)
-        ligne(o, "Contexte (jetons)", ttk.Combobox(o, textvariable=self.v["ollama_contexte"], width=10,
+        ttk.Button(cadre_m, text=tr("Test the connection"), command=self._tester_ollama).pack(side="left", padx=6)
+        ligne(o, tr("Model"), cadre_m)
+        ligne(o, tr("Context (tokens)"), ttk.Combobox(o, textvariable=self.v["ollama_contexte"], width=10,
                                                    values=["8192", "16384", "32768", "65536"]),
-              "Le prompt et la réponse doivent y tenir : 32768 convient pour un texte de quelques pages.")
-        ligne(o, "Température", ttk.Spinbox(o, from_=0, to=1.5, increment=0.1, width=6,
+              tr("The prompt and the answer must fit in it: 32768 suits a text of a few pages."))
+        ligne(o, tr("Temperature"), ttk.Spinbox(o, from_=0, to=1.5, increment=0.1, width=6,
                                             textvariable=self.v["ollama_temperature"]))
-        ligne(o, "", ttk.Checkbutton(o, text="Sans phase de réflexion (/no_think)",
+        ligne(o, "", ttk.Checkbutton(o, text=tr("Without a reflection phase (/no_think)"),
                                      variable=self.v["ollama_sans_reflexion"]),
-              "Plus rapide, et souvent meilleur pour la rédaction en français avec les modèles Qwen3.")
-        ligne(o, "", ttk.Checkbutton(o, text="Libérer la mémoire vidéo après la réponse",
+              tr("Faster, and often better for writing in French with Qwen3 models."))
+        ligne(o, "", ttk.Checkbutton(o, text=tr("Free the video memory after the answer"),
                                      variable=self.v["ollama_liberer_vram"]),
-              "Décharge le modèle aussitôt la réponse reçue, pour laisser la carte graphique à Qwen3-TTS.")
+              tr("Unloads the model as soon as the answer is received, to leave the graphics card to Qwen3-TTS."))
         self.lbl_ollama = ttk.Label(o, text="", foreground="#555", wraplength=560)
         self.lbl_ollama.grid(row=lignes, column=0, columnspan=2, sticky="w", pady=8)
 
         # --- Claude et ChatGPT (abonnement) --------------------------------------
         a = ttk.Frame(carnet, padding=12)
-        carnet.add(a, text="Claude et ChatGPT (abonnement)")
+        carnet.add(a, text=tr("Claude and ChatGPT (subscription)"))
         a.columnconfigure(1, weight=1)
         lignes = 0
         ttk.Label(a, foreground="#555", wraplength=640, justify="left",
-                  text="Sans clé API : Whiteboard Studio utilise Claude Code et Codex, les outils officiels en ligne "
-                       "de commande, connectés à vos abonnements Claude et ChatGPT. install.bat les installe et les "
-                       "connecte. Laissez les chemins vides pour une recherche automatique.").grid(
+                  text=tr("Without an API key: Whiteboard Studio uses Claude Code and Codex, the official command-line tools, connected to your Claude and ChatGPT subscriptions. install.bat installs and connects them. Leave the paths empty for an automatic search.")).grid(
             row=lignes, column=0, columnspan=2, sticky="w", pady=(0, 8))
         lignes += 1
         cadre_cl = ttk.Frame(a)
         ttk.Entry(cadre_cl, textvariable=self.v["claude_commande"]).pack(side="left", fill="x", expand=True)
-        ttk.Button(cadre_cl, text="Parcourir…",
+        ttk.Button(cadre_cl, text=tr("Locate…"),
                    command=lambda: self._choisir_programme("claude_commande", "claude")).pack(side="left", padx=4)
-        ttk.Button(cadre_cl, text="Vérifier", command=self._verifier_claude).pack(side="left")
-        ligne(a, "Claude Code", cadre_cl, "Rédige le scénario (bouton « Générer avec Claude » de l'assistant IA).")
-        ligne(a, "Modèle Claude", ttk.Combobox(a, textvariable=self.v["claude_modele"], width=12,
+        ttk.Button(cadre_cl, text=tr("Check"), command=self._verifier_claude).pack(side="left")
+        ligne(a, tr("Claude Code"), cadre_cl, tr("Writes the script (“Generate with Claude” button of the AI assistant)."))
+        ligne(a, tr("Claude model"), ttk.Combobox(a, textvariable=self.v["claude_modele"], width=12,
                                                values=["", "sonnet", "opus", "haiku"]),
-              "Vide : le modèle par défaut de Claude Code. « opus » : le plus soigné, consomme plus vite le quota.")
+              tr("Empty: the default model of Claude Code. “opus”: the most polished, uses up the quota faster."))
         self.lbl_claude = ttk.Label(a, text="", foreground="#555", wraplength=640, justify="left")
         ligne(a, "", self.lbl_claude)
         cadre_cx = ttk.Frame(a)
         ttk.Entry(cadre_cx, textvariable=self.v["codex_commande"]).pack(side="left", fill="x", expand=True)
-        ttk.Button(cadre_cx, text="Parcourir…",
+        ttk.Button(cadre_cx, text=tr("Locate…"),
                    command=lambda: self._choisir_programme("codex_commande", "codex")).pack(side="left", padx=4)
-        ttk.Button(cadre_cx, text="Vérifier", command=self._verifier_codex).pack(side="left")
-        ligne(a, "Codex (ChatGPT)", cadre_cx, "Dessine les illustrations avec ChatGPT Images, une par une.")
+        ttk.Button(cadre_cx, text=tr("Check"), command=self._verifier_codex).pack(side="left")
+        ligne(a, tr("Codex (ChatGPT)"), cadre_cx, tr("Draws the illustrations with ChatGPT Images, one at a time."))
         from .forfait import OPTIONS_CODEX_DEFAUT
-        ligne(a, "Options de Codex", ttk.Entry(a, textvariable=self.v["codex_options"]),
-              f"Avancé. Vide = « {OPTIONS_CODEX_DEFAUT} ». À modifier seulement si une nouvelle version de "
-              "Codex refuse ces options.")
+        ligne(a, tr("Codex options"), ttk.Entry(a, textvariable=self.v["codex_options"]),
+              tr("Advanced. Empty = “{options}”. Change only if a new version of Codex refuses these options.",
+                 options=OPTIONS_CODEX_DEFAUT))
         self.lbl_codex = ttk.Label(a, text="", foreground="#555", wraplength=640, justify="left")
         ligne(a, "", self.lbl_codex)
 
         # --- ComfyUI (illustrations en local) -------------------------------------
         from . import comfyui
         c = ttk.Frame(carnet, padding=12)
-        carnet.add(c, text="ComfyUI (images locales)")
+        carnet.add(c, text=tr("ComfyUI (local images)"))
         c.columnconfigure(1, weight=1)
         lignes = 0
         ttk.Label(c, foreground="#555", wraplength=660, justify="left",
-                  text="ComfyUI dessine les illustrations sur votre carte graphique, sans abonnement : Whiteboard "
-                       "Studio le démarre et l'arrête tout seul. install.bat l'installe avec ses modèles (images, et "
-                       "vidéo pour plus tard) ; un ComfyUI déjà installé, celui de Film Studio par exemple, convient "
-                       "aussi.").grid(row=lignes, column=0, columnspan=2, sticky="w", pady=(0, 8))
+                  text=tr("ComfyUI draws the illustrations on your graphics card, without a subscription: Whiteboard Studio starts and stops it on its own. install.bat installs it with its models (images, and video for later); an already installed ComfyUI, Film Studio’s for example, works too.")).grid(row=lignes, column=0, columnspan=2, sticky="w", pady=(0, 8))
         lignes += 1
         self.v_moteur = tk.BooleanVar(value=r.moteur_images == "comfyui")
-        ligne(c, "", ttk.Checkbutton(c, text="Utiliser ComfyUI (local) pour dessiner les illustrations",
+        ligne(c, "", ttk.Checkbutton(c, text=tr("Use ComfyUI (local) to draw the illustrations"),
                                      variable=self.v_moteur),
-              "Décochée : ChatGPT, comme avant. La même case se trouve à côté des boutons « Dessiner ».")
+              tr("Unchecked: ChatGPT, as before. The same check box sits next to the “Draw” buttons."))
         cadre_dc = ttk.Frame(c)
         ttk.Entry(cadre_dc, textvariable=self.v["comfyui_dossier"]).pack(side="left", fill="x", expand=True)
-        ttk.Button(cadre_dc, text="Parcourir…", command=self._choisir_comfyui).pack(side="left", padx=4)
-        ttk.Button(cadre_dc, text="Détecter", command=self._detecter_comfyui).pack(side="left")
-        ttk.Button(cadre_dc, text="Vérifier", command=self._verifier_comfyui).pack(side="left", padx=(4, 0))
-        ligne(c, "Dossier de ComfyUI", cadre_dc, "Le dossier ComfyUI_windows_portable (ou celui qui contient main.py).")
+        ttk.Button(cadre_dc, text=tr("Locate…"), command=self._choisir_comfyui).pack(side="left", padx=4)
+        ttk.Button(cadre_dc, text=tr("Detect"), command=self._detecter_comfyui).pack(side="left")
+        ttk.Button(cadre_dc, text=tr("Check"), command=self._verifier_comfyui).pack(side="left", padx=(4, 0))
+        ligne(c, tr("ComfyUI folder"), cadre_dc, tr("The ComfyUI_windows_portable folder (or the one that contains main.py)."))
         cadre_py_cf = ttk.Frame(c)
         ttk.Entry(cadre_py_cf, textvariable=self.v["comfyui_python"]).pack(side="left", fill="x", expand=True)
-        ttk.Button(cadre_py_cf, text="Parcourir…", command=self._choisir_python_comfyui).pack(side="left", padx=4)
-        ligne(c, "Python de ComfyUI", cadre_py_cf,
-              "Vide : recherche automatique (python_embeded, venv, scripts .bat de lancement…). Sinon, le python.exe "
-              "qu'utilise votre lanceur de ComfyUI.")
-        self.v_modele_cf = tk.StringVar(value={**{k: m.libelle for k, m in comfyui.MODELES.items()},
-                                               "perso": "Mon workflow (format API)"}.get(r.comfyui_modele, ""))
-        self._modeles_cf = {comfyui.MODELES[k].libelle: k for k in comfyui.MODELES_IMAGES}
-        self._modeles_cf["Mon workflow (format API)"] = "perso"
-        ligne(c, "Modèle d'images", ttk.Combobox(c, textvariable=self.v_modele_cf, values=list(self._modeles_cf),
+        ttk.Button(cadre_py_cf, text=tr("Locate…"), command=self._choisir_python_comfyui).pack(side="left", padx=4)
+        ligne(c, tr("ComfyUI Python"), cadre_py_cf,
+              tr("Empty: automatic search (python_embeded, venv, .bat launcher scripts…). Otherwise, the python.exe used by your ComfyUI launcher."))
+        # Libellés des modèles (ceux du catalogue de comfyui) → clé enregistrée dans les réglages.
+        libelles_cf = {**{k: m.libelle for k, m in comfyui.MODELES.items()}, "perso": "My workflow (API format)"}
+        self._modeles_cf = {libelles_cf[k]: k for k in (*comfyui.MODELES_IMAGES, "perso")}
+        self.v_modele_cf = tk.StringVar(value=tr(libelles_cf[r.comfyui_modele])
+                                        if r.comfyui_modele in libelles_cf else "")
+        ligne(c, tr("Image model"), ttk.Combobox(c, textvariable=self.v_modele_cf,
+                                                 values=[tr(k) for k in self._modeles_cf],
                                                  state="readonly", width=28),
-              "Z-Image Turbo : rapide et net, conseillé. « Mon workflow » : un workflow exporté de ComfyUI par "
-              "Workflow › Export (API), avec « {PROMPT} » dans le champ du prompt.")
+              tr("Z-Image Turbo: fast and sharp, recommended. “My workflow”: a workflow exported from ComfyUI via Workflow › Export (API), with “{PROMPT}” in the prompt field."))
         cadre_wf = ttk.Frame(c)
         ttk.Entry(cadre_wf, textvariable=self.v["comfyui_workflow"]).pack(side="left", fill="x", expand=True)
-        ttk.Button(cadre_wf, text="Parcourir…", command=self._choisir_workflow).pack(side="left", padx=4)
-        ligne(c, "Mon workflow", cadre_wf)
-        self.v_redacteur = tk.StringVar(value=comfyui.LIBELLES_REDACTEURS.get(r.comfyui_redacteur, ""))
-        ligne(c, "Prompts écrits par", ttk.Combobox(c, textvariable=self.v_redacteur, state="readonly",
-                                                    values=list(comfyui.LIBELLES_REDACTEURS.values()), width=36),
-              "Une seule demande pour toutes les images : l'IA décrit en anglais la meilleure image pour chaque "
-              "scène. « Aucun » : l'idée imposée, sinon le titre et la voix off.")
+        ttk.Button(cadre_wf, text=tr("Locate…"), command=self._choisir_workflow).pack(side="left", padx=4)
+        ligne(c, tr("My workflow"), cadre_wf)
+        self.v_redacteur = tk.StringVar(value=_cle(REDACTEURS_PROMPTS, r.comfyui_redacteur))
+        ligne(c, tr("Prompts written by"), ttk.Combobox(c, textvariable=self.v_redacteur, state="readonly",
+                                                        values=[tr(k) for k in REDACTEURS_PROMPTS], width=36),
+              tr("One single request for all the images: the AI describes in English the best image for each scene. “None”: the imposed idea, otherwise the title and the voice-over."))
         cadre_tl = ttk.Frame(c)
         ttk.Spinbox(cadre_tl, from_=512, to=2048, increment=64, width=6,
                     textvariable=self.v["comfyui_largeur"]).pack(side="left")
-        ttk.Label(cadre_tl, text=" × ").pack(side="left")
+        ttk.Label(cadre_tl, text=tr(" × ")).pack(side="left")
         ttk.Spinbox(cadre_tl, from_=512, to=2048, increment=64, width=6,
                     textvariable=self.v["comfyui_hauteur"]).pack(side="left")
-        ttk.Label(cadre_tl, text="   étapes (0 = conseillé)").pack(side="left")
+        ttk.Label(cadre_tl, text=tr("   steps (0 = recommended)")).pack(side="left")
         ttk.Spinbox(cadre_tl, from_=0, to=50, width=4, textvariable=self.v["comfyui_etapes"]).pack(side="left", padx=4)
-        ligne(c, "Taille des images", cadre_tl)
+        ligne(c, tr("Image size"), cadre_tl)
         self.t_style_cf = tk.Text(c, height=3, wrap="word", font=("Segoe UI", 9))
         self.t_style_cf.insert("1.0", r.comfyui_style or comfyui.STYLE_LOCAL_PAR_DEFAUT)
-        ligne(c, "Style (anglais)", self.t_style_cf, "Ajouté à chaque prompt. Effacez pour revenir au style par défaut.")
-        ligne(c, "Options de lancement", ttk.Entry(c, textvariable=self.v["comfyui_options"]),
-              "Avancé, ex. « --lowvram » si la mémoire vidéo manque. Adresse : " + (r.comfyui_url or ""))
-        ligne(c, "", ttk.Checkbutton(c, text="Arrêter ComfyUI après les images (libère la carte graphique)",
+        ligne(c, tr("Style (English)"), self.t_style_cf, tr("Added to every prompt. Clear it to return to the default style."))
+        ligne(c, tr("Launch options"), ttk.Entry(c, textvariable=self.v["comfyui_options"]),
+              tr("Advanced, e.g. “--lowvram” if the video memory is short. Address: {url}", url=r.comfyui_url or ""))
+        ligne(c, "", ttk.Checkbutton(c, text=tr("Stop ComfyUI after the images (frees the graphics card)"),
                                      variable=self.v["comfyui_arreter_apres"]))
         self.lbl_comfyui = ttk.Label(c, text="", foreground="#555", wraplength=660, justify="left")
         ligne(c, "", self.lbl_comfyui)
 
         # --- Qwen3-TTS ------------------------------------------------------
         t = ttk.Frame(carnet, padding=12)
-        carnet.add(t, text="Qwen3-TTS (voix off)")
+        carnet.add(t, text=tr("Qwen3-TTS (voice-over)"))
         t.columnconfigure(1, weight=1)
         lignes = 0
         cadre_py = ttk.Frame(t)
         ttk.Entry(cadre_py, textvariable=self.v["tts_python"]).pack(side="left", fill="x", expand=True)
-        ttk.Button(cadre_py, text="Parcourir…", command=self._choisir_python).pack(side="left", padx=4)
-        ttk.Button(cadre_py, text="Vérifier", command=self._verifier_tts).pack(side="left")
-        ligne(t, "Python de Qwen3-TTS", cadre_py,
-              "Le python.exe de l'environnement où « qwen-tts » est installé, ex. …\\qwen_env\\Scripts\\python.exe")
-        ligne(t, "Modèle", ttk.Combobox(t, textvariable=self.v["tts_modele"], values=MODELES_TTS),
-              "« Base » : clone la voix de l'extrait ci-dessous. « CustomVoice » : voix prédéfinies.")
+        ttk.Button(cadre_py, text=tr("Locate…"), command=self._choisir_python).pack(side="left", padx=4)
+        ttk.Button(cadre_py, text=tr("Check"), command=self._verifier_tts).pack(side="left")
+        ligne(t, tr("Qwen3-TTS Python"), cadre_py,
+              tr("The python.exe of the environment where “qwen-tts” is installed, e.g. …\\qwen_env\\Scripts\\python.exe"))
+        ligne(t, tr("Model"), ttk.Combobox(t, textvariable=self.v["tts_modele"], values=MODELES_TTS),
+              tr("“Base”: clones the voice of the excerpt below. “CustomVoice”: preset voices."))
         cadre_ap = ttk.Frame(t)
         ttk.Combobox(cadre_ap, textvariable=self.v["tts_appareil"], width=8, values=["cuda:0", "cuda:1", "cpu"]).pack(side="left")
-        ttk.Label(cadre_ap, text="  Précision").pack(side="left")
+        ttk.Label(cadre_ap, text=tr("  Precision")).pack(side="left")
         ttk.Combobox(cadre_ap, textvariable=self.v["tts_precision"], width=9, state="readonly",
                      values=["bfloat16", "float16", "float32"]).pack(side="left", padx=4)
-        ttk.Label(cadre_ap, text="  Langue").pack(side="left")
+        ttk.Label(cadre_ap, text=tr("  Language")).pack(side="left")
         ttk.Combobox(cadre_ap, textvariable=self.v["tts_langue"], width=10, values=LANGUES_TTS).pack(side="left", padx=4)
-        ligne(t, "Calcul", cadre_ap)
+        ligne(t, tr("Compute"), cadre_ap)
         cadre_ref = ttk.Frame(t)
         ttk.Entry(cadre_ref, textvariable=self.v["tts_voix_reference"]).pack(side="left", fill="x", expand=True)
-        ttk.Button(cadre_ref, text="Parcourir…", command=self._choisir_reference).pack(side="left", padx=4)
-        ligne(t, "Voix à cloner", cadre_ref, "Extrait de 10 à 20 secondes, parole claire, sans musique.")
-        ligne(t, "Ce qui y est dit", ttk.Entry(t, textvariable=self.v["tts_texte_reference"]),
-              "Transcription exacte de l'extrait : meilleure ressemblance. Vide : seul le timbre est copié.")
-        ligne(t, "Locuteur", ttk.Entry(t, textvariable=self.v["tts_locuteur"]),
-              "Modèles CustomVoice seulement (vide = premier locuteur disponible).")
-        ligne(t, "Consigne de style", ttk.Entry(t, textvariable=self.v["tts_consigne"]),
-              "Modèles CustomVoice : ex. « Ton posé et chaleureux, débit modéré ».")
+        ttk.Button(cadre_ref, text=tr("Locate…"), command=self._choisir_reference).pack(side="left", padx=4)
+        ligne(t, tr("Voice to clone"), cadre_ref, tr("A 10 to 20 second excerpt, clear speech, no music."))
+        ligne(t, tr("What is said in it"), ttk.Entry(t, textvariable=self.v["tts_texte_reference"]),
+              tr("Exact transcription of the excerpt: better likeness. Empty: only the timbre is copied."))
+        ligne(t, tr("Speaker"), ttk.Entry(t, textvariable=self.v["tts_locuteur"]),
+              tr("CustomVoice models only (empty = first available speaker)."))
+        ligne(t, tr("Style instruction"), ttk.Entry(t, textvariable=self.v["tts_consigne"]),
+              tr("CustomVoice models: e.g. “Calm and warm tone, moderate pace”."))
         cadre_vit = ttk.Frame(t)
         ttk.Spinbox(cadre_vit, from_=1, to=16, width=4, textvariable=self.v["tts_lot"]).pack(side="left")
-        ttk.Label(cadre_vit, text=" phrases à la fois     garder le modèle chargé").pack(side="left")
+        ttk.Label(cadre_vit, text=tr(" sentences at a time     keep the model loaded")).pack(side="left")
         ttk.Spinbox(cadre_vit, from_=0, to=60, width=4, textvariable=self.v["tts_garder_minutes"]).pack(side="left", padx=4)
-        ttk.Label(cadre_vit, text="min").pack(side="left")
-        ttk.Button(cadre_vit, text="Libérer maintenant", command=self._liberer_tts).pack(side="left", padx=8)
-        ligne(t, "Vitesse", cadre_vit,
-              "Plus de phrases à la fois = plus rapide, tant que la mémoire vidéo suffit (réduit tout seul sinon). "
-              "Garder le modèle chargé évite de le recharger à chaque génération.")
+        ttk.Label(cadre_vit, text=tr("min")).pack(side="left")
+        ttk.Button(cadre_vit, text=tr("Free now"), command=self._liberer_tts).pack(side="left", padx=8)
+        ligne(t, tr("Speed"), cadre_vit,
+              tr("More sentences at a time = faster, as long as the video memory is enough (reduced on its own otherwise). Keeping the model loaded avoids reloading it at every generation."))
         cadre_essai = ttk.Frame(t)
-        ttk.Button(cadre_essai, text="Essayer la voix", command=self._essai_voix).pack(side="left")
+        ttk.Button(cadre_essai, text=tr("Try the voice"), command=self._essai_voix).pack(side="left")
         self.lbl_tts = ttk.Label(cadre_essai, text="", foreground="#555", wraplength=360)
         self.lbl_tts.pack(side="left", padx=8)
         ligne(t, "", cadre_essai)
 
         bas = ttk.Frame(self, padding=(10, 0, 10, 10))
         bas.pack(fill="x")
-        ttk.Button(bas, text="Annuler", command=self.destroy).pack(side="right")
-        ttk.Button(bas, text="Enregistrer", command=self._enregistrer).pack(side="right", padx=6)
+        ttk.Button(bas, text=tr("Cancel"), command=self.destroy).pack(side="right")
+        ttk.Button(bas, text=tr("Save"), command=self._enregistrer).pack(side="right", padx=6)
         carnet.select(onglet)
         self._file: queue.Queue = queue.Queue()
         self.after(150, self._lire)
@@ -2385,25 +2394,36 @@ class FenetreReglages(tk.Toplevel):
             setattr(r, nom, val)
         from . import comfyui
         r.moteur_images = "comfyui" if self.v_moteur.get() else "chatgpt"
-        r.comfyui_modele = self._modeles_cf.get(self.v_modele_cf.get(), "z-image-turbo")
-        r.comfyui_redacteur = _cle(comfyui.LIBELLES_REDACTEURS, self.v_redacteur.get()) or "aucun"
+        r.comfyui_modele = _valeur(self._modeles_cf, self.v_modele_cf.get(), "z-image-turbo")
+        r.comfyui_redacteur = _valeur(REDACTEURS_PROMPTS, self.v_redacteur.get(), "aucun")
+        langue = self._langues.get(self.v_langue.get(), "")      # vide = celle du système
+        if hasattr(r, "langue"):
+            r.langue = langue
+        # TODO(i18n): champ langue (Tâche 2) — sans le champ « langue » de Reglages, le choix n'est pas conservé
         style = self.t_style_cf.get("1.0", "end").strip()
         r.comfyui_style = "" if style == comfyui.STYLE_LOCAL_PAR_DEFAUT else style
         return r
 
     def _enregistrer(self):
+        maitre = self.master
+        avant = getattr(self.app.reglages, "langue", "")
         self.app.reglages = self._lire_valeurs()
+        langue_changee = getattr(self.app.reglages, "langue", "") != avant
         self.app.reglages.enregistrer()
         self.destroy()
+        if langue_changee:      # la boîte s'affiche une fois la fenêtre fermée
+            messagebox.showinfo(tr("Language changed"),
+                                tr("The new language will be used the next time the application starts."),
+                                parent=maitre)
 
     def _choisir_python(self):
-        f = filedialog.askopenfilename(parent=self, title="python.exe de l'environnement Qwen3-TTS",
-                                       filetypes=[("Python", "python.exe python3 python"), ("Tous", "*.*")])
+        f = filedialog.askopenfilename(parent=self, title=tr("python.exe of the Qwen3-TTS environment"),
+                                       filetypes=[("Python", "python.exe python3 python"), (tr("All"), "*.*")])
         if f:
             self.v["tts_python"].set(f)
 
     def _choisir_reference(self):
-        f = filedialog.askopenfilename(parent=self, title="Extrait de la voix à cloner", filetypes=TYPES_AUDIO)
+        f = filedialog.askopenfilename(parent=self, title=tr("Voice excerpt to clone"), filetypes=[(tr(libelle), motif) for libelle, motif in TYPES_AUDIO])
         if f:
             self.v["tts_voix_reference"].set(f)
 
@@ -2416,85 +2436,87 @@ class FenetreReglages(tk.Toplevel):
         threading.Thread(target=travail, daemon=True).start()
 
     def _choisir_programme(self, cle: str, nom: str):
-        types = [(nom, f"{nom}.exe {nom}.cmd {nom}"), ("Tous", "*.*")]
-        f = filedialog.askopenfilename(parent=self, title=f"Programme « {nom} »", filetypes=types)
+        types = [(nom, f"{nom}.exe {nom}.cmd {nom}"), (tr("All"), "*.*")]
+        f = filedialog.askopenfilename(parent=self, title=tr("Program “{name}”", name=nom), filetypes=types)
         if f:
             self.v[cle].set(f)
 
     def _choisir_comfyui(self):
-        d = filedialog.askdirectory(parent=self, title="Dossier de ComfyUI (ComfyUI_windows_portable…)")
+        d = filedialog.askdirectory(parent=self, title=tr("ComfyUI folder (ComfyUI_windows_portable…)"))
         if d:
             self.v["comfyui_dossier"].set(d)
             self._verifier_comfyui()
 
     def _choisir_python_comfyui(self):
-        f = filedialog.askopenfilename(parent=self, title="python.exe qui lance ComfyUI",
-                                       filetypes=[("Python", "python.exe python3 python"), ("Tous", "*.*")])
+        f = filedialog.askopenfilename(parent=self, title=tr("python.exe that launches ComfyUI"),
+                                       filetypes=[("Python", "python.exe python3 python"), (tr("All"), "*.*")])
         if f:
             self.v["comfyui_python"].set(f)
             self._verifier_comfyui()
 
     def _choisir_workflow(self):
-        f = filedialog.askopenfilename(parent=self, title="Workflow ComfyUI au format API",
-                                       filetypes=[("Workflow API", "*.json"), ("Tous", "*.*")])
+        f = filedialog.askopenfilename(parent=self, title=tr("ComfyUI workflow in API format"),
+                                       filetypes=[(tr("API workflow"), "*.json"), (tr("All"), "*.*")])
         if f:
             self.v["comfyui_workflow"].set(f)
-            self.v_modele_cf.set("Mon workflow (format API)")
+            self.v_modele_cf.set(tr("My workflow (API format)"))
 
     def _detecter_comfyui(self):
         from . import comfyui
-        self.lbl_comfyui.configure(text="Recherche de ComfyUI…", foreground="#555")
+        self.lbl_comfyui.configure(text=tr("Looking for ComfyUI…"), foreground="#555")
         r = self._lire_valeurs()  # lu ici : Tkinter ne se lit pas depuis un autre fil
 
         def chercher():
             trouves = comfyui.detecter(r)
             if not trouves:
-                raise RuntimeError("Aucun ComfyUI trouvé aux endroits habituels : utilisez « Parcourir… », ou "
-                                   "relancez install.bat pour l'installer.")
+                raise RuntimeError(tr("No ComfyUI found in the usual places: use “Locate…”, or run install.bat again to install it."))
             return trouves
         self._en_tache(chercher, "comfyui_detecte")
 
     def _verifier_comfyui(self):
         from . import comfyui
         r = self._lire_valeurs()
-        self.lbl_comfyui.configure(text="Vérification de ComfyUI…", foreground="#555")
+        self.lbl_comfyui.configure(text=tr("Checking ComfyUI…"), foreground="#555")
         self._en_tache(lambda: comfyui.verifier(r), "comfyui")
 
     def _verifier_claude(self):
         from .forfait import verifier_claude
         r = self._lire_valeurs()
-        self.lbl_claude.configure(text="Vérification : envoi d'une petite question de test à Claude…")
+        self.lbl_claude.configure(text=tr("Checking: sending a small test question to Claude…"))
         self._en_tache(lambda: verifier_claude(r), "claude")
 
     def _verifier_codex(self):
         from .forfait import verifier_codex
         r = self._lire_valeurs()
-        self.lbl_codex.configure(text="Vérification de Codex…")
+        self.lbl_codex.configure(text=tr("Checking Codex…"))
         self._en_tache(lambda: verifier_codex(r), "codex")
 
     def _tester_ollama(self):
         from .ollama import lister_modeles
         url = self.v["ollama_url"].get()
-        self.lbl_ollama.configure(text="Connexion…")
+        self.lbl_ollama.configure(text=tr("Connecting…"))
         self._en_tache(lambda: lister_modeles(url), "ollama")
 
     def _verifier_tts(self):
         from .tts import diagnostiquer
         r = self._lire_valeurs()
-        self.lbl_tts.configure(text="Vérification (lancement de PyTorch, quelques secondes)…")
+        self.lbl_tts.configure(text=tr("Checking (PyTorch is starting, a few seconds)…"))
         self._en_tache(lambda: diagnostiquer(r), "tts")
 
     def _liberer_tts(self):
         from . import tts
         tts.liberer()
-        self.lbl_tts.configure(text="Qwen3-TTS arrêté : mémoire vidéo libérée.")
+        self.lbl_tts.configure(text=tr("Qwen3-TTS stopped: video memory freed."))
 
     def _essai_voix(self):
         from . import tts
+        from .i18n import langue_courante
         r = self._lire_valeurs()
         sortie = str(Path(tempfile.gettempdir()) / "whiteboard_essai_voix.wav")
-        phrase = tts.Phrase("Bonjour ! Voici un essai de voix off pour Whiteboard Studio.", sortie)
-        self.lbl_tts.configure(text="Génération de l'essai (chargement du modèle : patience)…")
+        # Texte parlé, pas texte d'interface : dans la langue de la synthèse vocale si l'application la connaît.
+        langue_essai = {"French": "fr", "Spanish": "es", "English": "en"}.get(r.tts_langue) or langue_courante()
+        phrase = tts.Phrase(tr("Hello! Here is a sample voice-over for Whiteboard Studio.", langue_essai), sortie)
+        self.lbl_tts.configure(text=tr("Generating the sample (loading the model: please be patient)…"))
 
         def faire():
             tts.generer([phrase], r)
@@ -2512,7 +2534,7 @@ class FenetreReglages(tk.Toplevel):
                         self.combo_ollama.configure(values=res)
                         if res and not self.v["ollama_modele"].get():
                             self.v["ollama_modele"].set(res[0])
-                        self.lbl_ollama.configure(text=f"Connecté : {len(res)} modèle(s) installé(s).")
+                        self.lbl_ollama.configure(text=tr_n("Connected: {n} model installed.", "Connected: {n} models installed.", len(res), n=len(res)))
                     else:
                         self.lbl_ollama.configure(text=res)
                 elif cle == "tts":
@@ -2523,23 +2545,92 @@ class FenetreReglages(tk.Toplevel):
                 elif cle == "comfyui_detecte":
                     if ok:
                         self.v["comfyui_dossier"].set(str(res[0].racine))
-                        autres = "".join(f"\n  aussi : {i.racine}" for i in res[1:])
-                        self.lbl_comfyui.configure(text=f"✓ Trouvé : {res[0].racine}{autres}", foreground="#2e7d32")
+                        autres = "".join(tr("\n  also: {path}", path=i.racine) for i in res[1:])
+                        self.lbl_comfyui.configure(text=tr("✓ Found: {path}{others}", path=res[0].racine, others=autres), foreground="#2e7d32")
                     else:
-                        self.lbl_comfyui.configure(text=f"✗ {res}", foreground="#b00020")
+                        self.lbl_comfyui.configure(text=tr("✗ {message}", message=res), foreground="#b00020")
                 elif cle in ("claude", "codex"):
                     etiquette = self.lbl_claude if cle == "claude" else self.lbl_codex
                     etiquette.configure(text=("✓ " if ok else "✗ ") + str(res),
                                         foreground="#2e7d32" if ok else "#b00020")
                 elif cle == "essai":
                     if ok:
-                        self.lbl_tts.configure(text="Essai prêt : lecture.")
+                        self.lbl_tts.configure(text=tr("Sample ready: playing."))
                         ouvrir_fichier(res)
                     else:
                         self.lbl_tts.configure(text=res)
         except queue.Empty:
             pass
         self.after(150, self._lire)
+
+
+# --- Bibliothèque de visuels ---------------------------------------------------------------------
+# Ce que l'utilisateur lit est traduit ; ce qui est écrit dans le projet reste le mot-clé français
+# (« personne:femme,cheveux courts », « clipart:nom+etoile ») : c'est la syntaxe des projets existants.
+# Les libellés anglais des choix de personnages sont donnés dans le même ordre que personnages.CHOIX_EMOTION,
+# CHOIX_COIFFURE, CHOIX_PILOSITE, CHOIX_ACCESSOIRE, CHOIX_PEAU et CHOIX_VETEMENT (voir choix_personnage).
+P_EMOTIONS_EN = ['happy', 'joyful', 'laughing', 'calm', 'thoughtful', 'explaining', 'focused', 'surprised', 'worried', 'sad', 'scared', 'angry', 'tired', 'suspicious', 'in love', 'overwhelmed', 'mischievous']
+P_COIFFURES_EN = ['short hair', 'long hair', 'shoulder-length', 'bob cut', 'curly', 'afro', 'bun', 'bangs', 'braids', 'dreadlocks', 'bald', 'shaved head', 'gray hair', 'white hair', 'beanie', 'hat', 'hijab', 'turban', 'mohawk']
+P_PILOSITE_EN = ['beard', 'short beard', 'goatee', 'mustache']
+P_ACCESSOIRES_EN = ['glasses', 'round glasses', 'sunglasses', 'mask']
+P_PEAUX_EN = ['light skin', 'tanned skin', 'olive skin', 'brown skin', 'dark skin']
+P_VETEMENTS_EN = ['red', 'orange', 'yellow', 'green', 'turquoise', 'blue', 'pink', 'purple', 'gray', 'black']
+# Choix « non précisé » et genre : libellé anglais → mot-clé français (« au hasard », « aucun » ne s'écrivent pas).
+P_MOTS_EN = {"random": "au hasard", "none": "aucun", "no beard": "aucune", "woman": "femme", "man": "homme"}
+# Visages atteignables seulement par un mot-clé tapé à la main : libellé anglais → pièce Open Peeps.
+VISAGES_EN = {"neutral": "blank", "anxious": "concernedFear", "furious": "veryAngry", "annoyed": "angryWithFang",
+              "greedy": "eatingHappy", "cute": "cute", "solemn": "solemn", "eyes closed": "eyesClosed",
+              "contemptuous": "contempt", "old": "old"}
+# Pastilles : libellé anglais → nom écrit dans le projet après « + » (vide = sans pastille).
+PASTILLES_EN = {"No badge": "", "OK": "ok", "No": "non", "Warning": "attention", "Question": "question",
+                "Plus": "plus", "Minus": "moins", "Star": "etoile", "Heart": "coeur", "Up": "hausse",
+                "Down": "baisse"}
+# Catégories de cliparts (les données les portent en français) : libellés anglais, dans l'ordre des données.
+CATEGORIES_CLIPARTS_EN = ["Activities", "Animals and nature", "Food and drinks", "Objects", "People and body",
+                          "Smileys and emotions", "Symbols", "Travel and places"]
+
+
+def _choix(libelles: list[str], mots: list[str]) -> list[tuple[str, str]]:
+    """(libellé anglais, mot-clé français) de chaque choix, rang à rang ; les deux listes doivent correspondre."""
+    if len(libelles) != len(mots):
+        raise ValueError(tr("Internal error: {n} labels for {m} persona keywords", n=len(libelles), m=len(mots)))
+    return list(zip(libelles, mots))
+
+
+def choix_personnage(P) -> list[tuple[str, list[tuple[str, str]]]]:
+    """Champs d'un personnage : (libellé anglais, choix en (libellé anglais, mot-clé français))."""
+    hasard, aucun, sans_barbe = P_MOTS_EN["random"], P_MOTS_EN["none"], P_MOTS_EN["no beard"]
+    return [
+        ("Gender", [(k, P_MOTS_EN[k]) for k in ("random", "woman", "man")]),
+        ("Expression", _choix(P_EMOTIONS_EN, P.CHOIX_EMOTION)),
+        ("Hair", [("random", hasard)] + _choix(P_COIFFURES_EN, P.CHOIX_COIFFURE)),
+        ("Beard", [("no beard", sans_barbe)] + _choix(P_PILOSITE_EN, P.CHOIX_PILOSITE)),
+        ("Accessory", [("none", aucun)] + _choix(P_ACCESSOIRES_EN, P.CHOIX_ACCESSOIRE)),
+        ("Skin", [("random", hasard)] + _choix(P_PEAUX_EN, P.CHOIX_PEAU)),
+        ("Clothing", [("random", hasard)] + _choix(P_VETEMENTS_EN, P.CHOIX_VETEMENT)),
+    ]
+
+
+def resume_personnage(P, description: str) -> str:
+    """Ce qui a été compris d'une description de personnage, dans la langue de l'interface — pendant traduit de
+    personnages.description_lisible (qui résume en français) : mêmes mots-clés retenus, même ordre."""
+    c = P.analyser(description)
+    expression = next((k for k, m in zip(P_EMOTIONS_EN, P.CHOIX_EMOTION)
+                       if P.EMOTIONS.get(P._norm(m)) == c["face"]), None) \
+        or next((k for k, visage in VISAGES_EN.items() if visage == c["face"]), c["face"])
+    coiffure = next((k for k, m in zip(P_COIFFURES_EN, P.CHOIX_COIFFURE)
+                     if P.COIFFURES.get(P._norm(m)) == c["head"]), None)
+    elements = [tr('expression “{expression}”', expression=tr(expression)),
+                tr('hair “{hair}”', hair=tr(coiffure)) if coiffure else tr("hair drawn at random")]
+    elements += [tr(mot) for mot, present in (("beard", c["facialHair"]), ("glasses", c["accessories"]),
+                                               ("mask", c["mask"])) if present]
+    return ", ".join(elements)
+
+
+def libelle_categorie(categorie: str) -> str:
+    """Libellé anglais d'une catégorie de visuels : traduit si les cliparts la portent en français, telle quelle
+    sinon (les icônes la portent déjà en anglais, ou catégorie ajoutée depuis)."""
+    return next((k for k in CATEGORIES_CLIPARTS_EN if tr(k, "fr") == categorie), categorie)
 
 
 class SelecteurIcones(tk.Toplevel):
@@ -2552,10 +2643,11 @@ class SelecteurIcones(tk.Toplevel):
     TAILLE = 56
     PAR_LIGNE = 9
     MAX = 270
-    GENRES = {"clipart": ("Cliparts en couleur", PREFIXE_CLIPART, chercher_cliparts, categories_cliparts,
+    # Libellés anglais (clés de tr()) : traduits à l'affichage, jamais au chargement du module.
+    GENRES = {"clipart": ("Color cliparts", PREFIXE_CLIPART, chercher_cliparts, categories_cliparts,
                           vignette_clipart),
-              "icone": ("Icônes au trait", PREFIXE_ICONE, chercher_icones, categories_icones, vignette_icone),
-              "personne": ("Personnages", "personne:", None, None, None)}
+              "icone": ("Line icons", PREFIXE_ICONE, chercher_icones, categories_icones, vignette_icone),
+              "personne": ("Characters", "personne:", None, None, None)}
     _dernier_genre = "clipart"
 
     def __init__(self, parent, rappel, genre: str | None = None):
@@ -2563,7 +2655,7 @@ class SelecteurIcones(tk.Toplevel):
         from .vecteur import PASTILLES
         super().__init__(parent)
         self.P = P
-        self.title("Bibliothèque de visuels")
+        self.title(tr("Visual library"))
         self.transient(parent)
         self.geometry("740x620")
         self.rappel = rappel
@@ -2577,7 +2669,7 @@ class SelecteurIcones(tk.Toplevel):
         onglets.pack(fill="x")
         self.v_genre = tk.StringVar(value=genre or SelecteurIcones._dernier_genre)
         for code, (libelle, *_r) in self.GENRES.items():
-            ttk.Radiobutton(onglets, text=libelle, value=code, variable=self.v_genre,
+            ttk.Radiobutton(onglets, text=tr(libelle), value=code, variable=self.v_genre,
                             command=self._changer_genre).pack(side="left", padx=(0, 14))
         self.lbl_nb = ttk.Label(onglets, text="", foreground="#666")
         self.lbl_nb.pack(side="right")
@@ -2586,13 +2678,14 @@ class SelecteurIcones(tk.Toplevel):
         self.cadre_recherche = ttk.Frame(self)
         haut = ttk.Frame(self.cadre_recherche, padding=8)
         haut.pack(fill="x")
-        ttk.Label(haut, text="Rechercher").pack(side="left")
+        ttk.Label(haut, text=tr("Search")).pack(side="left")
         self.v_req = tk.StringVar()
         self.champ = ttk.Entry(haut, textvariable=self.v_req, width=24)
         self.champ.pack(side="left", padx=6)
-        self.v_cat = tk.StringVar(value="Toutes les catégories")
+        self.v_cat = tk.StringVar(value=tr("All categories"))
         self.combo_cat = ttk.Combobox(haut, textvariable=self.v_cat, state="readonly", width=24)
         self.combo_cat.pack(side="left", padx=6)
+        self._categories: dict[str, str] = {}     # libellé affiché → catégorie demandée à la recherche
         self.v_req.trace_add("write", lambda *a: self._planifier())
         self.v_cat.trace_add("write", lambda *a: self._planifier())
         cadre = ttk.Frame(self.cadre_recherche)
@@ -2611,21 +2704,19 @@ class SelecteurIcones(tk.Toplevel):
         form = ttk.Frame(self.cadre_perso)
         form.pack(side="left", fill="y")
         self.v_p = {}
-        champs = [("Genre", ["au hasard", "femme", "homme"]), ("Expression", P.CHOIX_EMOTION),
-                  ("Coiffure", ["au hasard"] + P.CHOIX_COIFFURE), ("Barbe", ["aucune"] + P.CHOIX_PILOSITE),
-                  ("Accessoire", ["aucun"] + P.CHOIX_ACCESSOIRE), ("Peau", ["au hasard"] + P.CHOIX_PEAU),
-                  ("Vêtement", ["au hasard"] + P.CHOIX_VETEMENT)]
-        for i, (nom, valeurs) in enumerate(champs):
-            ttk.Label(form, text=nom).grid(row=i, column=0, sticky="w", pady=4, padx=(0, 8))
-            v = tk.StringVar(value=valeurs[0])
-            ttk.Combobox(form, textvariable=v, values=valeurs, state="readonly", width=20).grid(row=i, column=1)
+        self._perso = {nom: dict(choix) for nom, choix in choix_personnage(P)}   # champ → {libellé : mot-clé}
+        for i, (nom, choix) in enumerate(choix_personnage(P)):
+            ttk.Label(form, text=tr(nom)).grid(row=i, column=0, sticky="w", pady=4, padx=(0, 8))
+            v = tk.StringVar(value=tr(choix[0][0]))
+            ttk.Combobox(form, textvariable=v, values=[tr(k) for k, _ in choix], state="readonly",
+                         width=20).grid(row=i, column=1)
             v.trace_add("write", lambda *a: self._apercu_perso())
             self.v_p[nom] = v
-        ttk.Button(form, text="Autre tirage", command=self._autre_tirage).grid(row=len(champs), column=1,
+        ttk.Button(form, text=tr("Another draw"), command=self._autre_tirage).grid(row=len(self.v_p), column=1,
                                                                               sticky="w", pady=8)
         self._tirage = 0
         self.lbl_perso = ttk.Label(form, text="", foreground="#555", wraplength=260, justify="left")
-        self.lbl_perso.grid(row=len(champs) + 1, column=0, columnspan=2, sticky="w")
+        self.lbl_perso.grid(row=len(self.v_p) + 1, column=0, columnspan=2, sticky="w")
         self.canvas_perso = tk.Canvas(self.cadre_perso, width=320, height=320, background="white",
                                       highlightthickness=0)
         self.canvas_perso.pack(side="right", padx=10)
@@ -2633,17 +2724,17 @@ class SelecteurIcones(tk.Toplevel):
         # --- bas : pastille et validation -------------------------------------
         bas = ttk.Frame(self, padding=8)
         bas.pack(fill="x", side="bottom")
-        self.lbl = ttk.Label(bas, text="Cliquez sur un visuel, puis « Choisir » (ou double-clic).")
+        self.lbl = ttk.Label(bas, text=tr("Click a visual, then “Choose” (or double-click)."))
         self.lbl.pack(side="left")
-        ttk.Button(bas, text="Annuler", command=self.destroy).pack(side="right")
-        self.b_ok = ttk.Button(bas, text="Choisir", command=self._valider, state="disabled")
+        ttk.Button(bas, text=tr("Cancel"), command=self.destroy).pack(side="right")
+        self.b_ok = ttk.Button(bas, text=tr("Choose"), command=self._valider, state="disabled")
         self.b_ok.pack(side="right", padx=6)
-        self.v_pastille = tk.StringVar(value="sans pastille")
-        noms_p = ["sans pastille", "ok", "non", "attention", "question", "plus", "moins", "etoile", "coeur",
-                  "hausse", "baisse"]
-        ttk.Combobox(bas, textvariable=self.v_pastille, values=[n for n in noms_p if n == noms_p[0] or n in PASTILLES],
+        # Libellés des pastilles → nom écrit dans le projet ; seules les pastilles connues de vecteur sont proposées.
+        self._pastilles = {k: v for k, v in PASTILLES_EN.items() if not v or v in PASTILLES}
+        self.v_pastille = tk.StringVar(value=tr(next(iter(self._pastilles))))
+        ttk.Combobox(bas, textvariable=self.v_pastille, values=[tr(k) for k in self._pastilles],
                      state="readonly", width=13).pack(side="right", padx=6)
-        ttk.Label(bas, text="Pastille").pack(side="right")
+        ttk.Label(bas, text=tr("Badge")).pack(side="right")
         self.bind("<Escape>", lambda e: self.destroy())
         self.bind("<Return>", lambda e: self._valider())
         self._changer_genre()
@@ -2658,22 +2749,24 @@ class SelecteurIcones(tk.Toplevel):
         if self.v_genre.get() == "personne":
             self.cadre_recherche.pack_forget()
             self.cadre_perso.pack(fill="both", expand=True)
-            self.lbl_nb.configure(text="584 000 combinaisons")
+            self.lbl_nb.configure(text=tr("584,000 combinations"))
             self._apercu_perso()
             return
         self.cadre_perso.pack_forget()
         self.cadre_recherche.pack(fill="both", expand=True)
         self.champ.focus_set()
-        self.combo_cat.configure(values=["Toutes les catégories"] + self._g[3]())
-        self.v_cat.set("Toutes les catégories")
+        categories = self._g[3]()
+        self.combo_cat.configure(values=[tr("All categories")] + [tr(libelle_categorie(cat)) for cat in categories])
+        self._categories = {tr(libelle_categorie(cat)): cat for cat in categories}
+        self.v_cat.set(tr("All categories"))
         self.b_ok.configure(state="disabled")
         self._planifier(10)
 
     # --- personnages -----------------------------------------------------------
     def _description_perso(self) -> str:
         mots = []
-        for nom, v in self.v_p.items():
-            val = v.get()
+        for nom, table in self._perso.items():
+            val = _valeur(table, self.v_p[nom].get())      # le mot-clé français, jamais le libellé affiché
             if val and not val.startswith(("au hasard", "aucun")):
                 mots.append(val)
         if self._tirage:
@@ -2690,7 +2783,7 @@ class SelecteurIcones(tk.Toplevel):
         try:
             r = rendre_vecteur(charger_vecteur(desc), 300, 300, 2, 4, (255, 255, 255), (30, 30, 30))
         except Exception as e:  # noqa: BLE001
-            self.lbl_perso.configure(text=f"Erreur : {e}")
+            self.lbl_perso.configure(text=tr("Error: {message}", message=e))
             return
         from PIL import Image
         img = Image.fromarray(r.finale) if r.finale is not None else Image.new("RGB", (300, 300), "white")
@@ -2700,7 +2793,7 @@ class SelecteurIcones(tk.Toplevel):
         self._choix = desc
         self.b_ok.configure(state="normal")
         self.lbl.configure(text=desc)
-        self.lbl_perso.configure(text="Compris : " + self.P.description_lisible(desc))
+        self.lbl_perso.configure(text=tr("Understood: {summary}", summary=resume_personnage(self.P, desc)))
 
     # --- cliparts et icônes ---------------------------------------------------
     def _planifier(self, delai: int = 250):
@@ -2713,9 +2806,10 @@ class SelecteurIcones(tk.Toplevel):
         if self.v_genre.get() == "personne":
             return
         cat = self.v_cat.get()
-        cat = "" if cat.startswith("Toutes") else cat
+        cat = self._categories.get(self.v_cat.get(), "")
         self._noms = self._g[2](self.v_req.get(), cat, limite=self.MAX)
-        self.lbl_nb.configure(text=f"{len(self._noms)}{'+' if len(self._noms) == self.MAX else ''} résultat(s)")
+        self.lbl_nb.configure(text=tr_n("{n}{plus} result", "{n}{plus} results", len(self._noms), n=len(self._noms),
+                                        plus="+" if len(self._noms) == self.MAX else ""))
         self._gen += 1
         self.canvas.delete("all")
         self.canvas.yview_moveto(0)
@@ -2723,7 +2817,7 @@ class SelecteurIcones(tk.Toplevel):
         lignes = (len(self._noms) + self.PAR_LIGNE - 1) // self.PAR_LIGNE
         self.canvas.configure(scrollregion=(0, 0, pas * self.PAR_LIGNE, lignes * (pas + 8) + 10))
         if not self._noms:
-            self.canvas.create_text(20, 20, anchor="nw", text="Aucun résultat.", fill="#666")
+            self.canvas.create_text(20, 20, anchor="nw", text=tr("No results."), fill="#666")
         self._afficher(0, self._gen)
 
     def _afficher(self, debut, gen):
@@ -2757,14 +2851,15 @@ class SelecteurIcones(tk.Toplevel):
             for item in self.canvas.find_withtag(tag):
                 if "fond" in self.canvas.gettags(item):
                     self.canvas.itemconfigure(item, fill="#dbe8fb")
-        self.lbl.configure(text=f"Choix : {nom}")
+        self.lbl.configure(text=tr("Selected: {name}", name=nom))
         self.b_ok.configure(state="normal")
 
     def _valider(self):
         if self._choix:
             source = self._choix
-            if self.v_pastille.get() != "sans pastille":
-                source += "+" + self.v_pastille.get()
+            pastille = _valeur(self._pastilles, self.v_pastille.get(), "")
+            if pastille:
+                source += "+" + pastille
             self.destroy()
             self.rappel(source)
 
