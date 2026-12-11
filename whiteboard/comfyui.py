@@ -1052,7 +1052,9 @@ class Choix:
 
 # Réponses « oui » acceptées, par langue de l'interface — la même liste que l'initiale affichée ([O/n], [Y/n], [S/n]).
 OUI_PAR_LANGUE = {"fr": ("o", "oui", "y", "yes"), "en": ("y", "yes"), "es": ("s", "sí", "si", "y", "yes")}
-NON_PAR_LANGUE = ("n", "no")
+# Réponses « non » : les mêmes dans les trois langues ; de plus toute réponse commençant par « n » est un non,
+# comme à l'origine — une réponse méconnue est reposée, il ne doit jamais y avoir de boucle sans fin.
+NON_PAR_LANGUE = {"fr": ("n", "no", "non"), "en": ("n", "no"), "es": ("n", "no")}
 
 
 def _oui(question: str, defaut: bool = True) -> bool:
@@ -1060,6 +1062,7 @@ def _oui(question: str, defaut: bool = True) -> bool:
     « non » dans la langue de l'interface, toute autre réponse est reposée."""
     suffixe = tr("[Y/n]") if defaut else tr("[y/N]")
     oui = OUI_PAR_LANGUE.get(i18n.langue_courante(), OUI_PAR_LANGUE["en"])
+    non = NON_PAR_LANGUE.get(i18n.langue_courante(), NON_PAR_LANGUE["en"])
     while True:
         try:
             r = input(f"{question} {suffixe} ").strip().lower()
@@ -1069,7 +1072,7 @@ def _oui(question: str, defaut: bool = True) -> bool:
             return defaut
         if any(mot.startswith(r) for mot in oui):
             return True
-        if any(mot.startswith(r) for mot in NON_PAR_LANGUE):
+        if r[0] == "n" or any(mot.startswith(r) for mot in non):
             return False
 
 
