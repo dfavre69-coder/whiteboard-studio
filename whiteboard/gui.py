@@ -232,7 +232,7 @@ class Application(tk.Tk):
         cadre_mod.grid(row=r, column=1, columnspan=3, sticky="ew")
         ttk.Combobox(cadre_mod, textvariable=self.v_modele, state="readonly", width=22,
                      values=[modeles.libelle(i) for i in MODELES.values()]).pack(side="left")
-        self.lbl_modele = ttk.Label(cadre_mod, text="", foreground="#555", wraplength=250, justify="left")
+        self.lbl_modele = ttk.Label(cadre_mod, text="", foreground="#555", wraplength=185, justify="left")   # 185 px : le texte revient à la ligne dans la place disponible (anglais, espagnol plus longs que le français)
         self.lbl_modele.pack(side="left", padx=8)
         r += 1
         self.lbl_titre = ttk.Label(milieu, text=tr("Title"), wraplength=95, justify="left")

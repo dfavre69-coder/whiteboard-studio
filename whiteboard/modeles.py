@@ -57,7 +57,7 @@ def aide_texte(info: InfoModele) -> str:
 
 MODELES: dict[str, InfoModele] = {
     "libre": InfoModele(
-        "Image and text", "A title, an image (or icon, or SVG) and a caption.",
+        "Image and text", "A title, an image or icon, and a caption.",
         "Title at the top", "Caption under the image (or centered text if there is no image)",
         dict(titre="My topic", image="icone:bulb", texte="A sentence to explain it")),
     "titre": InfoModele(
