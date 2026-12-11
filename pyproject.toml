@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "whiteboard-studio"
 version = "2.4.1"
-description = "Vidéos « main qui dessine » (whiteboard animation) pour YouTube"
+description = "Hand-drawn style explainer videos (whiteboard animation) for YouTube"
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "Denis Favre" }]
@@ -20,4 +20,4 @@ whiteboard-studio = "whiteboard.cli:main"
 packages = ["whiteboard"]
 
 [tool.setuptools.package-data]
-whiteboard = ["assets/*", "assets/polices/*", "assets/icones/*", "assets/cliparts/*", "assets/personnages/*"]
+whiteboard = ["assets/*", "assets/polices/*", "assets/icones/*", "assets/cliparts/*", "assets/personnages/*", "locales/*/*.json"]

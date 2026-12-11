@@ -1,0 +1,257 @@
+"""i18n : normalisation, langue du système, repli sur l'anglais, pluriels, contexte de contenu,
+parité des catalogues et absence de français hors tr()."""
+import json
+import locale
+import re
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from whiteboard import i18n
+from i18n_lint import cles_tr, chaines_hors_tr
+
+RACINE = Path(__file__).resolve().parent.parent
+
+# Plages converties (fichier de whiteboard/, première ligne, dernière ligne ; fin = 10**9 pour tout le module) — les tâches suivantes l'allongent.
+MODULES_COUVERTS: list[tuple[str, int, int]] = []
+# Littéraux non anglais légitimes dans le code, un commentaire « # <module> : pourquoi » par entrée — les tâches suivantes le remplissent.
+AUTORISES: set[str] = set()
+
+
+@pytest.fixture
+def catalogues_tmp(tmp_path, monkeypatch):
+    """Catalogue français minimal (deux fichiers, pour vérifier la fusion) dans un dossier temporaire."""
+    dossier_fr = tmp_path / "fr"
+    dossier_fr.mkdir()
+    (dossier_fr / "a.json").write_text(json.dumps({"Hello": "Bonjour"}), encoding="utf-8")
+    (dossier_fr / "b.json").write_text(json.dumps({"Bye": "Au revoir"}), encoding="utf-8")
+    monkeypatch.setattr(i18n, "DOSSIER_LOCALES", tmp_path)
+    i18n.definir_langue("fr")      # vide le cache : la lecture se fait désormais dans le dossier temporaire
+    return tmp_path
+
+
+def _environ(monkeypatch, getlocale=(None, None), **variables):
+    """Réinitialise LC_ALL, LC_MESSAGES et LANG (puis fixe ceux fournis) et le retour de locale.getlocale()."""
+    for nom in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        monkeypatch.delenv(nom, raising=False)
+    for nom, valeur in variables.items():
+        monkeypatch.setenv(nom, valeur)
+    monkeypatch.setattr(locale, "getlocale", lambda *args, resultat=getlocale: resultat)
+
+
+def _faux_windows(monkeypatch, lcid):
+    """Fait passer i18n pour Windows : faux ctypes dont GetUserDefaultUILanguage() renvoie lcid (ou le lève)."""
+    kernel32 = SimpleNamespace(GetUserDefaultUILanguage=lambda: lcid() if callable(lcid) else lcid)
+    monkeypatch.setitem(sys.modules, "ctypes", SimpleNamespace(windll=SimpleNamespace(kernel32=kernel32)))
+    monkeypatch.setattr(i18n, "sys", SimpleNamespace(platform="win32"))
+
+
+def test_normaliser():
+    assert i18n.normaliser("fr_FR") == "fr"
+    assert i18n.normaliser("es-ES") == "es"
+    assert i18n.normaliser("FR") == "fr"
+    assert i18n.normaliser("pt_BR") == "en"
+    assert i18n.normaliser("") == "en"
+    assert i18n.normaliser(None) == "en"
+
+
+def test_langue_systeme(monkeypatch):
+    _environ(monkeypatch, LC_ALL="fr_FR.UTF-8", LANG="es_ES.UTF-8")      # LC_ALL l'emporte sur LANG
+    assert i18n.langue_systeme() == "fr"
+    assert i18n.resoudre_langue("") == "fr" and i18n.resoudre_langue(None) == "fr"
+    _environ(monkeypatch, LC_MESSAGES="fr_FR.UTF-8", LANG="es_ES.UTF-8")  # LC_MESSAGES avant LANG
+    assert i18n.langue_systeme() == "fr"
+    _environ(monkeypatch, LANG="es_ES.UTF-8")
+    assert i18n.langue_systeme() == "es"
+    assert i18n.resoudre_langue("") == "es"        # réglage vide → langue du système
+    assert i18n.resoudre_langue(None) == "es"
+    assert i18n.resoudre_langue("fr") == "fr"      # réglage explicite → c'est lui qui s'applique
+    assert i18n.resoudre_langue("pt_BR") == "en"
+    _environ(monkeypatch, LC_ALL="C", LANG="fr_FR.UTF-8")  # valeur inexploitable → source suivante
+    assert i18n.langue_systeme() == "fr"
+    _environ(monkeypatch, LC_ALL="C", LANG="C.UTF-8")
+    assert i18n.langue_systeme() == "en"
+    _environ(monkeypatch, LANG="de_DE.UTF-8")
+    assert i18n.langue_systeme() == "en"
+    _environ(monkeypatch, getlocale=("es_ES", "UTF-8"))    # rien dans l'environnement → locale.getlocale()
+    assert i18n.langue_systeme() == "es"
+    # Même chose avec un nom de locale Windows : French_France.1252 → fr, Spanish_Spain → es.
+    for nom_locale, attendue in ((('French_France', '1252'), "fr"), (("Spanish_Spain.1252", None), "es"),
+                                 (("English_United States", "1252"), "en"), (("German_Germany", "1252"), "en")):
+        _environ(monkeypatch, getlocale=nom_locale)
+        assert i18n.langue_systeme() == attendue, nom_locale
+
+
+def test_langue_systeme_robuste(monkeypatch):
+    def getlocale_cassee(*args):
+        raise ValueError("failed to parse locale info")
+
+    monkeypatch.setattr(locale, "getlocale", getlocale_cassee)
+    for variables, attendue in ({}, "en"), ({"LC_ALL": "C"}, "en"), ({"LANG": "fr_FR.UTF-8"}, "fr"):
+        for nom in ("LC_ALL", "LC_MESSAGES", "LANG"):
+            monkeypatch.delenv(nom, raising=False)
+        for nom, valeur in variables.items():
+            monkeypatch.setenv(nom, valeur)
+        assert i18n.langue_systeme() in i18n.LANGUES
+        assert i18n.langue_systeme() == attendue
+
+
+def test_langue_systeme_windows(monkeypatch):
+    """Sous Windows, dernier recours : la langue de l'interface système (faux ctypes, aucun appel réel)."""
+    for lcid, attendue in ((0x040C, "fr"), (0x0C0A, "es"), (0x0409, "en"), (0x0407, "en")):   # fr-FR, es-ES, en-US, de-DE
+        _environ(monkeypatch)
+        _faux_windows(monkeypatch, lcid)
+        assert i18n.langue_systeme() == attendue, hex(lcid)
+
+    def _plante():
+        raise OSError("appel indisponible")
+
+    _environ(monkeypatch)
+    _faux_windows(monkeypatch, _plante)
+    assert i18n.langue_systeme() == "en"
+    _faux_windows(monkeypatch, 0x040C)
+    monkeypatch.setenv("LANG", "es_ES.UTF-8")      # l'environnement reste prioritaire sur la langue de Windows
+    assert i18n.langue_systeme() == "es"
+    monkeypatch.delenv("LANG")
+    monkeypatch.setattr(i18n, "sys", SimpleNamespace(platform="darwin"))   # hors Windows : jamais d'appel ctypes
+    assert i18n.langue_systeme() == "en"
+
+
+def test_tr_repli_et_format(catalogues_tmp):
+    i18n.definir_langue("en")                      # pas de catalogue anglais : repli sur le texte source
+    assert i18n.tr("Hello") == "Hello"
+    assert i18n.tr("Hello {name}", name="X") == "Hello X"
+    assert i18n.tr("{PROMPT}") == "{PROMPT}"       # sans arguments nommés, aucune mise en forme (les accolades restent)
+    i18n.definir_langue("fr")
+    assert i18n.catalogue("fr") == {"Hello": "Bonjour", "Bye": "Au revoir"}   # fusion de a.json et b.json
+    assert i18n.catalogue("fr") is i18n.catalogue("fr")                       # mis en cache
+    assert i18n.catalogue("es") == {}                                         # dossier absent
+    assert i18n.tr("Hello") == "Bonjour"
+    assert i18n.tr("Bye") == "Au revoir"
+    assert i18n.tr("Missing") == "Missing"
+    assert i18n.tr("Hello", langue="es") == "Hello"
+    (catalogues_tmp / "fr" / "c.json").write_text(json.dumps({"{n} scene": "{n} scène"}), encoding="utf-8")
+    assert i18n.tr("{n} scene", n=2) == "2 scene"      # encore en cache : c.json est ignoré, repli sur l'anglais formaté
+    i18n.definir_langue("fr")                        # definir_langue vide le cache
+    assert i18n.tr("{n} scene", n=2) == "2 scène"     # la traduction, puis la mise en forme
+
+
+def test_tr_n_pluriels(catalogues_tmp):
+    i18n.definir_langue("fr")
+    assert i18n.tr_n("scene", "scenes", 0) == "scene"     # « 0 scène »
+    assert i18n.tr_n("scene", "scenes", 1) == "scene"
+    assert i18n.tr_n("scene", "scenes", 2) == "scenes"
+    for code in ("en", "es"):
+        i18n.definir_langue(code)
+        assert i18n.tr_n("scene", "scenes", 0) == "scenes"
+        assert i18n.tr_n("scene", "scenes", 1) == "scene"
+        assert i18n.tr_n("scene", "scenes", 2) == "scenes"
+    assert i18n.tr_n("scene", "scenes", 0, langue="fr") == "scene"   # la langue explicite décide du pluriel
+    i18n.definir_langue("en")
+    assert i18n.tr_n("{n} scene", "{n} scenes", 2, n=2) == "2 scenes"
+
+
+def test_langue_contenu(catalogues_tmp):
+    i18n.definir_langue("en")
+    with i18n.langue_contenu("fr"):
+        assert i18n.langue_courante() == "fr"
+        assert i18n.tr("Hello") == "Bonjour"
+    assert i18n.langue_courante() == "en"
+    assert i18n.tr("Hello") == "Hello"
+    with i18n.langue_contenu("fr"):
+        i18n.definir_langue("es")                 # definir_langue ne touche pas au contexte ouvert
+        assert i18n.langue_courante() == "fr"
+    assert i18n.langue_courante() == "es"
+    with pytest.raises(RuntimeError):
+        with i18n.langue_contenu("fr"):           # le contexte est rétabli même si le bloc lève une exception
+            raise RuntimeError("échec")
+    assert i18n.langue_courante() == "es"
+
+
+def _placeholders(texte: str) -> set[str]:
+    return set(re.findall(r"\{(\w+)\}", texte))
+
+
+def _se_met_en_forme(valeur: str) -> bool:
+    """Vrai si .format() accepte la valeur avec ses propres placeholders (aucune accolade isolée)."""
+    try:
+        valeur.format(**{p: "x" for p in _placeholders(valeur)})
+    except (KeyError, IndexError, ValueError):
+        return False
+    return True
+
+
+def _catalogue(langue: str, module: str) -> dict:
+    """Catalogue d'un module (« cli.py » → locales/<langue>/cli.json)."""
+    chemin = i18n.DOSSIER_LOCALES / langue / (Path(module).stem + ".json")
+    return json.loads(chemin.read_text(encoding="utf-8"))
+
+
+def test_catalogue_parity_et_cles():
+    dossier_fr, dossier_es = i18n.DOSSIER_LOCALES / "fr", i18n.DOSSIER_LOCALES / "es"
+    fichiers_fr = {fichier.name for fichier in dossier_fr.glob("*.json")}
+    fichiers_es = {fichier.name for fichier in dossier_es.glob("*.json")}
+    assert fichiers_fr == fichiers_es, f"catalogues dans une seule des deux langues : {fichiers_fr ^ fichiers_es}"
+    for nom in sorted(fichiers_fr):
+        fr = json.loads((dossier_fr / nom).read_text(encoding="utf-8"))
+        es = json.loads((dossier_es / nom).read_text(encoding="utf-8"))
+        assert set(fr) == set(es), f"{nom} : clés différentes entre fr et es : {sorted(set(fr) ^ set(es))}"
+        for cle, valeur_fr in fr.items():
+            valeur_es = es[cle]
+            assert valeur_fr and valeur_es, f"{nom} : valeur vide pour {cle!r}"
+            assert _placeholders(valeur_fr) == _placeholders(valeur_es), \
+                f"{nom} : placeholders différents pour {cle!r}"
+            for langue, valeur in (("fr", valeur_fr), ("es", valeur_es)):   # une accolade isolée ferait échouer tr()
+                assert _se_met_en_forme(valeur), f"{nom} ({langue}) : accolade isolée dans la valeur de {cle!r} : {valeur!r}"
+    for module, debut, fin in MODULES_COUVERTS:
+        cles = {cle for _, cle in cles_tr(RACINE / "whiteboard" / module, debut, fin)}
+        manquantes = sorted(cle for cle in cles
+                            if cle not in _catalogue("fr", module) or cle not in _catalogue("es", module))
+        assert not manquantes, f"{module} : clés absentes des catalogues fr/es : {manquantes}"
+
+
+def test_pas_de_francais_hors_tr():
+    restes = [f"{module}:{ligne}: {litteral!r}"
+              for module, debut, fin in MODULES_COUVERTS
+              for ligne, litteral in chaines_hors_tr(RACINE / "whiteboard" / module, debut, fin)
+              if litteral not in AUTORISES]
+    assert not restes, "français hors tr() :\n" + "\n".join(restes)
+
+
+def test_definir_langue_invalide():
+    assert i18n.definir_langue("xx") == "en"
+    assert i18n.langue_courante() == "en"
+
+
+SOURCE_LINT = '''\
+"""Module d'exemple : son docstring contient un é et n'est jamais signalé."""
+
+MODELES = {"Étape": "step", "Chemin": None}
+
+
+def _cle(dico, valeur):
+    """Docstring de fonction (é), ignorée elle aussi."""
+    label = i18n.tr("Étape {n}", n=valeur)
+    titre = tr_n("Étape", "Étapes", valeur)
+    texte = f"Étape {valeur} : ça va"
+    message = "Étape " + str(valeur)
+    i18n.tr("Plain", langue="fr")
+    return "OK"
+'''
+
+
+def test_aides_lint(tmp_path):
+    """Les helpers AST : docstrings et clés de tr()/tr_n() sont épargnés, majuscules accentuées comprises."""
+    chemin = tmp_path / "exemple.py"
+    chemin.write_text(SOURCE_LINT, encoding="utf-8")
+    assert chaines_hors_tr(chemin) == [
+        (3, "Étape"),          # clé de dictionnaire
+        (10, "Étape "),        # parties littérales de la f-string, signalées à la ligne de la f-string
+        (10, " : ça va"),
+        (11, "Étape "),        # chaîne concaténée hors tr()
+    ]
+    assert chaines_hors_tr(chemin, debut=10, fin=11) == [(10, "Étape "), (10, " : ça va"), (11, "Étape ")]
+    assert cles_tr(chemin) == [(8, "Étape {n}"), (9, "Étape"), (9, "Étapes"), (12, "Plain")]
+    assert cles_tr(chemin, debut=9, fin=10) == [(9, "Étape"), (9, "Étapes")]
