@@ -1816,7 +1816,9 @@ class AssistantIA(tk.Toplevel):
             duree = float(self.v_duree.get())
         except (tk.TclError, ValueError):
             duree = 3
-        return construire_prompt(texte, duree, self.v_ton.get(), short=bool(self.v_short.get()))
+        # langue du projet où les scènes seront ajoutées (None tant que le projet n'en porte pas : celle de l'interface)
+        return construire_prompt(texte, duree, self.v_ton.get(), short=bool(self.v_short.get()),
+                                 langue=getattr(self.app.projet, "langue", None))
 
     def _basculer_defil(self):
         if self.v_defil.get():

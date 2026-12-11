@@ -30,7 +30,7 @@ import time
 from pathlib import Path
 
 from .config import Reglages
-from .i18n import LANGUES, definir_langue, resoudre_langue, tr, tr_n
+from .i18n import LANGUES, definir_langue, langue_courante, resoudre_langue, tr, tr_n
 
 
 def _barre(f: float, msg: str) -> None:
@@ -218,7 +218,7 @@ def main(argv: list[str] | None = None) -> int:
         from .ia import construire_prompt
         texte = Path(args.texte).read_text(encoding="utf-8", errors="replace")
         prompt = construire_prompt(texte, 0.75 if args.short and args.duree == 3 else args.duree, args.ton,
-                                   short=args.short)
+                                   short=args.short, langue=langue_courante())
         if args.sortie:
             Path(args.sortie).write_text(prompt, encoding="utf-8")
             print(tr_n("Prompt written to {output} ({n} character).", "Prompt written to {output} ({n} characters).",
@@ -264,7 +264,7 @@ def main(argv: list[str] | None = None) -> int:
             r.ollama_modele = args.modele
         texte = Path(args.texte).read_text(encoding="utf-8", errors="replace")
         duree = 0.75 if args.short and args.duree == 3 else args.duree
-        reponse = generer(construire_prompt(texte, duree, args.ton, short=args.short), r,
+        reponse = generer(construire_prompt(texte, duree, args.ton, short=args.short, langue=langue_courante()), r,
                           lambda t, st: _barre(min(0.99, len(t) / 6000),
                                                tr_n("{n} character", "{n} characters", st.caracteres, n=st.caracteres)))
         p, remarques = projet_depuis_ia(reponse, short=args.short)
@@ -285,7 +285,8 @@ def main(argv: list[str] | None = None) -> int:
         texte = Path(args.texte).read_text(encoding="utf-8", errors="replace")
         duree = 0.75 if args.short and args.duree == 3 else args.duree
         try:
-            reponse = generer_claude(construire_prompt(texte, duree, args.ton, short=args.short), r,
+            reponse = generer_claude(construire_prompt(texte, duree, args.ton, short=args.short,
+                                                     langue=langue_courante()), r,
                                      lambda s: _barre(min(0.99, s / 180), tr("Claude is writing… {n} s", n=int(s))))
         except ErreurForfait as e:
             print(f"\n{e}")

@@ -15,20 +15,24 @@ import re
 import unicodedata
 from pathlib import Path
 
+from . import i18n
 from .i18n import tr
 from .modeles import MODELES
 from .projet import Projet, Scene
 from .vecteur import (PREFIXE_CLIPART, PREFIXE_ICONE, catalogue_cliparts, catalogue_icones, chercher_cliparts,
                       chercher_icones)
 
-FICHIER_PROMPT = Path(__file__).parent / "assets" / "prompt_video.md"
+DOSSIER_ASSETS = Path(__file__).parent / "assets"
+FICHIER_PROMPT = DOSSIER_ASSETS / "prompt_video.md"    # le fichier français, celui de l'auteur
 MOTS_PAR_SECONDE = 2.6        # débit d'une voix off posée (≈ 155 mots par minute)
 SECONDES_PAR_SCENE = 9        # pour estimer le nombre de scènes
 SECONDES_PAR_SCENE_SHORT = 7  # rythme plus soutenu des Shorts
 DUREE_SHORT = 0.75            # durée visée par défaut d'un Short, en minutes (45 s)
 FORMAT_SHORT = (1080, 1920)
 
-SECTION_SHORT = """
+# Section ajoutée au prompt d'un Short, dans la langue du fichier de prompt (le texte français est celui d'origine).
+SECTIONS_SHORT = {
+    "fr": """
 ## Format Short (vidéo verticale, option activée)
 
 Cette vidéo est un Short YouTube : écran vertical 9:16, regardé sur téléphone, en moins d'une minute (visée : {SECONDES} secondes). Ces règles remplacent les règles contraires plus haut.
@@ -39,128 +43,197 @@ Cette vidéo est un Short YouTube : écran vertical 9:16, regardé sur télépho
 - Une seule idée forte par scène, dite simplement ; pas de transition du type « voyons maintenant ».
 - La dernière scène reste "fin" mais très courte : titre = une seule question qui pousse à commenter (8 mots au plus), texte = "" ; narration de 10 mots au plus. Pas de « abonnez-vous, likez, commentez » à rallonge : le Short rejoue en boucle, la fin doit relancer le début.
 - Dans "publication", propose en plus "variantes_accroche" : deux autres phrases choc pour la scène 1, afin de tester plusieurs versions du Short.
-"""
+""",
+    "en": """
+## Short format (vertical video, option enabled)
+
+This video is a YouTube Short: vertical 9:16 screen, watched on a phone, in under a minute (target: {SECONDES} seconds). These rules replace the contrary rules above.
+- 5 to 8 scenes, fast pace. The narration of each scene runs 8 to 25 words; the total narration does not exceed {MOTS} words.
+- The first scene is the hook: it must stop the thumb within the very first second. Use the "accroche" layout (titre = the punchline, 8 words at most, readable at a glance; image = a strong visual; texte = optional clarification) or, if the source text lends itself better to it, "chiffre" (an astonishing figure) or "personnage" (a direct question to the viewer). Formulas that work: a quantified promise (“ 3 mistakes that… ”), a contrarian take (“ No, X doesn't… ”), a secret (“ Nobody tells you that… ”), a question with “ you ”. The narration of this scene starts directly with the hook, without “ Hello ” or any introduction.
+- Open loop: scene 1 poses a question or a promise whose answer only arrives at the second-to-last scene; in the middle, re-engage attention once (“ and the worst part is… ”, “ but there is a catch ”).
+- The screen is narrow: titles of 25 characters at most, 3 lines at most in "liste" and "etapes", 2 columns at most in "comparaison", 4 bars at most in "graphique", 4 dates at most in "chronologie".
+- One strong idea per scene, said simply; no transition of the “ now let's see ” kind.
+- The last scene remains "fin" but very short: titre = a single question that pushes to comment (8 words at most), texte = "" ; narration of 10 words at most. No drawn-out “ subscribe, like, comment ”: the Short loops, the ending must relaunch the beginning.
+- In "publication", also propose "variantes_accroche": two other punchlines for scene 1, in order to test several versions of the Short.
+""",
+    "es": """
+## Formato Short (vídeo vertical, opción activada)
+
+Este vídeo es un Short de YouTube: pantalla vertical 9:16, visto en el teléfono, en menos de un minuto (objetivo: {SECONDES} segundos). Estas reglas sustituyen a las reglas contrarias de arriba.
+- De 5 a 8 escenas, ritmo rápido. La narración de cada escena tiene de 8 a 25 palabras; el total de la narración no supera las {MOTS} palabras.
+- La primera escena es el gancho: debe retener el pulgar desde el primer segundo. Usa el modelo "accroche" (titre = la frase de impacto, 8 palabras como máximo, legible de un vistazo; image = un elemento visual fuerte; texte = precisión facultativa) o, si el texto fuente se presta mejor a ello, "chiffre" (una cifra sorprendente) o "personnage" (una pregunta directa al espectador). Fórmulas que funcionan: una promesa cifrada (« 3 errores que… »), un contrapié (« No, X no… »), un secreto (« Nadie le dice que… »), una pregunta con « usted ». La narración de esta escena empieza directamente con el gancho, sin « Hola » ni presentación.
+- Bucle abierto: la escena 1 plantea una pregunta o una promesa cuya respuesta no llega hasta la penúltima escena; hacia la mitad, relanza la atención una vez (« y lo peor es que… », « pero hay una trampa »).
+- La pantalla es estrecha: títulos de 25 caracteres como máximo, 3 líneas como máximo en "liste" y "etapes", 2 columnas como máximo en "comparaison", 4 barras como máximo en "graphique", 4 fechas como máximo en "chronologie".
+- Una sola idea fuerte por escena, dicha con sencillez; sin transiciones del tipo « veamos ahora ».
+- La última escena sigue siendo "fin" pero muy corta: titre = una sola pregunta que invita a comentar (8 palabras como máximo), texte = "" ; narración de 10 palabras como máximo. Nada de « suscríbete, dale like, comenta » interminable: el Short se reproduce en bucle, el final debe relanzar el principio.
+- En "publication", propón además "variantes_accroche": otras dos frases de impacto para la escena 1, para probar varias versiones del Short.
+""",
+}
 EXTENSIONS_AUDIO = {".wav", ".mp3", ".m4a", ".ogg", ".flac", ".aac", ".opus"}
 
+# Titres de groupes (clés anglaises, traduites dans le prompt) ; les noms d'icônes, eux, sont des identifiants.
 ICONES_PROMPT = {
-    "idées et réflexion": "bulb brain puzzle question-mark help-circle info-circle search zoom-in eye sparkles "
+    "ideas and thinking": "bulb brain puzzle question-mark help-circle info-circle search zoom-in eye sparkles "
                           "wand target focus-2 compass",
-    "personnes": "user users users-group user-check user-plus friends heart-handshake man woman school "
+    "people": "user users users-group user-check user-plus friends heart-handshake man woman school "
                  "mood-smile mood-happy mood-sad mood-angry hand-stop hand-finger thumb-up thumb-down speakerphone",
-    "travail et entreprise": "briefcase building building-store building-factory building-bank presentation "
+    "work and business": "briefcase building building-store building-factory building-bank presentation "
                              "presentation-analytics report report-money file-text file-certificate checklist "
                              "list-check clipboard-list calendar calendar-event clock hourglass alarm stopwatch "
                              "businessplan tie award trophy medal certificate",
-    "argent": "cash coin coins currency-euro currency-dollar wallet pig-money receipt shopping-cart shopping-bag "
+    "money": "cash coin coins currency-euro currency-dollar wallet pig-money receipt shopping-cart shopping-bag "
               "discount credit-card gift tag",
-    "données et progrès": "chart-bar chart-line chart-pie chart-arrows-vertical chart-dots trending-up trending-down "
+    "data and progress": "chart-bar chart-line chart-pie chart-arrows-vertical chart-dots trending-up trending-down "
                           "arrow-up-right arrow-down-right percentage math-function scale stairs-up stairs ladder "
                           "flag flag-2",
-    "technologie": "device-desktop device-laptop device-mobile device-tablet wifi world-www cloud database server "
+    "technology": "device-desktop device-laptop device-mobile device-tablet wifi world-www cloud database server "
                    "code terminal-2 cpu robot rocket api lock lock-open key shield shield-check fingerprint "
                    "password settings adjustments tool tools plug bolt battery-charging",
     "communication": "message message-circle messages mail send phone bell bell-ringing share link microphone "
                      "headphones video camera photo news book book-2 notebook pencil writing",
-    "nature et monde": "world map map-pin route road home building-skyscraper tree trees plant plant-2 leaf flower "
+    "nature and world": "world map map-pin route road home building-skyscraper tree trees plant plant-2 leaf flower "
                        "sun moon cloud cloud-rain snowflake flame droplet wind mountain beach planet recycle",
-    "santé et vie quotidienne": "heart heart-rate-monitor stethoscope pill vaccine first-aid-kit apple coffee "
+    "health and daily life": "heart heart-rate-monitor stethoscope pill vaccine first-aid-kit apple coffee "
                                 "tools-kitchen-2 bed run bike walk ball-football barbell yoga",
     "transport": "car bus train plane ship truck scooter gas-station parking",
-    "symboles": "check x plus minus equal arrow-right arrow-left arrow-up arrow-down arrows-exchange refresh "
+    "symbols": "check x plus minus equal arrow-right arrow-left arrow-up arrow-down arrows-exchange refresh "
                 "repeat infinity star alert-triangle ban circle-check circle-x",
-    "science et école": "flask atom microscope dna telescope math calculator ruler-2 abacus globe history "
+    "science and school": "flask atom microscope dna telescope math calculator ruler-2 abacus globe history "
                         "hourglass-high",
-    "loisirs": "music movie device-gamepad palette brush ticket confetti balloon cake",
+    "leisure": "music movie device-gamepad palette brush ticket confetti balloon cake",
 }
 
 
 # ---------------------------------------------------------------------------
 # Prompt
 # ---------------------------------------------------------------------------
-def liste_icones_prompt() -> str:
+def liste_icones_prompt(langue: str | None = None) -> str:
+    """Les icônes proposées à l'IA, titres de groupes et phrase de présentation dans `langue` (défaut : interface)."""
     cat = catalogue_icones()
     lignes = []
     for groupe, noms in ICONES_PROMPT.items():
         valides = [n for n in dict.fromkeys(noms.split()) if n in cat]
-        lignes.append(f"- {groupe} : {', '.join(valides)}")
-    lignes.append("(La bibliothèque en contient environ 4 800 autres, nommées en anglais comme ci-dessus : "
-                  "tu peux en utiliser d'autres si tu es sûr du nom.)")
+        lignes.append(f"- {tr(groupe, langue)} : {', '.join(valides)}")
+    lignes.append(tr("(The library contains about 4,800 more, named in English like above: "
+                     "you may use others if you are sure of the name.)", langue))
     return "\n".join(lignes)
 
 
+# Même chose pour les cliparts : les slugs restent en français, ce sont des identifiants.
 CLIPARTS_PROMPT = {
-    "personnes et métiers": "bebe enfant garcon fille adulte personne-agee professionnel-de-la-sante-tous-genres "
+    "people and professions": "bebe enfant garcon fille adulte personne-agee professionnel-de-la-sante-tous-genres "
                             "etudiant-tous-genres informaticien-tous-genres cuisinier-tous-genres fermier-tous-genres "
                             "ouvrier-tous-genres employe-de-bureau-tous-genres mecanicien-tous-genres pompier policier "
                             "astronaute artiste juge detective poignee-de-main applaudissements pouce-vers-le-haut "
                             "pouce-vers-le-bas biceps-contracte cerveau oeil oreille",
-    "émotions": "visage-souriant visage-riant-aux-larmes visage-pensif visage-decu visage-en-colere visage-ebahi "
+    "emotions": "visage-souriant visage-riant-aux-larmes visage-pensif visage-decu visage-en-colere visage-ebahi "
                 "visage-qui-hurle-de-peur visage-endormi visage-souriant-avec-yeux-en-forme-de-coeur coeur-rouge "
                 "coeur-brise etoile-brillante cent-points bulle-de-pensee explosion",
-    "animaux": "abeille chat chien lapin ours panda koala singe tete-de-lion tigre cheval vache cochon mouton poule "
+    "animals": "abeille chat chien lapin ours panda koala singe tete-de-lion tigre cheval vache cochon mouton poule "
                "oiseau aigle chouette pingouin poisson dauphin baleine requin tortue grenouille serpent papillon "
                "fourmi coccinelle araignee escargot t-rex",
-    "nature et météo": "arbre-a-feuilles-caduques conifere palmier cactus fleur-de-cerisier tournesol rose plante-en-pot "
+    "nature and weather": "arbre-a-feuilles-caduques conifere palmier cactus fleur-de-cerisier tournesol rose plante-en-pot "
                        "feuille-d-erable champignon soleil nuage soleil-derriere-les-nuages nuage-avec-pluie "
                        "nuage-avec-eclair flocon arc-en-ciel goutte-d-eau feu vague tornade "
                        "globe-tourne-sur-l-afrique-et-l-europe montagne volcan plage-avec-parasol croissant-de-lune etoile",
-    "nourriture": "pomme-rouge banane raisin fraise citron pasteque carotte brocoli tomate pain part-de-fromage oeuf "
+    "food": "pomme-rouge banane raisin fraise citron pasteque carotte brocoli tomate pain part-de-fromage oeuf "
                   "pizza hamburger frites gateau-d-anniversaire cookie barre-chocolatee pot-de-miel boisson-chaude "
                   "theiere verre-de-lait",
-    "objets": "ampoule ordinateur-portable ordinateur-de-bureau telephone-portable telephone clavier livres livre-ouvert "
+    "objects": "ampoule ordinateur-portable ordinateur-de-bureau telephone-portable telephone clavier livres livre-ouvert "
               "carnet crayon stylo trombone ciseaux calendrier horloge sablier reveil cadenas-ferme cle "
               "loupe-orientee-a-gauche microscope telescope aimant pile cable-avec-fiche-electrique boite-a-outils "
               "marteau cle-a-molette roue-dentee boussole carte-du-monde bagage cartable lunettes appareil-photo camera "
               "micro casque televiseur radio cadeau enveloppe colis graphique-en-hausse graphique-en-baisse piece "
               "sac-plein-d-argent billet-en-euros carte-bancaire balance-a-poids seringue thermometre",
-    "lieux et transports": "maison immeuble-de-bureaux ecole hopital usine banque grand-magasin chateau stade tente "
+    "places and transport": "maison immeuble-de-bureaux ecole hopital usine banque grand-magasin chateau stade tente "
                            "voiture bus velo moto camion-de-livraison train avion fusee navire helicoptere "
                            "feu-tricolore-vertical autoroute",
-    "activités": "trophee medaille-d-or ballon-de-football tennis jeu-video piece-de-puzzle palette-de-peinture guitare "
+    "activities": "trophee medaille-d-or ballon-de-football tennis jeu-video piece-de-puzzle palette-de-peinture guitare "
                  "piano dans-le-mille confettis ballon-gonflable",
-    "symboles": "coche bouton-coche croix symbole-d-avertissement sens-interdit symbole-recyclage",
+    "symbols": "coche bouton-coche croix symbole-d-avertissement sens-interdit symbole-recyclage",
 }
 
 
-def liste_cliparts_prompt() -> str:
+def liste_cliparts_prompt(langue: str | None = None) -> str:
+    """Les cliparts proposés à l'IA, titres de groupes et phrase de présentation dans `langue` (défaut : interface)."""
     cat = catalogue_cliparts()
     lignes = []
     for groupe, noms in CLIPARTS_PROMPT.items():
         valides = [n for n in dict.fromkeys(noms.split()) if n in cat]
         if valides:
-            lignes.append(f"- {groupe} : {', '.join(valides)}")
-    lignes.append(f"(La bibliothèque contient {len(cat)} cliparts nommés en français comme ci-dessus : "
-                  "tu peux en utiliser d'autres, le logiciel trouvera le plus proche.)")
+            lignes.append(f"- {tr(groupe, langue)} : {', '.join(valides)}")
+    lignes.append(tr("(The library contains {n} cliparts named in French like above: "
+                     "you may use others, the software will find the closest.)", langue, n=len(cat)))
     return "\n".join(lignes)
 
 
-def construire_prompt(texte: str, duree_minutes: float = 3, ton: str = "", short: bool = False) -> str:
+# Ce qui suit la langue visée dans le prompt ; {LANGUE} reçoit le nom de la langue visée écrit dans la langue du
+# fichier de prompt (un prompt français nomme l'anglais « anglais », un prompt anglais « English »).
+NOMS_LANGUE_PROMPT = {"fr": "français", "en": "anglais", "es": "espagnol"}   # noms français, pour le fichier français
+NOMS_LANGUE = {
+    "fr": NOMS_LANGUE_PROMPT,
+    "en": {"fr": "French", "en": "English", "es": "Spanish"},
+    "es": {"fr": "francés", "en": "inglés", "es": "español"},
+}
+TONS_PAR_DEFAUT = {
+    "fr": "grand public curieux, ton clair, chaleureux et pédagogique",
+    "en": "a curious general audience, clear, warm and educational tone",
+    "es": "público general curioso, tono claro, cálido y didáctico",
+}
+# Phrases du fichier de prompt sur lesquelles porte la « chirurgie » du Short : elles suivent la langue du fichier.
+PHRASES_DUREE = {"fr": "environ {DUREE} minute(s)", "en": "about {DUREE} minute(s)", "es": "alrededor de {DUREE} minuto(s)"}
+PHRASES_DUREE_SHORT = {"fr": "environ {SECONDES} secondes (Short vertical)", "en": "about {SECONDES} seconds (vertical Short)",
+                       "es": "alrededor de {SECONDES} segundos (Short vertical)"}
+ANCRES_CLIPARTS = {"fr": "## Cliparts en couleur disponibles", "en": "## Color cliparts available",
+                   "es": "## Cliparts en color disponibles"}
+SEPARATEUR_DECIMAL = {"fr": ",", "en": ".", "es": "."}
+
+
+def fichier_prompt(langue: str) -> Path:
+    """Le fichier de prompt d'une langue : prompt_video.<langue>.md s'il existe, sinon le fichier français."""
+    variante = DOSSIER_ASSETS / f"prompt_video.{langue}.md"
+    return variante if variante.is_file() else FICHIER_PROMPT
+
+
+def construire_prompt(texte: str, duree_minutes: float = 3, ton: str = "", short: bool = False,
+                      langue: str | None = None) -> str:
+    """Le prompt à donner à l'IA, dans `langue` (par défaut : la langue de l'interface).
+
+    Le fichier de prompt de cette langue sert quand il existe (prompt_video.en.md, prompt_video.es.md), sinon le
+    fichier français. La langue visée décide de {LANGUE}, {TON} et des listes de visuels ; la langue du fichier,
+    de la virgule décimale et des phrases remplacées en mode Short (absentes d'un fichier : rien n'est remplacé).
+    """
     from . import personnages as P
-    modele = FICHIER_PROMPT.read_text(encoding="utf-8")
+    langue = i18n.normaliser(langue) if langue else i18n.langue_courante()
+    fichier = fichier_prompt(langue)
+    langue_fichier = langue if fichier != FICHIER_PROMPT else "fr"
+    modele = fichier.read_text(encoding="utf-8")
     if short:
         duree_minutes = min(duree_minutes, 1.0)
         secondes = int(round(duree_minutes * 60))
-        section = (SECTION_SHORT.replace("{SECONDES}", str(secondes))
+        section = (SECTIONS_SHORT.get(langue_fichier, SECTIONS_SHORT["fr"]).replace("{SECONDES}", str(secondes))
                    .replace("{MOTS}", str(int(secondes * MOTS_PAR_SECONDE * 0.85))))
-        modele = modele.replace("## Cliparts en couleur disponibles",
-                                section.strip() + "\n\n## Cliparts en couleur disponibles", 1)
-        modele = modele.replace("environ {DUREE} minute(s)", f"environ {secondes} secondes (Short vertical)")
+        ancre = ANCRES_CLIPARTS[langue_fichier]
+        modele = modele.replace(ancre, section.strip() + "\n\n" + ancre, 1)
+        modele = modele.replace(PHRASES_DUREE[langue_fichier],
+                                PHRASES_DUREE_SHORT[langue_fichier].replace("{SECONDES}", str(secondes)))
         nb = max(5, min(8, round(duree_minutes * 60 / SECONDES_PAR_SCENE_SHORT)))
     else:
         nb = max(3, round(duree_minutes * 60 / SECONDES_PAR_SCENE))
     remplacements = {
-        "{DUREE}": f"{duree_minutes:g}".replace(".", ","),
+        "{DUREE}": f"{duree_minutes:g}".replace(".", SEPARATEUR_DECIMAL[langue_fichier]),
         "{NB_SCENES}": str(nb),
-        "{TON}": ton.strip() or "grand public curieux, ton clair, chaleureux et pédagogique",
-        "{ICONES}": liste_icones_prompt(),
-        "{CLIPARTS}": liste_cliparts_prompt(),
+        "{TON}": ton.strip() or TONS_PAR_DEFAUT.get(langue, TONS_PAR_DEFAUT["fr"]),
+        "{LANGUE}": NOMS_LANGUE.get(langue_fichier, NOMS_LANGUE["fr"]).get(langue, langue),
+        "{ICONES}": liste_icones_prompt(langue),
+        "{CLIPARTS}": liste_cliparts_prompt(langue),
         "{EMOTIONS}": ", ".join(P.CHOIX_EMOTION),
         "{COIFFURES}": ", ".join(P.CHOIX_COIFFURE),
         "{BARBES}": ", ".join(P.CHOIX_PILOSITE),
         "{ACCESSOIRES}": ", ".join(P.CHOIX_ACCESSOIRE),
         "{PEAUX}": ", ".join(P.CHOIX_PEAU),
         "{VETEMENTS}": ", ".join(P.CHOIX_VETEMENT),
-        "{TEXTE}": texte.strip() or "(colle ici ton texte)",
+        "{TEXTE}": texte.strip() or tr("(paste your text here)", langue),
     }
     for cle, valeur in remplacements.items():
         modele = modele.replace(cle, valeur)
