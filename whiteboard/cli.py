@@ -360,7 +360,8 @@ def main(argv: list[str] | None = None) -> int:
             a_faire = comfyui.plan_prompts(p, demandes, r.comfyui_style)
             generer = comfyui.generer_illustrations
         else:
-            a_faire = [Demande(d.cle, tr("scene {n}", n=d.index + 1), I.prompt_image(p, d, r.style_illustrations))
+            a_faire = [Demande(d.cle, tr("scene {n}", n=d.index + 1),
+                               I.prompt_image(p, d, r.style_illustrations, langue=p.langue))   # prompt ChatGPT : langue du projet
                        for d in demandes]
             generer = generer_illustrations
         images, problemes = generer(a_faire, dossier, r, lambda m: print(f"\r{m:<70}", end=""))
@@ -482,7 +483,7 @@ def main(argv: list[str] | None = None) -> int:
             if not indices:
                 print(tr("No scene to illustrate: use --scenes 2,4,…"))
                 return 1
-            textes = I.prompts(p, I.preparer(p, indices))
+            textes = I.prompts(p, I.preparer(p, indices), langue=p.langue)     # les scènes décrites dans la langue du projet
             p.enregistrer(chemin)
             sortie = "\n\n" + "=" * 60 + "\n\n"
             contenu = sortie.join(f"LOT {k + 1}\n\n{t}" for k, t in enumerate(textes))

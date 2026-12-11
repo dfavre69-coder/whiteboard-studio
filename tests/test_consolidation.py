@@ -132,6 +132,39 @@ def test_prompts_comfyui_dans_la_langue_du_projet():
     assert "Sujet de la vidéo : The tea" in plan.consigne and "Titre : The tea" in plan.consigne
 
 
+def test_prompts_chatgpt_dans_la_langue_du_projet(faux, tmp_path, monkeypatch):
+    """Pilote automatique (moteur ChatGPT) et commandes « illustrations » / « dessiner » : les scènes décrites
+    dans le prompt suivent la langue du projet ; le fichier-modèle, lui, reste le français."""
+    from whiteboard import automatique, forfait
+    monkeypatch.setattr(forfait, "generer_claude", lambda *a, **k: json.dumps(SCENARIO))
+
+    def generer_illustrations(demandes, dossier, r, etat, arret=None):
+        vus.extend(d.prompt for d in demandes)
+        return [], []
+    vus = []
+    monkeypatch.setattr(forfait, "generer_illustrations", generer_illustrations)
+    bilan = automatique.tout_faire("Un texte sur le thé.", _reglages(faux), moteur="chatgpt", short=True,
+                                   etapes=("illustrations",), racine=tmp_path, afficher=lambda m: None,
+                                   base=Projet(langue="en"))            # interface française, projet anglais
+    assert len(vus) == 2 and all("Scene: " in t for t in vus)
+    assert any("Scene: chapter title" in t for t in vus) and not any("Scène :" in t for t in vus)
+    assert all("Sujet de la vidéo" in t for t in vus)                   # le fichier prompt_illustrations.md reste français
+    chemin = tmp_path / "en.json"
+    Projet.charger(bilan.projet).enregistrer(chemin)
+    sortie = tmp_path / "prompts.txt"
+    assert main(["illustrations", str(chemin), "-o", str(sortie)]) == 0
+    texte = sortie.read_text(encoding="utf-8")
+    assert "Scene: chapter title" in texte and "Scène :" not in texte and "Sujet de la vidéo" in texte
+    del vus[:]
+    assert main(["dessiner", str(chemin), "--moteur", "chatgpt"]) == 0
+    assert len(vus) == 2 and not any("Scène :" in t for t in vus)
+    i18n.definir_langue("en")                                           # interface anglaise, projet français
+    p = _projet()
+    p.enregistrer(chemin)
+    assert main(["illustrations", str(chemin), "-o", str(sortie)]) == 0
+    assert "Scène : titre de chapitre" in sortie.read_text(encoding="utf-8")
+
+
 # --- A : cli.main() transmet --lang à l'interface, avec ou sans le paramètre de 7b-1 ------------------
 def test_cli_transmet_la_langue_a_l_interface(tmp_path, monkeypatch):
     gui = pytest.importorskip("whiteboard.gui")

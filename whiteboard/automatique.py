@@ -132,7 +132,8 @@ def tout_faire(texte: str, reglages: Reglages, *, duree: float = 3, ton: str = "
                     comfyui.generer_illustrations
             else:
                 a_faire = [forfait.Demande(d.cle, tr("scene {n}", n=d.index + 1),
-                                           I.prompt_image(projet, d, reglages.style_illustrations)) for d in demandes]
+                                           I.prompt_image(projet, d, reglages.style_illustrations,
+                                                   langue=projet.langue)) for d in demandes]       # prompt ChatGPT : langue du projet
                 generer_images = forfait.generer_illustrations
             images, problemes = generer_images(a_faire, dossier, reglages, lambda m: afficher(f"\r   {m:<70}"))
             if images:
