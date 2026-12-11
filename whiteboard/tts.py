@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Callable
 
 from .config import Reglages
+from .i18n import langue_courante, tr
 
 SCRIPT_TRAVAIL = Path(__file__).parent / "tts_worker.py"
 _CREATION = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
@@ -48,11 +49,11 @@ class Phrase:
 
 def verifier_reglages(r: Reglages) -> None:
     if not r.tts_python or not Path(r.tts_python).exists():
-        raise ErreurTTS("Indiquez dans « Réglages IA et voix » le python.exe de l'environnement où "
-                        "Qwen3-TTS est installé (par exemple …\\qwen_env\\Scripts\\python.exe).")
+        raise ErreurTTS(tr("In “AI and voice settings”, indicate the python.exe of the environment where "
+                          "Qwen3-TTS is installed (for example …\\qwen_env\\Scripts\\python.exe)."))
     if "base" in r.tts_modele.lower() and not (r.tts_voix_reference and Path(r.tts_voix_reference).exists()):
-        raise ErreurTTS("Le modèle « Base » clone une voix : choisissez un extrait audio de référence "
-                        "(10 à 20 secondes de parole claire) dans « Réglages IA et voix ».")
+        raise ErreurTTS(tr("The “Base” model clones a voice: choose a reference audio clip "
+                          "(10 to 20 seconds of clear speech) in “AI and voice settings”."))
 
 
 def empreinte(texte: str, r: Reglages) -> str:
@@ -67,25 +68,29 @@ def empreinte(texte: str, r: Reglages) -> str:
 def diagnostiquer(r: Reglages) -> str:
     """Vérifie l'environnement Qwen3-TTS : versions, carte graphique."""
     if not r.tts_python or not Path(r.tts_python).exists():
-        raise ErreurTTS("Interpréteur Python introuvable.")
+        raise ErreurTTS(tr("Python interpreter not found."))
     code = ("import json, torch, qwen_tts, soundfile; "
             "print(json.dumps({'torch': torch.__version__, 'cuda': torch.cuda.is_available(), "
             "'gpu': torch.cuda.get_device_name(0) if torch.cuda.is_available() else '', "
-            "'qwen_tts': getattr(qwen_tts, '__version__', 'installé')}))")
+            "'qwen_tts': getattr(qwen_tts, '__version__', None)}))")
     res = subprocess.run([r.tts_python, "-c", code], capture_output=True, text=True, encoding="utf-8",
                          errors="replace", timeout=180, **_CREATION)
     if res.returncode != 0:
-        derniere = (res.stderr.strip().splitlines() or ["erreur inconnue"])[-1]
-        raise ErreurTTS(f"Cet environnement ne peut pas lancer Qwen3-TTS : {derniere}")
+        derniere = (res.stderr.strip().splitlines() or [tr("unknown error")])[-1]
+        raise ErreurTTS(tr("This environment cannot run Qwen3-TTS: {detail}", detail=derniere))
     infos = json.loads(res.stdout.strip().splitlines()[-1])
-    carte = f"carte graphique : {infos['gpu']}" if infos["cuda"] else "pas de carte graphique CUDA (calcul lent)"
-    return f"OK — PyTorch {infos['torch']}, qwen-tts {infos['qwen_tts']}, {carte}."
+    carte = (tr("graphics card: {gpu}", gpu=infos["gpu"]) if infos["cuda"]
+             else tr("no CUDA graphics card (slow computation)"))
+    version = infos["qwen_tts"] or tr("installed")   # qwen_tts sans __version__ : le mot suit la langue de l'interface
+    return tr("OK — PyTorch {torch}, qwen-tts {qwen_tts}, {gpu}.",
+              torch=infos["torch"], qwen_tts=version, gpu=carte)
 
 
 def _travail(phrases: list[Phrase], r: Reglages) -> dict:
     return {
         "modele": r.tts_modele, "appareil": r.tts_appareil, "precision": r.tts_precision,
         "langue": r.tts_langue, "voix_reference": r.tts_voix_reference,
+        "langue_interface": langue_courante(),   # langue des messages de tts_worker.py (« langue » = celle de la voix)
         "texte_reference": r.tts_texte_reference, "locuteur": r.tts_locuteur,
         "consigne": r.tts_consigne, "temperature": r.tts_temperature, "lot": r.tts_lot,
         "phrases": [{"texte": p.texte, "sortie": str(p.sortie), "cle": p.cle} for p in phrases],
@@ -162,7 +167,7 @@ class ServeurTTS:
                 proc.stdin.flush()
             except OSError as e:
                 self.arreter()
-                raise ErreurTTS(f"Qwen3-TTS ne répond pas : {e}") from e
+                raise ErreurTTS(tr("Qwen3-TTS does not respond: {error}", error=e)) from e
             faits, erreur, fini = [], None, False
             surveillance = None
             if arret is not None:  # l'annulation arrête le processus (le modèle sera rechargé)
@@ -189,7 +194,7 @@ class ServeurTTS:
                     if msg.get("etat") == "fait":
                         faits.append(msg)
                     elif msg.get("etat") == "erreur":
-                        erreur = msg.get("message", "erreur inconnue")
+                        erreur = msg.get("message", tr("unknown error"))
                         if msg.get("id") == ident:
                             break
                     elif msg.get("etat") == "termine" and msg.get("id") == ident:
@@ -200,13 +205,13 @@ class ServeurTTS:
                 self.arreter()
                 raise Annule()
             if erreur is None and not self.actif:
-                detail = ("".join(self._erreurs).strip().splitlines() or ["arrêt inattendu"])[-1]
+                detail = ("".join(self._erreurs).strip().splitlines() or [tr("unexpected stop")])[-1]
                 self.arreter()
-                raise ErreurTTS(f"Qwen3-TTS s'est arrêté : {detail}")
+                raise ErreurTTS(tr("Qwen3-TTS stopped: {detail}", detail=detail))
             if erreur is not None:
                 if not self.actif:
                     self.arreter()
-                raise ErreurTTS(f"Qwen3-TTS a échoué : {erreur}")
+                raise ErreurTTS(tr("Qwen3-TTS failed: {detail}", detail=erreur))
             self._programmer_arret(r.tts_garder_minutes)
             return faits
 
@@ -268,7 +273,7 @@ def _generer_une_fois(phrases, r, evenement, arret) -> list[dict]:
             if msg.get("etat") == "fait":
                 faits.append(msg)
             elif msg.get("etat") == "erreur":
-                erreur = msg.get("message", "erreur inconnue")
+                erreur = msg.get("message", tr("unknown error"))
             if evenement:
                 evenement(msg)
         code = proc.wait()
@@ -282,6 +287,6 @@ def _generer_une_fois(phrases, r, evenement, arret) -> list[dict]:
         except OSError:
             pass
     if erreur or code != 0:
-        detail = erreur or ("".join(erreurs).strip().splitlines() or [f"code de sortie {code}"])[-1]
-        raise ErreurTTS(f"Qwen3-TTS a échoué : {detail}")
+        detail = erreur or ("".join(erreurs).strip().splitlines() or [tr("exit code {code}", code=code)])[-1]
+        raise ErreurTTS(tr("Qwen3-TTS failed: {detail}", detail=detail))
     return faits

@@ -23,6 +23,9 @@ MODULES_COUVERTS: list[tuple[str, int, int]] = [
     ("ia.py", 1, 10**9),
     ("illustrations.py", 1, 10**9),
     ("automatique.py", 1, 10**9),
+    ("tts.py", 1, 10**9),
+    ("tts_worker.py", 1, 10**9),
+    ("ollama.py", 1, 10**9),
 ]
 # Littéraux non anglais légitimes dans le code, un commentaire « # <module> : pourquoi » par entrée — les tâches suivantes le remplissent.
 AUTORISES: set[str] = {

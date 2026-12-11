@@ -1,0 +1,16 @@
+{
+  "In “AI and voice settings”, indicate the python.exe of the environment where Qwen3-TTS is installed (for example …\\qwen_env\\Scripts\\python.exe).": "Indiquez dans « Réglages IA et voix » le python.exe de l'environnement où Qwen3-TTS est installé (par exemple …\\qwen_env\\Scripts\\python.exe).",
+  "OK — PyTorch {torch}, qwen-tts {qwen_tts}, {gpu}.": "OK — PyTorch {torch}, qwen-tts {qwen_tts}, {gpu}.",
+  "Python interpreter not found.": "Interpréteur Python introuvable.",
+  "Qwen3-TTS does not respond: {error}": "Qwen3-TTS ne répond pas : {error}",
+  "Qwen3-TTS failed: {detail}": "Qwen3-TTS a échoué : {detail}",
+  "Qwen3-TTS stopped: {detail}": "Qwen3-TTS s'est arrêté : {detail}",
+  "The “Base” model clones a voice: choose a reference audio clip (10 to 20 seconds of clear speech) in “AI and voice settings”.": "Le modèle « Base » clone une voix : choisissez un extrait audio de référence (10 à 20 secondes de parole claire) dans « Réglages IA et voix ».",
+  "This environment cannot run Qwen3-TTS: {detail}": "Cet environnement ne peut pas lancer Qwen3-TTS : {detail}",
+  "exit code {code}": "code de sortie {code}",
+  "graphics card: {gpu}": "carte graphique : {gpu}",
+  "installed": "installé",
+  "no CUDA graphics card (slow computation)": "pas de carte graphique CUDA (calcul lent)",
+  "unexpected stop": "arrêt inattendu",
+  "unknown error": "erreur inconnue"
+}
