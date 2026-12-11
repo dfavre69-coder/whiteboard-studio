@@ -26,6 +26,7 @@ MODULES_COUVERTS: list[tuple[str, int, int]] = [
     ("tts.py", 1, 10**9),
     ("tts_worker.py", 1, 10**9),
     ("ollama.py", 1, 10**9),
+    ("comfyui.py", 1, 10**9),   # runtime (11a) + installateur (11b)
 ]
 # Littéraux non anglais légitimes dans le code, un commentaire « # <module> : pourquoi » par entrée — les tâches suivantes le remplissent.
 AUTORISES: set[str] = {
