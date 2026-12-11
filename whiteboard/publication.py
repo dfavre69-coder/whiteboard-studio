@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
+from . import i18n
 from .projet import Projet, Scene
 
 CLES_PUBLICATION = ("titres_youtube", "description", "hashtags", "texte_miniature", "commentaire_epingle",
@@ -73,29 +74,30 @@ def chapitres(scenes: list[Scene], debuts: list[float]) -> list[tuple[float, str
 
 def texte_publication(projet: Projet, debuts: list[float] | None = None, scenes: list[Scene] | None = None) -> str:
     """La fiche à coller dans YouTube Studio."""
-    pub = projet.publication or {}
-    scenes = scenes if scenes is not None else projet.scenes
-    titre_defaut = next((s.titre.strip() for s in scenes if s.titre.strip()), "") or "Ma vidéo"
-    titres = pub.get("titres_youtube") or [titre_defaut]
-    lignes = ["TITRE (choisir, 60 caractères max.)"]
-    lignes += [f"  {i}. {t}" for i, t in enumerate(titres, start=1)]
-    if pub.get("variantes_accroche"):
-        lignes += ["", "ACCROCHES ALTERNATIVES (pour tester une autre première scène)"]
-        lignes += [f"  • {a}" for a in pub["variantes_accroche"]]
-    lignes += ["", "DESCRIPTION"]
-    desc = pub.get("description") or " ".join(s.narration.strip() for s in scenes[:2] if s.narration.strip())
-    lignes.append(desc or "(à compléter)")
-    if debuts is not None and len(scenes) == len(debuts):
-        chap = chapitres(scenes, debuts)
-        if len(chap) >= 2:
-            lignes += ["", "CHAPITRES (à coller dans la description)"]
-            lignes += [f"{horodatage_chapitre(t)} {titre}" for t, titre in chap]
-    if pub.get("hashtags"):
-        lignes += ["", "HASHTAGS", " ".join(pub["hashtags"])]
-    lignes += ["", "TEXTE DE LA MINIATURE", pub.get("texte_miniature") or titre_defaut]
-    if pub.get("commentaire_epingle"):
-        lignes += ["", "COMMENTAIRE À ÉPINGLER", pub["commentaire_epingle"]]
-    return "\n".join(lignes) + "\n"
+    with i18n.langue_contenu(projet.langue):
+        pub = projet.publication or {}
+        scenes = scenes if scenes is not None else projet.scenes
+        titre_defaut = next((s.titre.strip() for s in scenes if s.titre.strip()), "") or "Ma vidéo"
+        titres = pub.get("titres_youtube") or [titre_defaut]
+        lignes = ["TITRE (choisir, 60 caractères max.)"]
+        lignes += [f"  {i}. {t}" for i, t in enumerate(titres, start=1)]
+        if pub.get("variantes_accroche"):
+            lignes += ["", "ACCROCHES ALTERNATIVES (pour tester une autre première scène)"]
+            lignes += [f"  • {a}" for a in pub["variantes_accroche"]]
+        lignes += ["", "DESCRIPTION"]
+        desc = pub.get("description") or " ".join(s.narration.strip() for s in scenes[:2] if s.narration.strip())
+        lignes.append(desc or "(à compléter)")
+        if debuts is not None and len(scenes) == len(debuts):
+            chap = chapitres(scenes, debuts)
+            if len(chap) >= 2:
+                lignes += ["", "CHAPITRES (à coller dans la description)"]
+                lignes += [f"{horodatage_chapitre(t)} {titre}" for t, titre in chap]
+        if pub.get("hashtags"):
+            lignes += ["", "HASHTAGS", " ".join(pub["hashtags"])]
+        lignes += ["", "TEXTE DE LA MINIATURE", pub.get("texte_miniature") or titre_defaut]
+        if pub.get("commentaire_epingle"):
+            lignes += ["", "COMMENTAIRE À ÉPINGLER", pub["commentaire_epingle"]]
+        return "\n".join(lignes) + "\n"
 
 
 # ---------------------------------------------------------------------------
@@ -156,10 +158,11 @@ def miniature(projet: Projet, scene: Scene, texte: str = "", largeur: int | None
 
 
 def exporter_miniature(projet: Projet, scene: Scene, chemin: str | Path, texte: str = "") -> str:
-    chemin = Path(chemin)
-    chemin.parent.mkdir(parents=True, exist_ok=True)
-    miniature(projet, scene, texte).save(chemin, quality=92)
-    return str(chemin)
+    with i18n.langue_contenu(projet.langue):
+        chemin = Path(chemin)
+        chemin.parent.mkdir(parents=True, exist_ok=True)
+        miniature(projet, scene, texte).save(chemin, quality=92)
+        return str(chemin)
 
 
 def scene_miniature(projet: Projet) -> Scene:
@@ -176,15 +179,16 @@ def scene_miniature(projet: Projet) -> Scene:
 # ---------------------------------------------------------------------------
 def ecrire_annexes(projet: Projet, sortie: str | Path, preparees, debuts: list[float], groupes) -> list[str]:
     """Écrit le .srt (si sous-titres) et la fiche de publication ; renvoie les chemins créés."""
-    from .sous_titres import srt
+    with i18n.langue_contenu(projet.langue):
+        from .sous_titres import srt
 
-    sortie = Path(sortie)
-    crees = []
-    if projet.sous_titres and any(groupes):
-        chemin = sortie.with_suffix(".srt")
-        chemin.write_text(srt(list(zip(debuts, groupes))), encoding="utf-8")
-        crees.append(str(chemin))
-    fiche = sortie.with_name(sortie.stem + "_publication.txt")
-    fiche.write_text(texte_publication(projet, debuts, [sp.scene for sp in preparees]), encoding="utf-8")
-    crees.append(str(fiche))
-    return crees
+        sortie = Path(sortie)
+        crees = []
+        if projet.sous_titres and any(groupes):
+            chemin = sortie.with_suffix(".srt")
+            chemin.write_text(srt(list(zip(debuts, groupes))), encoding="utf-8")
+            crees.append(str(chemin))
+        fiche = sortie.with_name(sortie.stem + "_publication.txt")
+        fiche.write_text(texte_publication(projet, debuts, [sp.scene for sp in preparees]), encoding="utf-8")
+        crees.append(str(fiche))
+        return crees

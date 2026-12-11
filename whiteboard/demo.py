@@ -6,6 +6,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+from . import i18n
 from .projet import Projet, Scene
 
 NOIR = (30, 30, 30)
@@ -113,8 +114,9 @@ FUSEE_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
 """
 
 
-def creer_demo(dossier: str | Path) -> Path:
-    """Crée images + projet de démonstration ; renvoie le chemin du projet."""
+def creer_demo(dossier: str | Path, langue: str | None = None) -> Path:
+    """Crée images + projet de démonstration, dans la langue donnée (par défaut : la langue de l'interface) ;
+    renvoie le chemin du projet."""
     dossier = Path(dossier)
     images = dossier / "images"
     images.mkdir(parents=True, exist_ok=True)
@@ -145,7 +147,7 @@ def creer_demo(dossier: str | Path) -> Path:
                     "[clipart:telephone-portable+non] Éviter les distractions\n"
                     "[clipart:coeur-rouge] Garder le plaisir", duree_dessin=5.5, pause=2.0),
         Scene(modele="fin", titre="Merci d'avoir regardé !", duree_dessin=4.0, pause=2.0),
-    ])
+    ], langue=langue or i18n.langue_courante())
     chemin = dossier / "demo.json"
     p.enregistrer(chemin)
     return chemin

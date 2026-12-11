@@ -15,7 +15,7 @@ import re
 import unicodedata
 from pathlib import Path
 
-from .i18n import tr
+from .i18n import langue_courante, tr
 from .modeles import MODELES
 from .projet import Projet, Scene
 from .vecteur import (PREFIXE_CLIPART, PREFIXE_ICONE, catalogue_cliparts, catalogue_icones, chercher_cliparts,
@@ -368,7 +368,7 @@ def duree_totale(projet: Projet) -> float:
 
 
 def projet_depuis_ia(reponse: str, base: Projet | None = None, short: bool = False) -> tuple[Projet, list[str]]:
-    """Construit un projet (réglages de `base` conservés) à partir de la réponse d'une IA.
+    """Construit un projet (réglages et langue de `base` conservés) à partir de la réponse d'une IA.
 
     Renvoie (projet, remarques sur les corrections effectuées).
     """
@@ -383,6 +383,7 @@ def projet_depuis_ia(reponse: str, base: Projet | None = None, short: bool = Fal
         raise ReponseIllisible(tr("The response does not contain a “scenes” list."))
 
     projet = Projet.depuis_dict(base.vers_dict()) if base is not None else Projet()
+    projet.langue = base.langue if base is not None else langue_courante()   # celle du projet de départ, sinon de l'interface
     projet.scenes = []
     remarques: list[str] = []
     if isinstance(donnees, dict):
@@ -505,11 +506,15 @@ def decouper_texte_defilant(texte: str, mots_max: int = MOTS_PAR_SCENE_DEFIL) ->
 
 def projet_texte_defilant(texte: str, base: Projet | None = None, short: bool = False,
                           titre: str = "") -> Projet:
-    """Le texte devient une suite de scènes « texte défilant » ; chaque passage est aussi la narration."""
+    """Le texte devient une suite de scènes « texte défilant » ; chaque passage est aussi la narration.
+
+    Réglages et langue viennent de `base` (sinon : la langue de l'interface).
+    """
     passages = decouper_texte_defilant(texte)
     if not passages:
         raise ReponseIllisible(tr("The text is empty."))
     projet = Projet.depuis_dict(base.vers_dict()) if base is not None else Projet()
+    projet.langue = base.langue if base is not None else langue_courante()
     projet.scenes = []
     for i, passage in enumerate(passages):
         scene = Scene(modele="libre", titre=titre if i == 0 else "", texte=passage, narration=passage,

@@ -12,6 +12,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from . import i18n
 from .i18n import tr
 from .main import charger_main
 from .projet import Projet, Scene
@@ -321,70 +322,73 @@ def _rogner(el: Element, W: int, H: int) -> Element | None:
 
 
 def preparer_scene(projet: Projet, scene: Scene) -> ScenePreparee:
-    from .modeles import construire
+    """Met en page une scène, sous la langue du projet : les textes que la mise en page ajoute (actions de fin
+    de vidéo, valeurs, titres de repli…) suivent projet.langue, jamais la langue de l'interface."""
+    with i18n.langue_contenu(projet.langue):
+        from .modeles import construire
 
-    W, H = projet.largeur, projet.hauteur
-    fab = Fabrique(projet, scene)
-    if scene.defilement:
-        return _preparer_defilement(projet, scene, fab)
-    elements = [e for e in construire(fab, scene) if e is not None]
-    elements = [e for e in (_rogner(e, W, H) for e in elements) if e is not None]
+        W, H = projet.largeur, projet.hauteur
+        fab = Fabrique(projet, scene)
+        if scene.defilement:
+            return _preparer_defilement(projet, scene, fab)
+        elements = [e for e in construire(fab, scene) if e is not None]
+        elements = [e for e in (_rogner(e, W, H) for e in elements) if e is not None]
 
-    # Ordre de tracé, élément par élément, en partant de la position de la main
-    pas_saut = max(8.0, fab.R / 45)  # longueur d'un pas quand la main se déplace sans dessiner
-    main_pos = (W * 0.75, H * 1.0)
-    etapes: list[tuple[int, int, int]] = []
-    precedent = None
+        # Ordre de tracé, élément par élément, en partant de la position de la main
+        pas_saut = max(8.0, fab.R / 45)  # longueur d'un pas quand la main se déplace sans dessiner
+        main_pos = (W * 0.75, H * 1.0)
+        etapes: list[tuple[int, int, int]] = []
+        precedent = None
 
-    def deplacer_vers(cx, cy, seuil):
-        if precedent is None:
-            return
-        dist = math.hypot(cx - precedent[0], cy - precedent[1])
-        if dist > seuil:
-            n = int(dist / pas_saut)
-            for k in range(1, n + 1):
-                f = k / (n + 1)
-                etapes.append((-1, int(precedent[0] + (cx - precedent[0]) * f),
-                               int(precedent[1] + (cy - precedent[1]) * f)))
+        def deplacer_vers(cx, cy, seuil):
+            if precedent is None:
+                return
+            dist = math.hypot(cx - precedent[0], cy - precedent[1])
+            if dist > seuil:
+                n = int(dist / pas_saut)
+                for k in range(1, n + 1):
+                    f = k / (n + 1)
+                    etapes.append((-1, int(precedent[0] + (cx - precedent[0]) * f),
+                                   int(precedent[1] + (cy - precedent[1]) * f)))
 
-    for i, el in enumerate(elements):
-        if el.instant:  # affiché d'un coup : la main ne le trace pas
-            continue
-        if el.points is not None:
-            for k, (px, py, r) in enumerate(el.points):
-                cx, cy = el.x + float(px), el.y + float(py)
-                deplacer_vers(cx, cy, max(4 * r, pas_saut))
-                etapes.append((i, k, 0))
-                precedent = (cx, cy)
-        else:
-            depart = (main_pos[0] - el.x, main_pos[1] - el.y)
-            el.cellules = ordre_cellules(el.couverture, el.taille_cellule, depart, lecture=el.lecture)
-            for (r, c) in el.cellules:
-                cx = el.x + (c + 0.5) * el.taille_cellule
-                cy = el.y + (r + 0.5) * el.taille_cellule
-                deplacer_vers(cx, cy, el.taille_cellule * 6)
-                etapes.append((i, r, c))
-                precedent = (cx, cy)
-        if precedent is not None:
-            main_pos = precedent
+        for i, el in enumerate(elements):
+            if el.instant:  # affiché d'un coup : la main ne le trace pas
+                continue
+            if el.points is not None:
+                for k, (px, py, r) in enumerate(el.points):
+                    cx, cy = el.x + float(px), el.y + float(py)
+                    deplacer_vers(cx, cy, max(4 * r, pas_saut))
+                    etapes.append((i, k, 0))
+                    precedent = (cx, cy)
+            else:
+                depart = (main_pos[0] - el.x, main_pos[1] - el.y)
+                el.cellules = ordre_cellules(el.couverture, el.taille_cellule, depart, lecture=el.lecture)
+                for (r, c) in el.cellules:
+                    cx = el.x + (c + 0.5) * el.taille_cellule
+                    cy = el.y + (r + 0.5) * el.taille_cellule
+                    deplacer_vers(cx, cy, el.taille_cellule * 6)
+                    etapes.append((i, r, c))
+                    precedent = (cx, cy)
+            if precedent is not None:
+                main_pos = precedent
 
-    # Durées
-    ry = rythme(projet)
-    duree_dessin, pause, d_voix = scene.duree_dessin, scene.pause, 0.0
-    a_couleur = any(e.finale is not None for e in elements)
-    pause_min = ry.sortie + (ry.couleur if a_couleur else 0) + (0.15 if ry.main_reste else 0.3)
-    if ry.main_reste:
-        pause = min(pause, max(pause_min, 1.0))   # rythme short : jamais plus d'une seconde d'arrêt sur image
-    if scene.audio and Path(scene.audio).exists():
-        d_voix = duree_audio(scene.audio)
-        if scene.caler_sur_audio:
-            total = DECALAGE_VOIX + d_voix + (0.3 if ry.main_reste else 0.5)
-            pause = max(pause_min, min(pause, total * 0.4))
-            duree_dessin = max(1.0 if ry.main_reste else 1.5, total - ry.entree - pause)
-    pause = max(pause, pause_min)
-    if not etapes:
-        duree_dessin = 0.0
-    return ScenePreparee(scene, elements, max(0.0, duree_dessin), pause, d_voix, etapes, entree=ry.entree)
+        # Durées
+        ry = rythme(projet)
+        duree_dessin, pause, d_voix = scene.duree_dessin, scene.pause, 0.0
+        a_couleur = any(e.finale is not None for e in elements)
+        pause_min = ry.sortie + (ry.couleur if a_couleur else 0) + (0.15 if ry.main_reste else 0.3)
+        if ry.main_reste:
+            pause = min(pause, max(pause_min, 1.0))   # rythme short : jamais plus d'une seconde d'arrêt sur image
+        if scene.audio and Path(scene.audio).exists():
+            d_voix = duree_audio(scene.audio)
+            if scene.caler_sur_audio:
+                total = DECALAGE_VOIX + d_voix + (0.3 if ry.main_reste else 0.5)
+                pause = max(pause_min, min(pause, total * 0.4))
+                duree_dessin = max(1.0 if ry.main_reste else 1.5, total - ry.entree - pause)
+        pause = max(pause, pause_min)
+        if not etapes:
+            duree_dessin = 0.0
+        return ScenePreparee(scene, elements, max(0.0, duree_dessin), pause, d_voix, etapes, entree=ry.entree)
 
 
 # ---------------------------------------------------------------------------
@@ -429,51 +433,52 @@ def _bloc_texte(projet: Projet, texte: str, taille: int, largeur_max: int) -> tu
 
 
 def _preparer_defilement(projet: Projet, scene: Scene, fab: Fabrique) -> ScenePreparee:
-    W, H, R = fab.W, fab.H, fab.R
-    haut = fab.my
-    titre, titre_xy = None, (0, 0)
-    if scene.titre.strip():
-        el = fab.texte(scene.titre, R * (0.085 if fab.vertical else 0.075), W - 2 * fab.mx, lignes_max=2)
-        if el is not None:
-            a = np.abs(el.croquis.astype(np.float32) - np.array(fab.fond, np.float32)).max(axis=2)
-            ecart = max(1.0, float(np.abs(np.array(fab.encre, np.float32) - np.array(fab.fond, np.float32)).max()))
-            titre = np.clip(a / ecart, 0, 1)
-            titre_xy = (int((W - el.largeur) / 2), haut)
-            haut += el.hauteur + int(R * 0.03)
-    zone = (haut, H - fab.my)
+    with i18n.langue_contenu(projet.langue):
+        W, H, R = fab.W, fab.H, fab.R
+        haut = fab.my
+        titre, titre_xy = None, (0, 0)
+        if scene.titre.strip():
+            el = fab.texte(scene.titre, R * (0.085 if fab.vertical else 0.075), W - 2 * fab.mx, lignes_max=2)
+            if el is not None:
+                a = np.abs(el.croquis.astype(np.float32) - np.array(fab.fond, np.float32)).max(axis=2)
+                ecart = max(1.0, float(np.abs(np.array(fab.encre, np.float32) - np.array(fab.fond, np.float32)).max()))
+                titre = np.clip(a / ecart, 0, 1)
+                titre_xy = (int((W - el.largeur) / 2), haut)
+                haut += el.hauteur + int(R * 0.03)
+        zone = (haut, H - fab.my)
 
-    texte = _texte_defilant(scene)
-    taille = int(R * (0.062 if fab.vertical else 0.058))
-    largeur_max = int(W * (0.86 if fab.vertical else 0.7))
-    if texte:
-        bloc, interligne = _bloc_texte(projet, texte, taille, largeur_max)
-    else:
-        bloc, interligne = np.zeros((1, 1), np.float32), taille
-    # Ligne de lecture : la ligne lue se trouve au tiers haut de la zone.
-    lecture = zone[0] + (zone[1] - zone[0]) * 0.3
-    premiere = interligne * 0.55
-    derniere = bloc.shape[0] - interligne * 0.85
-    y_debut = lecture - premiere
-    y_fin = min(y_debut, lecture - derniere)
+        texte = _texte_defilant(scene)
+        taille = int(R * (0.062 if fab.vertical else 0.058))
+        largeur_max = int(W * (0.86 if fab.vertical else 0.7))
+        if texte:
+            bloc, interligne = _bloc_texte(projet, texte, taille, largeur_max)
+        else:
+            bloc, interligne = np.zeros((1, 1), np.float32), taille
+        # Ligne de lecture : la ligne lue se trouve au tiers haut de la zone.
+        lecture = zone[0] + (zone[1] - zone[0]) * 0.3
+        premiere = interligne * 0.55
+        derniere = bloc.shape[0] - interligne * 0.85
+        y_debut = lecture - premiere
+        y_fin = min(y_debut, lecture - derniere)
 
-    # Durées : sur la voix off si elle existe, sinon durée du dessin + pause.
-    d_voix = 0.0
-    if scene.audio and Path(scene.audio).exists():
-        d_voix = duree_audio(scene.audio)
-    if d_voix and scene.caler_sur_audio:
-        total = DECALAGE_VOIX + d_voix + 0.8
-    else:
-        total = scene.duree_dessin + scene.pause
-    total = max(2.0, total)
-    if d_voix:
-        t_debut, t_fin = DECALAGE_VOIX + 0.2, min(total - 0.3, DECALAGE_VOIX + d_voix)
-    else:
-        t_debut, t_fin = FONDU_DEFIL + 0.3, total - 0.6
-    t_fin = max(t_debut + 0.1, t_fin)
-    pause = 0.5
-    entree = rythme(projet).entree
-    defil = Defilement(bloc, int((W - bloc.shape[1]) / 2), zone, y_debut, y_fin, t_debut, t_fin, titre, titre_xy)
-    return ScenePreparee(scene, [], max(0.0, total - entree - pause), pause, d_voix, [], defil, entree=entree)
+        # Durées : sur la voix off si elle existe, sinon durée du dessin + pause.
+        d_voix = 0.0
+        if scene.audio and Path(scene.audio).exists():
+            d_voix = duree_audio(scene.audio)
+        if d_voix and scene.caler_sur_audio:
+            total = DECALAGE_VOIX + d_voix + 0.8
+        else:
+            total = scene.duree_dessin + scene.pause
+        total = max(2.0, total)
+        if d_voix:
+            t_debut, t_fin = DECALAGE_VOIX + 0.2, min(total - 0.3, DECALAGE_VOIX + d_voix)
+        else:
+            t_debut, t_fin = FONDU_DEFIL + 0.3, total - 0.6
+        t_fin = max(t_debut + 0.1, t_fin)
+        pause = 0.5
+        entree = rythme(projet).entree
+        defil = Defilement(bloc, int((W - bloc.shape[1]) / 2), zone, y_debut, y_fin, t_debut, t_fin, titre, titre_xy)
+        return ScenePreparee(scene, [], max(0.0, total - entree - pause), pause, d_voix, [], defil, entree=entree)
 
 
 def image_defilement(projet: Projet, df: Defilement, t: float) -> np.ndarray:
@@ -800,104 +805,106 @@ def exporter(projet: Projet, sortie: str, progression: Callable[[float, str], No
     Avec `fichiers_annexes` (par défaut : pour un export complet en pleine définition), écrit aussi à côté
     du MP4 les sous-titres (.srt) et la fiche de publication (titres, description, chapitres…).
     """
-    from copy import deepcopy
+    with i18n.langue_contenu(projet.langue):
+        from copy import deepcopy
 
-    p = deepcopy(projet)
-    if echelle != 1.0:
-        p.largeur = int(p.largeur * echelle) // 2 * 2
-        p.hauteur = int(p.hauteur * echelle) // 2 * 2
-        p.fps = max(12, int(p.fps * min(1.0, echelle * 1.3)))
-    scenes = [p.scenes[i] for i in indices] if indices is not None else p.scenes
-    if not scenes:
-        raise ValueError(tr("The project contains no scenes."))
-    if fichiers_annexes is None:
-        fichiers_annexes = echelle == 1.0 and indices is None
+        p = deepcopy(projet)
+        if echelle != 1.0:
+            p.largeur = int(p.largeur * echelle) // 2 * 2
+            p.hauteur = int(p.hauteur * echelle) // 2 * 2
+            p.fps = max(12, int(p.fps * min(1.0, echelle * 1.3)))
+        scenes = [p.scenes[i] for i in indices] if indices is not None else p.scenes
+        if not scenes:
+            raise ValueError(tr("The project contains no scenes."))
+        if fichiers_annexes is None:
+            fichiers_annexes = echelle == 1.0 and indices is None
 
-    def signaler(f, msg):
-        if progression:
-            progression(f, msg)
-        if arret is not None and arret.is_set():
-            raise Annule()
+        def signaler(f, msg):
+            if progression:
+                progression(f, msg)
+            if arret is not None and arret.is_set():
+                raise Annule()
 
-    preparees = []
-    for i, sc in enumerate(scenes):
-        signaler(0.0, tr("Preparing scene {i}/{n}…", i=i + 1, n=len(scenes)))
-        preparees.append(preparer_scene(p, sc))
+        preparees = []
+        for i, sc in enumerate(scenes):
+            signaler(0.0, tr("Preparing scene {i}/{n}…", i=i + 1, n=len(scenes)))
+            preparees.append(preparer_scene(p, sc))
 
-    anim = Animateur(p)
-    n_scenes, trans, duree = minutage(p, preparees)
-    total = sum(n_scenes) + trans * (len(preparees) - 1)
+        anim = Animateur(p)
+        n_scenes, trans, duree = minutage(p, preparees)
+        total = sum(n_scenes) + trans * (len(preparees) - 1)
 
-    voix, t, debuts = [], 0.0, []
-    for sp, n in zip(preparees, n_scenes):
-        debuts.append(t)
-        if sp.scene.audio and Path(sp.scene.audio).exists():
-            voix.append(PisteAudio(sp.scene.audio, t + DECALAGE_VOIX))
-        t += (n + trans) / p.fps
-    musique = p.musique if p.musique and Path(p.musique).exists() else ""
+        voix, t, debuts = [], 0.0, []
+        for sp, n in zip(preparees, n_scenes):
+            debuts.append(t)
+            if sp.scene.audio and Path(sp.scene.audio).exists():
+                voix.append(PisteAudio(sp.scene.audio, t + DECALAGE_VOIX))
+            t += (n + trans) / p.fps
+        musique = p.musique if p.musique and Path(p.musique).exists() else ""
 
-    sous_titres = None
-    groupes = [_groupes_sous_titres(p, sp) for sp in preparees]
-    if p.sous_titres and any(groupes):
-        from .sous_titres import RenduSousTitres
-        sous_titres = RenduSousTitres(p)
+        sous_titres = None
+        groupes = [_groupes_sous_titres(p, sp) for sp in preparees]
+        if p.sous_titres and any(groupes):
+            from .sous_titres import RenduSousTitres
+            sous_titres = RenduSousTitres(p)
 
-    Path(sortie).parent.mkdir(parents=True, exist_ok=True)
-    ecrivain = EcrivainVideo(sortie, p.largeur, p.hauteur, p.fps, duree, voix, musique, p.volume_musique,
-                             ducking=p.ducking, normaliser=p.normaliser)
-    fait, derniere = 0, None
-    try:
-        for i, sp in enumerate(preparees):
-            if derniere is not None:
-                for img in anim.transition(derniere, anim.fond):
+        Path(sortie).parent.mkdir(parents=True, exist_ok=True)
+        ecrivain = EcrivainVideo(sortie, p.largeur, p.hauteur, p.fps, duree, voix, musique, p.volume_musique,
+                                 ducking=p.ducking, normaliser=p.normaliser)
+        fait, derniere = 0, None
+        try:
+            for i, sp in enumerate(preparees):
+                if derniere is not None:
+                    for img in anim.transition(derniere, anim.fond):
+                        ecrivain.ecrire(img)
+                        fait += 1
+                f_scene = 0
+                for img in anim.images_scene(sp, derniere=(i == len(preparees) - 1)):
+                    if sous_titres is not None and groupes[i]:
+                        img = sous_titres.appliquer(img, groupes[i], f_scene / p.fps, i)
                     ecrivain.ecrire(img)
+                    derniere = img
                     fait += 1
-            f_scene = 0
-            for img in anim.images_scene(sp, derniere=(i == len(preparees) - 1)):
-                if sous_titres is not None and groupes[i]:
-                    img = sous_titres.appliquer(img, groupes[i], f_scene / p.fps, i)
-                ecrivain.ecrire(img)
-                derniere = img
+                    f_scene += 1
+                    if fait % 5 == 0:
+                        signaler(fait / total, tr("Scene {i}/{n} — frame {done}/{total}", i=i + 1, n=len(preparees),
+                                                  done=fait, total=total))
+            while fait < total:  # arrondis : on complète avec la dernière image
+                ecrivain.ecrire(derniere)
                 fait += 1
-                f_scene += 1
-                if fait % 5 == 0:
-                    signaler(fait / total, tr("Scene {i}/{n} — frame {done}/{total}", i=i + 1, n=len(preparees),
-                                              done=fait, total=total))
-        while fait < total:  # arrondis : on complète avec la dernière image
-            ecrivain.ecrire(derniere)
-            fait += 1
-    except BaseException:
-        ecrivain.annuler()
-        raise
-    signaler(1.0, tr("Finalizing the video…"))
-    ecrivain.fermer()
-    if fichiers_annexes:
-        from .publication import ecrire_annexes
-        ecrire_annexes(p, sortie, preparees, debuts, groupes)
-    if progression:
-        progression(1.0, tr("Done"))
-    return sortie
+        except BaseException:
+            ecrivain.annuler()
+            raise
+        signaler(1.0, tr("Finalizing the video…"))
+        ecrivain.fermer()
+        if fichiers_annexes:
+            from .publication import ecrire_annexes
+            ecrire_annexes(p, sortie, preparees, debuts, groupes)
+        if progression:
+            progression(1.0, tr("Done"))
+        return sortie
 
 
 def image_finale(projet: Projet, scene: Scene, largeur: int = 960) -> Image.Image:
     """Aperçu fixe : la scène une fois terminée."""
-    from copy import deepcopy
+    with i18n.langue_contenu(projet.langue):
+        from copy import deepcopy
 
-    p = deepcopy(projet)
-    f = largeur / p.largeur
-    p.largeur, p.hauteur = largeur, int(p.hauteur * f)
-    sp = preparer_scene(p, scene)
-    if sp.defil is not None:  # début de la lecture : le texte vient d'apparaître
-        return Image.fromarray(image_defilement(p, sp.defil, sp.defil.t_debut))
-    toile = np.empty((p.hauteur, p.largeur, 3), dtype=np.uint8)
-    toile[:] = couleur(p.fond)
-    for el in sp.elements:
-        if el.finale is not None:
-            _coller_finale(toile, el, toile[0, 0].copy())
-        else:
-            zone = toile[el.y:el.y + el.hauteur, el.x:el.x + el.largeur]
-            zone[el.couverture] = el.croquis[el.couverture]
-    return Image.fromarray(toile)
+        p = deepcopy(projet)
+        f = largeur / p.largeur
+        p.largeur, p.hauteur = largeur, int(p.hauteur * f)
+        sp = preparer_scene(p, scene)
+        if sp.defil is not None:  # début de la lecture : le texte vient d'apparaître
+            return Image.fromarray(image_defilement(p, sp.defil, sp.defil.t_debut))
+        toile = np.empty((p.hauteur, p.largeur, 3), dtype=np.uint8)
+        toile[:] = couleur(p.fond)
+        for el in sp.elements:
+            if el.finale is not None:
+                _coller_finale(toile, el, toile[0, 0].copy())
+            else:
+                zone = toile[el.y:el.y + el.hauteur, el.x:el.x + el.largeur]
+                zone[el.couverture] = el.croquis[el.couverture]
+        return Image.fromarray(toile)
 
 
 def _coller_finale(toile: np.ndarray, el: Element, fond) -> None:

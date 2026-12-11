@@ -30,7 +30,7 @@ import time
 from pathlib import Path
 
 from .config import Reglages
-from .i18n import LANGUES, definir_langue, resoudre_langue, tr, tr_n
+from .i18n import LANGUES, definir_langue, langue_courante, resoudre_langue, tr, tr_n
 
 
 def _barre(f: float, msg: str) -> None:
@@ -208,7 +208,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.commande == "plan":
         source = Path(args.fichier)
-        p = Projet(scenes=depuis_plan_texte(source.read_text(encoding="utf-8")))
+        p = Projet(scenes=depuis_plan_texte(source.read_text(encoding="utf-8")), langue=langue_courante())
         sortie = Path(args.sortie) if args.sortie else source.with_suffix(".json")
         p.enregistrer(sortie)
         print(tr_n("{n} scene → {output}", "{n} scenes → {output}", len(p.scenes), n=len(p.scenes), output=sortie))
