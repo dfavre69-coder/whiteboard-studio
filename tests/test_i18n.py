@@ -204,12 +204,6 @@ def _se_met_en_forme(valeur: str) -> bool:
     return True
 
 
-def _catalogue(langue: str, module: str) -> dict:
-    """Catalogue d'un module (« cli.py » → locales/<langue>/cli.json)."""
-    chemin = i18n.DOSSIER_LOCALES / langue / (Path(module).stem + ".json")
-    return json.loads(chemin.read_text(encoding="utf-8"))
-
-
 def test_catalogue_parity_et_cles():
     dossier_fr, dossier_es = i18n.DOSSIER_LOCALES / "fr", i18n.DOSSIER_LOCALES / "es"
     fichiers_fr = {fichier.name for fichier in dossier_fr.glob("*.json")}
@@ -227,10 +221,12 @@ def test_catalogue_parity_et_cles():
                 f"{nom} : placeholders différents entre la clé, fr et es pour {cle!r}"
             for langue, valeur in (("fr", valeur_fr), ("es", valeur_es)):   # une accolade isolée ferait échouer tr()
                 assert _se_met_en_forme(valeur), f"{nom} ({langue}) : accolade isolée dans la valeur de {cle!r} : {valeur!r}"
+    # Les clés peuvent vivre dans n'importe quel fichier de la langue (un même module peut être réparti sur
+    # plusieurs fichiers, par exemple gui.json et gui_b.json) : on cherche dans le catalogue fusionné.
+    fusion_fr, fusion_es = i18n.catalogue("fr"), i18n.catalogue("es")
     for module, debut, fin in MODULES_COUVERTS:
         cles = {cle for _, cle in cles_tr(RACINE / "whiteboard" / module, debut, fin)}
-        fr, es = _catalogue("fr", module), _catalogue("es", module)
-        manquantes = sorted(cle for cle in cles if cle not in fr or cle not in es)
+        manquantes = sorted(cle for cle in cles if cle not in fusion_fr or cle not in fusion_es)
         assert not manquantes, f"{module} : clés absentes des catalogues fr/es : {manquantes}"
 
 
