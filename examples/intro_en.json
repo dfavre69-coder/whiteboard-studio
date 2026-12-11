@@ -1,0 +1,109 @@
+{
+  "largeur": 1280,
+  "hauteur": 720,
+  "fps": 30,
+  "main": "droite",
+  "transition": "glisser",
+  "rythme": "normal",
+  "sous_titres": "simple",
+  "ducking": true,
+  "normaliser": true,
+  "langue": "en",
+  "publication": {
+    "titres_youtube": [
+      "Whiteboard Studio: from a text to a drawn video",
+      "Explainer videos that draw themselves",
+      "Turn an article into a whiteboard video"
+    ],
+    "description": "Whiteboard Studio turns a text into an explainer video drawn by a hand, with voice-over, music and subtitles. Everything runs on your computer, in English, French or Spanish.",
+    "hashtags": [
+      "#whiteboard",
+      "#explainer",
+      "#video"
+    ],
+    "texte_miniature": "Text to video",
+    "commentaire_epingle": "What will your first video be about?"
+  },
+  "scenes": [
+    {
+      "modele": "titre",
+      "titre": "Whiteboard Studio",
+      "image": "clipart:main-qui-ecrit",
+      "texte": "Explainer videos, drawn by a hand",
+      "narration": "Whiteboard Studio turns a text into an explainer video: a hand draws the pictures and writes the titles, while a voice-over explains.",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    },
+    {
+      "modele": "libre",
+      "titre": "Paste a text, get a video",
+      "image": "clipart:page",
+      "texte": "The AI assistant writes the script: scenes, visuals, narration",
+      "narration": "Paste an article, a lesson or notes. The assistant chooses the layout of each scene, picks the visuals and writes the narration.",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    },
+    {
+      "modele": "etapes",
+      "titre": "From text to video in four steps",
+      "image": "",
+      "texte": "[icone:file-text] Your text\n[icone:robot] The AI writes the script\n[icone:pencil] The hand draws\n[icone:player-play] The MP4 is ready",
+      "narration": "Four steps: your text, the script written by the AI, the drawing by the hand, and the final video with its voice-over, music and subtitles.",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    },
+    {
+      "modele": "liste",
+      "titre": "Everything is included",
+      "image": "",
+      "texte": "[icone:bulb] 1,200 clip arts, 4,800 icons\n[icone:microphone] Voice-over: Qwen3-TTS or yours\n[icone:subtitles] Subtitles, plus an .srt file\n[icone:chart-bar] Charts from your numbers\n[icone:lock] 100% local, nothing leaves your computer",
+      "narration": "More than a thousand clip arts and almost five thousand icons, a voice-over generated on your machine or recorded by you, burned-in subtitles with an srt file, charts drawn from your own numbers, and everything happens on your computer.",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    },
+    {
+      "modele": "comparaison",
+      "titre": "Two ways to make a video",
+      "image": "",
+      "texte": "[icone:clock] Slides: hours of editing\n[icone:bolt] Whiteboard Studio: minutes",
+      "narration": "Compared with slides, there is no formatting and no animation to tune: the text becomes a video in minutes, in the length and the tone you choose.",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    },
+    {
+      "modele": "chiffre",
+      "titre": "3",
+      "image": "icone:language",
+      "texte": "languages for the interface, and for the video",
+      "narration": "The interface speaks English, French and Spanish, and the video follows: titles, end card, voice-over and publication sheet are written in the language of your project.",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    },
+    {
+      "modele": "personnage",
+      "titre": "",
+      "image": "personne:femme,pensive,lunettes",
+      "texte": "What will your first video be about?",
+      "narration": "So, what will your first video be about?",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    },
+    {
+      "modele": "fin",
+      "titre": "Thank you for watching!",
+      "image": "",
+      "texte": "",
+      "narration": "Thanks for watching. Subscribe for more.",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    }
+  ]
+}

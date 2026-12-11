@@ -85,6 +85,8 @@ On Linux, Tkinter is installed separately if needed (`sudo apt install python3-t
 4. **Animated preview** produces a low-definition clip in a few seconds.
 5. **Export the video…** produces the final MP4.
 
+A ready-to-render introduction project that presents the application itself is provided in `examples/` in English, French and Spanish: `uv run python -m whiteboard render examples/intro_en.json`.
+
 The project is saved as `.json`. Image and sound paths are stored relative to the project: keep everything in one folder to move it easily.
 
 **Project language: the videos follow it.** The texts the app writes into a video — preset scene samples, end card, publication sheet, AI prompts, and by default the voice-over — follow the *project's* language, not the interface language. A new project takes the interface language; an existing project keeps its own (French for the projects created before), and `--lang` never changes how an existing project renders: an English interface can therefore open, edit and preview a French project without changing a word of the video. To change it, use the **Project language** list, next to *Pace* in the main window. Numbers follow the same language: `1 200` and `3,5` in a French project, `1,200` and `3.5` in an English one, `1.200` and `3,5` in a Spanish one.

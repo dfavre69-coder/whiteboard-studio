@@ -80,6 +80,8 @@ Sous Linux, Tkinter s'installe à part si besoin (`sudo apt install python3-tk`)
 4. **Aperçu animé de la scène** génère un extrait basse définition en quelques secondes.
 5. **Exporter la vidéo…** produit le MP4 final.
 
+Un projet d'introduction prêt à rendre, qui présente l'application elle-même, est fourni dans `examples/` en français, anglais et espagnol : `uv run python -m whiteboard rendu examples/intro_fr.json`.
+
 Le projet s'enregistre en `.json`. Les chemins des images et sons sont stockés relativement au projet : rangez tout dans un même dossier pour le déplacer facilement.
 
 ### Du texte à la vidéo avec une IA

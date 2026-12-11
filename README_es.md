@@ -85,6 +85,8 @@ En Linux, Tkinter se instala aparte si hace falta (`sudo apt install python3-tk`
 4. **Vista previa animada** produce un clip en baja definición en unos segundos.
 5. **Exportar el vídeo…** produce el MP4 final.
 
+Un proyecto de introducción listo para renderizar, que presenta la propia aplicación, se incluye en `examples/` en español, inglés y francés: `uv run python -m whiteboard render examples/intro_es.json`.
+
 El proyecto se guarda como `.json`. Las rutas de las imágenes y de los sonidos se guardan relativas al proyecto: mantenga todo en una misma carpeta para moverlo fácilmente.
 
 **Idioma del proyecto: los vídeos lo siguen.** Los textos que la aplicación escribe en un vídeo (muestras de las escenas predefinidas, tarjeta final, ficha de publicación, prompts de la IA y, por defecto, la voz en off) siguen el idioma del *proyecto*, no el de la interfaz. Un proyecto nuevo toma el idioma de la interfaz; uno existente conserva el suyo (francés para los proyectos creados antes), y `--lang` nunca cambia cómo se renderiza un proyecto existente: así, una interfaz en inglés puede abrir, editar y previsualizar un proyecto francés sin cambiar una palabra del vídeo. Para cambiarlo, use la lista **Idioma del proyecto**, junto a *Ritmo* en la ventana principal. Las cifras siguen el mismo idioma: `1 200` y `3,5` en un proyecto francés, `1,200` y `3.5` en uno inglés, `1.200` y `3,5` en uno español.

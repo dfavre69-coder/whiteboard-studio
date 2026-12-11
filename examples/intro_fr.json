@@ -1,0 +1,109 @@
+{
+  "largeur": 1280,
+  "hauteur": 720,
+  "fps": 30,
+  "main": "droite",
+  "transition": "glisser",
+  "rythme": "normal",
+  "sous_titres": "simple",
+  "ducking": true,
+  "normaliser": true,
+  "langue": "fr",
+  "publication": {
+    "titres_youtube": [
+      "Whiteboard Studio : d'un texte à une vidéo dessinée",
+      "Des vidéos explicatives qui se dessinent toutes seules",
+      "Transformez un article en vidéo tableau blanc"
+    ],
+    "description": "Whiteboard Studio transforme un texte en vidéo explicative dessinée à la main, avec voix off, musique et sous-titres. Tout se passe sur votre ordinateur, en français, anglais ou espagnol.",
+    "hashtags": [
+      "#tableaublanc",
+      "#vidéo",
+      "#explication"
+    ],
+    "texte_miniature": "Du texte à la vidéo",
+    "commentaire_epingle": "De quoi parlera votre première vidéo ?"
+  },
+  "scenes": [
+    {
+      "modele": "titre",
+      "titre": "Whiteboard Studio",
+      "image": "clipart:main-qui-ecrit",
+      "texte": "Des vidéos explicatives, dessinées à la main",
+      "narration": "Whiteboard Studio transforme un texte en vidéo explicative : une main dessine les images et écrit les titres, pendant qu'une voix off explique.",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    },
+    {
+      "modele": "libre",
+      "titre": "Collez un texte, obtenez une vidéo",
+      "image": "clipart:page",
+      "texte": "L'assistant IA rédige le scénario : scènes, visuels, narration",
+      "narration": "Collez un article, une leçon ou des notes. L'assistant choisit la mise en page de chaque scène, les visuels et écrit la narration.",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    },
+    {
+      "modele": "etapes",
+      "titre": "Du texte à la vidéo en quatre étapes",
+      "image": "",
+      "texte": "[icone:file-text] Votre texte\n[icone:robot] L'IA rédige le scénario\n[icone:pencil] La main dessine\n[icone:player-play] Le MP4 est prêt",
+      "narration": "Quatre étapes : votre texte, le scénario rédigé par l'IA, le dessin par la main, et la vidéo finale avec sa voix off, sa musique et ses sous-titres.",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    },
+    {
+      "modele": "liste",
+      "titre": "Tout est inclus",
+      "image": "",
+      "texte": "[icone:bulb] 1 200 cliparts, 4 800 icônes\n[icone:microphone] Voix off Qwen3-TTS ou la vôtre\n[icone:subtitles] Sous-titres, et un fichier .srt\n[icone:chart-bar] Schémas à partir de vos chiffres\n[icone:lock] 100 % local, rien ne quitte votre ordinateur",
+      "narration": "Plus de mille cliparts et près de cinq mille icônes, une voix off générée sur votre machine ou enregistrée par vous, des sous-titres incrustés avec un fichier srt, des schémas dessinés à partir de vos propres chiffres, et tout se passe sur votre ordinateur.",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    },
+    {
+      "modele": "comparaison",
+      "titre": "Deux façons de faire une vidéo",
+      "image": "",
+      "texte": "[icone:clock] Des diapositives : des heures de montage\n[icone:bolt] Whiteboard Studio : des minutes",
+      "narration": "Comparé à des diapositives, aucune mise en forme, aucune animation à régler : le texte devient une vidéo en quelques minutes, dans la durée et le ton que vous choisissez.",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    },
+    {
+      "modele": "chiffre",
+      "titre": "3",
+      "image": "icone:language",
+      "texte": "langues pour l'interface, et pour la vidéo",
+      "narration": "L'interface parle anglais, français et espagnol, et la vidéo suit : titres, fin de vidéo, voix off et fiche de publication sont écrits dans la langue de votre projet.",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    },
+    {
+      "modele": "personnage",
+      "titre": "",
+      "image": "personne:femme,pensive,lunettes",
+      "texte": "De quoi parlera votre première vidéo ?",
+      "narration": "Alors, de quoi parlera votre première vidéo ?",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    },
+    {
+      "modele": "fin",
+      "titre": "Merci d'avoir regardé !",
+      "image": "",
+      "texte": "",
+      "narration": "Merci d'avoir regardé. Abonnez-vous pour la suite.",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    }
+  ]
+}

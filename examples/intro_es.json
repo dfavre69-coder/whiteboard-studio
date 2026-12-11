@@ -1,0 +1,109 @@
+{
+  "largeur": 1280,
+  "hauteur": 720,
+  "fps": 30,
+  "main": "droite",
+  "transition": "glisser",
+  "rythme": "normal",
+  "sous_titres": "simple",
+  "ducking": true,
+  "normaliser": true,
+  "langue": "es",
+  "publication": {
+    "titres_youtube": [
+      "Whiteboard Studio: de un texto a un vídeo dibujado",
+      "Vídeos explicativos que se dibujan solos",
+      "Convierte un artículo en un vídeo de pizarra"
+    ],
+    "description": "Whiteboard Studio convierte un texto en un vídeo explicativo dibujado a mano, con voz en off, música y subtítulos. Todo ocurre en tu ordenador, en español, inglés o francés.",
+    "hashtags": [
+      "#pizarra",
+      "#vídeo",
+      "#explicación"
+    ],
+    "texte_miniature": "Del texto al vídeo",
+    "commentaire_epingle": "¿De qué hablará tu primer vídeo?"
+  },
+  "scenes": [
+    {
+      "modele": "titre",
+      "titre": "Whiteboard Studio",
+      "image": "clipart:main-qui-ecrit",
+      "texte": "Vídeos explicativos, dibujados a mano",
+      "narration": "Whiteboard Studio convierte un texto en un vídeo explicativo: una mano dibuja las imágenes y escribe los títulos, mientras una voz en off explica.",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    },
+    {
+      "modele": "libre",
+      "titre": "Pega un texto, obtén un vídeo",
+      "image": "clipart:page",
+      "texte": "El asistente de IA escribe el guion: escenas, visuales y narración",
+      "narration": "Pega un artículo, una lección o unas notas. El asistente elige la disposición de cada escena, los visuales y escribe la narración.",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    },
+    {
+      "modele": "etapes",
+      "titre": "Del texto al vídeo en cuatro pasos",
+      "image": "",
+      "texte": "[icone:file-text] Tu texto\n[icone:robot] La IA escribe el guion\n[icone:pencil] La mano dibuja\n[icone:player-play] El MP4 está listo",
+      "narration": "Cuatro pasos: tu texto, el guion escrito por la IA, el dibujo a mano y el vídeo final con su voz en off, su música y sus subtítulos.",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    },
+    {
+      "modele": "liste",
+      "titre": "Todo está incluido",
+      "image": "",
+      "texte": "[icone:bulb] 1.200 cliparts, 4.800 iconos\n[icone:microphone] Voz en off: Qwen3-TTS o la tuya\n[icone:subtitles] Subtítulos, y un archivo .srt\n[icone:chart-bar] Gráficos a partir de tus cifras\n[icone:lock] 100 % local, nada sale de tu ordenador",
+      "narration": "Más de mil cliparts y casi cinco mil iconos, una voz en off generada en tu máquina o grabada por ti, subtítulos incrustados con un archivo srt, gráficos dibujados a partir de tus propias cifras, y todo ocurre en tu ordenador.",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    },
+    {
+      "modele": "comparaison",
+      "titre": "Dos maneras de hacer un vídeo",
+      "image": "",
+      "texte": "[icone:clock] Diapositivas: horas de edición\n[icone:bolt] Whiteboard Studio: minutos",
+      "narration": "Frente a las diapositivas, sin formato ni animaciones que ajustar: el texto se convierte en un vídeo en minutos, con la duración y el tono que elijas.",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    },
+    {
+      "modele": "chiffre",
+      "titre": "3",
+      "image": "icone:language",
+      "texte": "idiomas para la interfaz, y para el vídeo",
+      "narration": "La interfaz habla inglés, francés y español, y el vídeo sigue: títulos, tarjeta final, voz en off y ficha de publicación se escriben en el idioma de tu proyecto.",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    },
+    {
+      "modele": "personnage",
+      "titre": "",
+      "image": "personne:femme,pensive,lunettes",
+      "texte": "¿De qué hablará tu primer vídeo?",
+      "narration": "Entonces, ¿de qué hablará tu primer vídeo?",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    },
+    {
+      "modele": "fin",
+      "titre": "¡Gracias por ver!",
+      "image": "",
+      "texte": "",
+      "narration": "Gracias por ver el vídeo. Suscríbete para más.",
+      "mode": "couleur",
+      "duree_dessin": 5.0,
+      "pause": 1.5
+    }
+  ]
+}
