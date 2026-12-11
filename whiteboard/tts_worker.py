@@ -97,6 +97,18 @@ def _langue_du_travail(t) -> None:
     i18n.definir_langue(t.get("langue_interface") or "fr")
 
 
+def _locuteur(tts, t) -> str:
+    """Locuteur des modèles « CustomVoice » : celui des réglages, sinon le premier que le modèle propose.
+
+    Qwen3-TTS (paquet « qwen-tts » 0.1.1) n'associe aucun locuteur à une langue : `get_supported_speakers()`
+    liste, en minuscules et par ordre alphabétique, les locuteurs du modèle (issus de sa configuration), et
+    chacun d'eux parle toutes les langues prises en charge — la langue est donnée à part, par `language=`.
+    Il n'y a donc pas de « premier locuteur de la langue » à choisir pour l'anglais ou l'espagnol : le premier
+    de la liste convient pour toutes, comme pour le français depuis l'origine.
+    """
+    return t.get("locuteur") or (tts.get_supported_speakers() or [""])[0]
+
+
 def traiter(t, ident=None):
     """Génère toutes les phrases d'un travail."""
     import numpy as np
@@ -112,9 +124,7 @@ def traiter(t, ident=None):
     if t.get("temperature"):
         reglages["temperature"] = float(t["temperature"])
     invite = invite_clonage(tts, t) if type_modele == "base" else None
-    locuteur = t.get("locuteur") or ""
-    if type_modele == "custom_voice" and not locuteur:
-        locuteur = (tts.get_supported_speakers() or [""])[0]
+    locuteur = _locuteur(tts, t) if type_modele == "custom_voice" else ""
 
     phrases = sorted(enumerate(t["phrases"]), key=lambda p: -len(p[1]["texte"]))  # longueurs voisines ensemble
     lot = max(1, int(t.get("lot") or 1))

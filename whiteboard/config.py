@@ -41,7 +41,7 @@ class Reglages:
     tts_modele: str = MODELES_TTS[0]       # identifiant Hugging Face ou dossier local
     tts_appareil: str = "cuda:0"
     tts_precision: str = "bfloat16"
-    tts_langue: str = "French"
+    tts_langue: str = ""                   # "" = langue du projet
     tts_voix_reference: str = ""           # extrait audio de la voix à cloner (modèles « Base »)
     tts_texte_reference: str = ""          # ce qui est dit dans l'extrait (vide = mode « timbre seul »)
     tts_locuteur: str = ""                 # voix prédéfinie (modèles « CustomVoice »)
