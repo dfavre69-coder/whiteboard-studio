@@ -6,7 +6,7 @@
   "Automatic corrections:": "Corrections automatiques :",
   "Autopilot finished in {m} min {s} s.": "Pilote automatique terminé en {m} min {s} s.",
   "Autopilot finished.": "Pilote automatique terminé.",
-  "Autopilot interrupted in {m} min {s} s.": "Pilote automatique interrompu en {m} min {s} s.",
+  "Autopilot interrupted in {m} min {s} s.": "Pilote automatique interrompu. en {m} min {s} s.",
   "Autopilot · building the video…": "Automatique · fabrication de la vidéo…",
   "Autopilot · illustrations · {text}": "Automatique · illustrations · {text}",
   "Cannot read the AI response:\n\n{e}\n\nCheck that you copied the whole response (it must contain the JSON).": "Impossible de lire la réponse de l'IA :\n\n{e}\n\nVérifiez que vous avez copié toute la réponse (elle doit contenir le JSON).",
