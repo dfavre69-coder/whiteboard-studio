@@ -73,6 +73,8 @@ class Reglages:
     claude_modele: str = ""                # « sonnet », « opus »… (vide = modèle par défaut de Claude Code)
     codex_commande: str = ""               # chemin de codex (vide = recherche automatique)
     codex_options: str = ""                # options de « codex exec » (vide = forfait.OPTIONS_CODEX_DEFAUT)
+    # --- Interface ---------------------------------------------------------------------
+    langue: str = ""                       # langue de l'interface : "" = celle du système
 
     @classmethod
     def charger(cls, chemin: Path | None = None) -> "Reglages":

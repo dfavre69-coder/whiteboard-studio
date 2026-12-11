@@ -298,7 +298,7 @@ def test_cli_dessiner_avec_comfyui(faux, tmp_path, capsys):
     assert main(["dessiner", str(chemin), "--moteur", "comfyui"]) == 0
     p = Projet.charger(chemin)
     assert Path(p.scenes[0].image).name == "illus_01.png" and Path(p.scenes[0].image).is_file()
-    assert "2 illustration(s) sur 2" in capsys.readouterr().out
+    assert "2 illustrations sur 2" in capsys.readouterr().out
 
 
 SCENARIO = {"titre_video": "Le thé", "scenes": [
