@@ -17,7 +17,7 @@ from PIL import ImageTk
 
 from . import __version__, i18n
 from .config import LANGUES_TTS, MODELES_TTS, Reglages
-from .i18n import tr, tr_n
+from .i18n import LANGUES, langue_courante, tr, tr_n
 from .modeles import MODELES, scene_exemple
 from . import modeles
 from .projet import Projet, Scene, depuis_plan_texte
@@ -368,7 +368,7 @@ class Application(tk.Tk):
         ttk.Entry(droite, textvariable=self.v_police, state="readonly").grid(row=r, column=1, sticky="ew")
         cadre_p = ttk.Frame(droite)
         cadre_p.grid(row=r + 1, column=1, columnspan=2, sticky="w")
-        ttk.Button(cadre_p, text=tr("Browse…"), command=self._choisir_police).pack(side="left")
+        ttk.Button(cadre_p, text=tr("Choose…"), command=self._choisir_police).pack(side="left")
         ttk.Button(cadre_p, text=tr("Default"), command=lambda: self._regler("police", "")).pack(side="left", padx=4)
         r += 2
         ttk.Separator(droite).grid(row=r, column=0, columnspan=3, sticky="ew", pady=8)
@@ -379,7 +379,7 @@ class Application(tk.Tk):
         r += 1
         cadre_m = ttk.Frame(droite)
         cadre_m.grid(row=r, column=0, columnspan=3, sticky="w", pady=2)
-        ttk.Button(cadre_m, text=tr("Browse…"), command=self._choisir_musique).pack(side="left")
+        ttk.Button(cadre_m, text=tr("Choose…"), command=self._choisir_musique).pack(side="left")
         ttk.Button(cadre_m, text=tr("Remove"), command=lambda: self._regler("musique", "")).pack(side="left", padx=4)
         r += 1
         ttk.Label(droite, text=tr("Volume")).grid(row=r, column=0, sticky="w")
@@ -1583,7 +1583,7 @@ class AssistantIA(tk.Toplevel):
         ttk.Checkbutton(opts, text=tr("Scrolling text (no AI)"), variable=self.v_defil,
                         command=self._basculer_defil).pack(side="left", padx=(10, 0))
         ttk.Label(opts, text=tr("Audience and tone")).pack(side="left", padx=(12, 0))
-        self.v_ton = tk.StringVar(value=tr("curious general audience, clear and warm tone"))
+        self.v_ton = tk.StringVar(value=tr("curious general audience, clear and warm tone", app.projet.langue))
         ttk.Entry(opts, textvariable=self.v_ton).pack(side="left", fill="x", expand=True, padx=6)
 
         ttk.Label(cadre, text=tr("2. Give the prompt to an AI"), style="Titre.TLabel").grid(
@@ -2163,7 +2163,7 @@ class FenetreIllustrations(tk.Toplevel):
         if moteur == "comfyui":
             return tr("ComfyUI draws the ticked scenes locally, on your graphics card (a few seconds per "
                     "image once the model is loaded), then attaches them to the project. It starts and stops "
-                    "on its own. Its prompts are written by the AI chosen in AI and voice Settings › ComfyUI, with "
+                    "on its own. Its prompts are written by the AI chosen in AI and voice settings › ComfyUI, with "
                     "its own style (the “Shared style” above is for ChatGPT).")
         return tr("Codex, connected to your ChatGPT subscription, draws the ticked scenes one by one "
                 "then attaches them to the project (about one minute per image). No API key.")
@@ -2283,7 +2283,6 @@ class FenetreReglages(tk.Toplevel):
     """Réglages d'Ollama, de Claude et ChatGPT, de ComfyUI et de Qwen3-TTS (enregistrés pour tous les projets)."""
 
     def __init__(self, app: Application, onglet: int = 0):
-        from .i18n import LANGUES
         super().__init__(app)
         self.app = app
         self.title(tr("AI and voice settings"))
@@ -2351,7 +2350,7 @@ class FenetreReglages(tk.Toplevel):
         lignes += 1
         cadre_cl = ttk.Frame(a)
         ttk.Entry(cadre_cl, textvariable=self.v["claude_commande"]).pack(side="left", fill="x", expand=True)
-        ttk.Button(cadre_cl, text=tr("Locate…"),
+        ttk.Button(cadre_cl, text=tr("Browse…"),
                    command=lambda: self._choisir_programme("claude_commande", "claude")).pack(side="left", padx=4)
         ttk.Button(cadre_cl, text=tr("Check"), command=self._verifier_claude).pack(side="left")
         ligne(a, tr("Claude Code"), cadre_cl, tr("Writes the script (“Generate with Claude” button of the AI assistant)."))
@@ -2362,7 +2361,7 @@ class FenetreReglages(tk.Toplevel):
         ligne(a, "", self.lbl_claude)
         cadre_cx = ttk.Frame(a)
         ttk.Entry(cadre_cx, textvariable=self.v["codex_commande"]).pack(side="left", fill="x", expand=True)
-        ttk.Button(cadre_cx, text=tr("Locate…"),
+        ttk.Button(cadre_cx, text=tr("Browse…"),
                    command=lambda: self._choisir_programme("codex_commande", "codex")).pack(side="left", padx=4)
         ttk.Button(cadre_cx, text=tr("Check"), command=self._verifier_codex).pack(side="left")
         ligne(a, tr("Codex (ChatGPT)"), cadre_cx, tr("Draws the illustrations with ChatGPT Images, one at a time."))
@@ -2388,13 +2387,13 @@ class FenetreReglages(tk.Toplevel):
               tr("Unchecked: ChatGPT, as before. The same check box sits next to the “Draw” buttons."))
         cadre_dc = ttk.Frame(c)
         ttk.Entry(cadre_dc, textvariable=self.v["comfyui_dossier"]).pack(side="left", fill="x", expand=True)
-        ttk.Button(cadre_dc, text=tr("Locate…"), command=self._choisir_comfyui).pack(side="left", padx=4)
+        ttk.Button(cadre_dc, text=tr("Browse…"), command=self._choisir_comfyui).pack(side="left", padx=4)
         ttk.Button(cadre_dc, text=tr("Detect"), command=self._detecter_comfyui).pack(side="left")
         ttk.Button(cadre_dc, text=tr("Check"), command=self._verifier_comfyui).pack(side="left", padx=(4, 0))
         ligne(c, tr("ComfyUI folder"), cadre_dc, tr("The ComfyUI_windows_portable folder (or the one that contains main.py)."))
         cadre_py_cf = ttk.Frame(c)
         ttk.Entry(cadre_py_cf, textvariable=self.v["comfyui_python"]).pack(side="left", fill="x", expand=True)
-        ttk.Button(cadre_py_cf, text=tr("Locate…"), command=self._choisir_python_comfyui).pack(side="left", padx=4)
+        ttk.Button(cadre_py_cf, text=tr("Browse…"), command=self._choisir_python_comfyui).pack(side="left", padx=4)
         ligne(c, tr("ComfyUI Python"), cadre_py_cf,
               tr("Empty: automatic search (python_embeded, venv, .bat launcher scripts…). Otherwise, the python.exe used by your ComfyUI launcher."))
         # Libellés des modèles (ceux du catalogue de comfyui) → clé enregistrée dans les réglages.
@@ -2408,7 +2407,7 @@ class FenetreReglages(tk.Toplevel):
               tr("Z-Image Turbo: fast and sharp, recommended. “My workflow”: a workflow exported from ComfyUI via Workflow › Export (API), with “{PROMPT}” in the prompt field."))
         cadre_wf = ttk.Frame(c)
         ttk.Entry(cadre_wf, textvariable=self.v["comfyui_workflow"]).pack(side="left", fill="x", expand=True)
-        ttk.Button(cadre_wf, text=tr("Locate…"), command=self._choisir_workflow).pack(side="left", padx=4)
+        ttk.Button(cadre_wf, text=tr("Browse…"), command=self._choisir_workflow).pack(side="left", padx=4)
         ligne(c, tr("My workflow"), cadre_wf)
         self.v_redacteur = tk.StringVar(value=_cle(redacteurs_prompts(), r.comfyui_redacteur))
         ligne(c, tr("Prompts written by"), ttk.Combobox(c, textvariable=self.v_redacteur, state="readonly",
@@ -2440,7 +2439,7 @@ class FenetreReglages(tk.Toplevel):
         lignes = 0
         cadre_py = ttk.Frame(t)
         ttk.Entry(cadre_py, textvariable=self.v["tts_python"]).pack(side="left", fill="x", expand=True)
-        ttk.Button(cadre_py, text=tr("Locate…"), command=self._choisir_python).pack(side="left", padx=4)
+        ttk.Button(cadre_py, text=tr("Browse…"), command=self._choisir_python).pack(side="left", padx=4)
         ttk.Button(cadre_py, text=tr("Check"), command=self._verifier_tts).pack(side="left")
         ligne(t, tr("Qwen3-TTS Python"), cadre_py,
               tr("The python.exe of the environment where “qwen-tts” is installed, e.g. …\\qwen_env\\Scripts\\python.exe"))
@@ -2464,7 +2463,7 @@ class FenetreReglages(tk.Toplevel):
         ligne(t, tr("Compute"), cadre_ap)
         cadre_ref = ttk.Frame(t)
         ttk.Entry(cadre_ref, textvariable=self.v["tts_voix_reference"]).pack(side="left", fill="x", expand=True)
-        ttk.Button(cadre_ref, text=tr("Locate…"), command=self._choisir_reference).pack(side="left", padx=4)
+        ttk.Button(cadre_ref, text=tr("Browse…"), command=self._choisir_reference).pack(side="left", padx=4)
         ligne(t, tr("Voice to clone"), cadre_ref, tr("A 10 to 20 second excerpt, clear speech, no music."))
         ligne(t, tr("What is said in it"), ttk.Entry(t, textvariable=self.v["tts_texte_reference"]),
               tr("Exact transcription of the excerpt: better likeness. Empty: only the timbre is copied."))
@@ -2521,10 +2520,7 @@ class FenetreReglages(tk.Toplevel):
         r.moteur_images = "comfyui" if self.v_moteur.get() else "chatgpt"
         r.comfyui_modele = _valeur(self._modeles_cf, self.v_modele_cf.get(), "z-image-turbo")
         r.comfyui_redacteur = _valeur(redacteurs_prompts(), self.v_redacteur.get(), "aucun")
-        langue = self._langues.get(self.v_langue.get(), "")      # vide = celle du système
-        if hasattr(r, "langue"):
-            r.langue = langue
-        # TODO(i18n): champ langue (Tâche 2) — sans le champ « langue » de Reglages, le choix n'est pas conservé
+        r.langue = self._langues.get(self.v_langue.get(), "")   # vide = celle du système
         style = self.t_style_cf.get("1.0", "end").strip()
         r.comfyui_style = "" if style == comfyui.STYLE_LOCAL_PAR_DEFAUT else style
         return r
@@ -2594,7 +2590,7 @@ class FenetreReglages(tk.Toplevel):
         def chercher():
             trouves = comfyui.detecter(r)
             if not trouves:
-                raise RuntimeError(tr("No ComfyUI found in the usual places: use “Locate…”, or run install.bat again to install it."))
+                raise RuntimeError(tr("No ComfyUI found in the usual places: use “Browse…”, or run install.bat again to install it."))
             return trouves
         self._en_tache(chercher, "comfyui_detecte")
 
@@ -2635,7 +2631,6 @@ class FenetreReglages(tk.Toplevel):
 
     def _essai_voix(self):
         from . import tts
-        from .i18n import langue_courante
         r = self._lire_valeurs()
         projet = getattr(self.app, "projet", None)   # lu ici : Tkinter ne se lit pas depuis un autre fil
         sortie = str(Path(tempfile.gettempdir()) / "whiteboard_essai_voix.wav")
@@ -2654,7 +2649,6 @@ class FenetreReglages(tk.Toplevel):
         """Affiche, sous les réglages de Qwen3-TTS, une note quand la langue de la voix off n'est pas celle du
         projet ouvert (« Langue du projet » la suit toujours)."""
         from . import tts
-        from .i18n import LANGUES
         if not self.winfo_exists():
             return
         texte = self.v_tts_langue.get()
@@ -2666,7 +2660,7 @@ class FenetreReglages(tk.Toplevel):
             return
         self.lbl_note_tts.configure(text=tr(
             "Note: the voice-over language differs from the project language ({lang}).",
-            lang=LANGUES.get(getattr(projet, "langue", None), langue)))
+            lang=LANGUES.get(projet.langue, langue)))
         self.lbl_note_tts.grid()
 
     def _lire(self):

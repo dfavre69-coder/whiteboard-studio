@@ -79,6 +79,7 @@ def test_fenetres_en_es(code, monkeypatch):
     app = gui.Application(langue=code)          # option --lang de la CLI
     app.withdraw()
     langues = [i18n.tr("System default")] + list(i18n.LANGUES.values())
+    francais, espagnol = set(i18n.catalogue("fr").values()), set(i18n.catalogue("es").values())
     try:
         fenetre = gui.FenetreReglages(app)
         fenetre.withdraw()
@@ -100,7 +101,12 @@ def test_fenetres_en_es(code, monkeypatch):
                     trouvees.append(liste)
                     continue
                 slugs = [v for v in valeurs if ("-" in v or ":" in v) and " " not in v]   # identifiants
-                assert not _sans([v for v in valeurs if v not in slugs], interdits), (code, valeurs)
+                if code == "es":
+                    # un libellé français uniquement ASCII (« sans pastille », « Annuler ») passerait le contrôle
+                    # par caractères : un texte français qui n'est pas aussi espagnol est un défaut
+                    assert not [v for v in valeurs if v not in slugs and v in francais and v not in espagnol], valeurs
+                else:
+                    assert not _sans([v for v in valeurs if v not in slugs], interdits), (code, valeurs)
         assert len(trouvees) == 1 and str(trouvees[0].get()) == i18n.LANGUES[code]
     finally:
         for fen in app.winfo_children():
@@ -132,6 +138,7 @@ def test_bibliotheque_ecrit_les_mots_cles_francais(monkeypatch):
         biblio._choix = "clipart:medaille-d-or"
         biblio.v_pastille.set("Star")
         biblio._valider()
+        assert choisi == ["clipart:medaille-d-or+etoile"]      # le slug écrit dans le projet, jamais un libellé
     finally:
         for fen in app.winfo_children():
             fen.destroy()

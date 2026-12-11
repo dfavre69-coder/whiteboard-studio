@@ -333,7 +333,10 @@ def test_i18n_francais_inchange():
 
 # Même clé dans deux catalogues de l'espagnol avec deux valeurs : comfyui.json et illustrations.json appartiennent à la
 # consolidation 7b-2 (hors de portée de 7b-1) — à retirer dès que l'un des deux est aligné sur l'autre.
-DOUBLONS_A_ALIGNER: set[tuple[str, str]] = {("es", "Voice-over: {text}")}
+DOUBLONS_A_ALIGNER: set[tuple[str, str]] = {
+    ("es", "Voice-over: {text}"),
+    ("es", "None: imposed idea, title and voice-over"),     # gui.json dit « voz en off » ; comfyui.json reste à aligner
+}
 
 
 def _doublons_entre_fichiers(dossier: Path) -> list[tuple[str, str, str]]:

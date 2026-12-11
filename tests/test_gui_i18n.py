@@ -337,3 +337,12 @@ def test_rien_de_coupe_assistant_et_reglages(ouvrir, gui, code):
         for fen in ouverts:
             fen.destroy()
         app.withdraw()
+
+
+@pytest.mark.parametrize("code", ["en", "fr", "es"])
+def test_prefixe_note_video_egal_a_la_cle_produite(code):
+    """L'autopilote repère la note « Vidéo : … » du bilan par son préfixe (gui.py, _auto_fin) : dans chaque langue, le
+    préfixe cherché est bien celui de la note produite quand la vidéo est lancée."""
+    i18n.definir_langue(code)
+    note = i18n.tr("Video: {path} (with the publication sheet) and its thumbnail.", path="film.mp4")
+    assert note.startswith(i18n.tr("Video: {path}", path=""))
