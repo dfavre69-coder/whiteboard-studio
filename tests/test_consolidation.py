@@ -2,22 +2,26 @@
 commande, prompts ComfyUI), la langue de l'interface pour la progression et les erreurs du rendu, le oui/non de
 l'installateur par langue, et les retours de revue (conseil « ComfyUI trop ancien », unités, langue du script TTS)."""
 import builtins
+import hashlib
 import json
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from whiteboard import comfyui as C
 from whiteboard import config, i18n, ia, modeles, tts
 from whiteboard import illustrations as I
-from whiteboard.cli import main
+from whiteboard.cli import _langue_demandee, main
 from whiteboard.config import Reglages
 from whiteboard.projet import Projet, Scene
 from whiteboard.rendu import exporter
 from i18n_lint import CARACTERES_FRANCAIS_SEULS
+from test_cli_langue import _aide, reglages_tmp  # noqa: F401  (reglages_tmp : fixture importée)
 from test_comfyui import SCENARIO, _projet, _reglages, faux  # noqa: F401  (faux : fixture importée)
+from test_tts_langue import EMPREINTE_HERITEE
 from test_whiteboard import _faux_qwen
 
 
@@ -336,3 +340,67 @@ def test_cosmetique_prompt_anglais_et_contenus_es():
     assert es["nature and weather"] == "naturaleza y meteorología"
     assert any(v.endswith("Conservar la diversión") for v in es.values())
     assert not any(v.endswith("Conservar las ganas") for v in es.values())
+
+
+# --- Revue finale : `--lang` répétée — la dernière valeur fait foi, comme pour argparse -------------------
+def test_langue_demandee_est_la_derniere():
+    """La langue est lue dans argv avant l'analyse (l'aide est rédigée dans cette langue) : elle doit être celle que
+    retient argparse quand `--lang` est répétée — la dernière, détachée ou accolée."""
+    assert [_langue_demandee(a) for a in (
+            ["--lang", "fr", "--lang", "es", "--help"],
+            ["rendu", "--lang=fr", "--lang", "es", "--help"],
+            ["--lang", "es", "--lang=fr", "--help"],
+            ["rendu", "--lang", "fr", "--lang", "es", "p.json"],
+            ["--lang", "es"], ["--lang=es"], ["rendu", "--lang=es", "p.json"])] == ["es", "es", "fr", "es", "es", "es", "es"]
+    assert _langue_demandee([]) is None and _langue_demandee(["rendu", "p.json"]) is None
+    assert _langue_demandee(["rendu", "p.json", "--lang"]) is None       # écrit en dernier, sans valeur
+    assert _langue_demandee(["--lang", "fr", "p.json", "--lang"]) == "fr"   # argparse refusera : « fr » reste lu
+
+
+def test_cli_lang_repatee_aide_dans_la_derniere_langue(capsys, reglages_tmp):
+    """`--lang fr … --lang es --help` : argparse retient « es » ; l'aide est en espagnol, comme si seul `--lang es`
+    était écrit (auparavant : la première valeur, l'aide en français)."""
+    cle = "interface language (default: the Settings language, else the system language)"
+    for arguments in (["--lang", "fr", "--lang", "es", "--help"], ["rendu", "--lang=fr", "--lang", "es", "--help"]):
+        sortie = _aide(capsys, arguments)
+        assert i18n.langue_courante() == "es", arguments
+        assert " ".join(i18n.tr(cle, "es").split()) in sortie and i18n.tr(cle, "fr") not in sortie, arguments
+    assert i18n.langue_courante() == "es"
+
+
+# --- Revue finale (G7) : l'empreinte d'une voix off d'avant l'i18n est inchangée ---------------------------
+def _empreinte_d_avant(texte: str, r: Reglages) -> str:
+    """tts.empreinte() de 23ad1ae (main, avant l'i18n), recopiée telle quelle : le réglage `tts_langue` entrait tel
+    quel dans l'empreinte — « French », le défaut de tout config.json existant."""
+    ref = Path(r.tts_voix_reference) if r.tts_voix_reference else None
+    infos_ref = (str(ref), ref.stat().st_mtime, ref.stat().st_size) if ref and ref.exists() else None
+    contenu = json.dumps([texte.strip(), r.tts_modele, "French", infos_ref, r.tts_texte_reference.strip(),
+                          r.tts_locuteur, r.tts_consigne, r.tts_temperature], ensure_ascii=False)
+    return hashlib.sha1(contenu.encode("utf-8")).hexdigest()[:16]
+
+
+def test_empreinte_inchangee_pour_un_projet_francais(tmp_path):
+    """Après l'i18n, la langue résolue entre dans l'empreinte à la place du réglage : pour un projet français — celui
+    d'un fichier d'avant, sans clé « langue », ou d'un objet sans cet attribut — et le réglage « French » de tout
+    config.json existant, elle est celle d'avant : les voix off déjà générées restent à jour, rien n'est regénéré.
+    `_empreinte_d_avant` recopie la formule d'origine ; les valeurs attendues ont été calculées par la fonction de
+    23ad1ae elle-même (lue avec `git show`), pas par la formule recopiée."""
+    texte = Scene(narration="Le thé est une boisson millénaire.").narration
+    reference = tmp_path / "voix.wav"
+    reference.write_bytes(b"RIFF reference")
+    custom = {"tts_modele": "Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice", "tts_locuteur": "Serena",
+              "tts_consigne": "Lis calmement."}
+    base = {"tts_modele": "Qwen/Qwen3-TTS-12Hz-1.7B-Base", "tts_texte_reference": "Bonjour.",
+            "tts_voix_reference": str(reference)}
+    herite = Projet.depuis_dict({"scenes": [{"narration": texte}]})    # fichier d'avant l'i18n : pas de clé « langue »
+    assert herite.langue == "fr"
+    assert _empreinte_d_avant("x", Reglages(tts_langue="French")) == EMPREINTE_HERITEE   # la formule recopiée est bien celle d'avant
+    for champs, attendu in (({}, "b37c7a4ec888cafc"), (custom, "ceb6baed03760eb1"),
+                            (base, None)):                 # extrait réel : sa date et sa taille entrent dans l'empreinte
+        r = Reglages(tts_langue="French", **champs)
+        originale = _empreinte_d_avant(texte, r)
+        assert attendu in (None, originale)
+        sans_langue = SimpleNamespace(scenes=[Scene(narration=texte)])
+        for projet in (herite, sans_langue, Projet(langue="fr", scenes=[Scene(narration=texte)]), None):
+            assert tts.empreinte(texte, r, projet) == originale, (champs.keys(), projet)
+        assert tts.empreinte(texte, r, Projet(langue="en")) == originale    # réglage explicite : il fait foi

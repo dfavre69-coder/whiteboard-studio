@@ -49,8 +49,9 @@ ALIAS_OUTILS = {"all": "tous"}
 
 def _langue_demandee(argv: list[str]) -> str | None:
     """`--lang X` ou `--lang=X` tel qu'écrit dans argv, sans l'analyser : la langue doit être connue avant
-    que l'aide ne soit rédigée. None si l'option est absente (ou écrit en dernier, sans valeur)."""
-    for k, arg in enumerate(argv):
+    que l'aide ne soit rédigée. None si l'option est absente (ou écrit en dernier, sans valeur). Répétée :
+    la dernière, comme argparse (qui garde aussi la dernière valeur)."""
+    for k, arg in reversed(list(enumerate(argv))):
         if arg == "--lang" and k + 1 < len(argv):
             return argv[k + 1]
         if arg.startswith("--lang="):

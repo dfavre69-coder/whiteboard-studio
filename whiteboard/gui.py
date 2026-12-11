@@ -989,8 +989,9 @@ class Application(tk.Tk):
             return [], ""
         if style is not None:
             style = style.strip()
-            if style != (self.reglages.style_illustrations or I.STYLE_PAR_DEFAUT):
-                self.reglages.style_illustrations = "" if style == I.STYLE_PAR_DEFAUT else style
+            defaut = I.style_par_defaut(self.projet.langue)   # le texte même du champ « Style commun » par défaut
+            if style != (self.reglages.style_illustrations or defaut):
+                self.reglages.style_illustrations = "" if style == defaut else style
                 self.reglages.enregistrer()
         demandes = I.preparer(self.projet, indices, descriptions or {})
         self._marquer_modifie()
@@ -2119,7 +2120,7 @@ class FenetreIllustrations(tk.Toplevel):
         ttk.Entry(reglages, textvariable=self.v_sujet).grid(row=0, column=1, sticky="ew")
         ttk.Label(reglages, text=tr("Shared style")).grid(row=1, column=0, sticky="nw", padx=(0, 8), pady=(6, 0))
         self.t_style = tk.Text(reglages, height=3, wrap="word", font=("Segoe UI", 9))
-        self.t_style.insert("1.0", app.reglages.style_illustrations or I.STYLE_PAR_DEFAUT)
+        self.t_style.insert("1.0", app.reglages.style_illustrations or I.style_par_defaut(app.projet.langue))
         self.t_style.grid(row=1, column=1, sticky="ew", pady=(6, 0))
 
         ttk.Label(cadre, text=tr("2. The illustrations prompt (one batch of 10 images at most)"),
