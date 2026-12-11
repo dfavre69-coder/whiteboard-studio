@@ -1,0 +1,10 @@
+{
+  "Image too large": "image trop grande",
+  "Still without an illustration: {scenes}.": "Encore sans illustration : {scenes}.",
+  "The zip “{name}” is too large.": "Le zip « {name} » est trop volumineux.",
+  "scene {n} ({cle})": "scène {n} ({cle})",
+  "“{name}” did not have an expected name: attached to scene {n} ({cle}), in order. Check that it matches.": "« {name} » ne portait pas un nom attendu : rattachée à la scène {n} ({cle}), dans l'ordre. Vérifiez qu'elle correspond.",
+  "“{name}” is not a readable image, ignored.": "« {name} » n'est pas une image lisible, ignorée.",
+  "“{name}” is too large.": "« {name} » est trop volumineux.",
+  "“{name}”: no scene is waiting for it, ignored.": "« {name} » : aucune scène ne l'attend, ignorée."
+}

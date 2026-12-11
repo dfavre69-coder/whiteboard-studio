@@ -1,0 +1,17 @@
+{
+  "Invalid JSON: {error}": "JSON no válido: {error}",
+  "No JSON found in the response.": "No se encontró ningún JSON en la respuesta.",
+  "No usable scene in the response.": "Ninguna escena aprovechable en la respuesta.",
+  "Scene {n}": "Escena {n}",
+  "Scene {n} ignored (unexpected format).": "Escena {n} ignorada (formato inesperado).",
+  "The response does not contain a “scenes” list.": "La respuesta no contiene ninguna lista “scenes”.",
+  "The text is empty.": "El texto está vacío.",
+  "{where}: clipart “{name}” replaced by “{replacement}”.": "{where}: clipart “{name}” sustituido por “{replacement}”.",
+  "{where}: clipart “{name}” unknown, removed.": "{where}: clipart “{name}” desconocido, retirado.",
+  "{where}: clipart “{name}” unknown, replaced by the icon “{icon}”.": "{where}: clipart “{name}” desconocido, sustituido por el icono “{icon}”.",
+  "{where}: file “{name}” not found, visual removed.": "{where}: archivo “{name}” no encontrado, elemento visual retirado.",
+  "{where}: icon “{name}” replaced by “{replacement}”.": "{where}: icono “{name}” sustituido por “{replacement}”.",
+  "{where}: icon “{name}” unknown, removed.": "{where}: icono “{name}” desconocido, retirado.",
+  "{where}: model “{name}” unknown, replaced by “libre”.": "{where}: modelo “{name}” desconocido, sustituido por “libre”.",
+  "{where}: “{name}” replaced by the clipart “{clip}”.": "{where}: “{name}” sustituido por el clipart “{clip}”."
+}
