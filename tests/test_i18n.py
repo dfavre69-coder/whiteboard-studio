@@ -15,7 +15,12 @@ from i18n_lint import cles_tr, chaines_hors_tr, chaines_ui_hors_tr
 RACINE = Path(__file__).resolve().parent.parent
 
 # Plages converties (fichier de whiteboard/, première ligne, dernière ligne ; fin = 10**9 pour tout le module) — les tâches suivantes l'allongent.
-MODULES_COUVERTS: list[tuple[str, int, int]] = [("gui.py", 1, 1534)]   # gui.py parties A–C (jusqu'à la fin de la classe Application)
+MODULES_COUVERTS: list[tuple[str, int, int]] = [
+    ("gui.py", 1, 1534),   # gui.py parties A–C (jusqu'à la fin de la classe Application)
+    ("forfait.py", 1, 10**9),
+    ("rendu.py", 1, 10**9),
+    ("video.py", 1, 10**9),
+]
 # Littéraux non anglais légitimes dans le code, un commentaire « # <module> : pourquoi » par entrée — les tâches suivantes le remplissent.
 AUTORISES: set[str] = set()
 MODULES_COUVERTS += [("cli.py", 1, 10**9)]       # toute la CLI : aide, messages, option --lang
