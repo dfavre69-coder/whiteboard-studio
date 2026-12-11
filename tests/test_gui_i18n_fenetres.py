@@ -259,3 +259,51 @@ def test_choix_de_la_langue(monkeypatch):
         assert app.reglages.langue == "" and len(boites) == 2
     finally:
         app.destroy()
+
+
+@pytest.mark.skipif(not AFFICHAGE, reason="sans affichage (pas de serveur Tk)")
+@pytest.mark.parametrize("interface,projet", [("fr", "fr"), ("en", "en"), ("en", "fr"), ("fr", "en")])
+def test_style_commun_suit_la_langue_du_projet(interface, projet, monkeypatch):
+    """« Style commun » des illustrations : le style par défaut y est écrit dans la langue du projet (la valeur du
+    catalogue de cette langue, plus jamais la source anglaise pour tous), quelle que soit la langue de l'interface ;
+    l'utilisateur qui le garde tel quel n'écrit rien dans les réglages (un « défaut » enregistré comme style
+    personnel serait montré à tous les projets, dans toutes les langues). Un style personnel, lui, est montré tel
+    quel ; le texte par défaut remis dans le champ le retire."""
+    from whiteboard import illustrations as I
+    from whiteboard.config import Reglages
+    from whiteboard.projet import Projet, Scene
+
+    reglages = Reglages()
+    monkeypatch.setattr(Reglages, "charger", classmethod(lambda cls, chemin=None: reglages))
+    ecrits = []
+    monkeypatch.setattr(Reglages, "enregistrer", lambda self, chemin=None: ecrits.append(self.style_illustrations))
+    app = gui.Application(langue=interface)
+    app.withdraw()
+    try:
+        app.projet = Projet(scenes=[Scene(modele="titre", titre="Le thé", narration="Histoire du thé.")], langue=projet)
+        fenetre = gui.FenetreIllustrations(app)
+        fenetre.withdraw()
+        defaut = i18n.catalogue(projet).get(I.STYLE_PAR_DEFAUT, I.STYLE_PAR_DEFAUT)   # anglais : la clé elle-même
+        assert fenetre._style() == defaut == I.style_par_defaut(projet)
+        assert defaut.startswith("Illustration au style « vectoriel plat »") == (projet == "fr")
+        assert (defaut == I.STYLE_PAR_DEFAUT) == (projet == "en")
+        fenetre._preparer()                                        # le style affiché, conservé tel quel
+        assert defaut in fenetre._prompts[0]                       # ce que l'utilisateur voit part dans le prompt
+        assert app.reglages.style_illustrations == "" and ecrits == []
+        fenetre.t_style.delete("1.0", "end")
+        fenetre.t_style.insert("1.0", "Aquarelle, papier grain")   # un style personnel : montré tel quel, enregistré
+        fenetre._preparer()
+        assert "Aquarelle, papier grain" in fenetre._prompts[0]
+        assert app.reglages.style_illustrations == "Aquarelle, papier grain" and ecrits == ["Aquarelle, papier grain"]
+        fenetre.destroy()
+        fenetre = gui.FenetreIllustrations(app)                    # fenêtre rouverte : le style personnel passe avant
+        fenetre.withdraw()
+        assert fenetre._style() == "Aquarelle, papier grain"
+        fenetre.t_style.delete("1.0", "end")
+        fenetre.t_style.insert("1.0", defaut)                      # le texte par défaut remis : plus de style personnel
+        fenetre._preparer()
+        assert app.reglages.style_illustrations == "" and ecrits[-1] == ""
+    finally:
+        for fen in app.winfo_children():
+            fen.destroy()
+        app.destroy()
