@@ -9,8 +9,12 @@ from whiteboard import i18n
 
 
 @pytest.fixture(autouse=True)
-def _langue_fr():
-    """Passe l'interface en français avant chaque test, et la y remet après (un test peut en changer)."""
+def _langue_fr(monkeypatch):
+    """Passe l'interface en français avant chaque test, et la y remet après (un test peut en changer).
+
+    La langue du système aussi : l'application la relit au démarrage (réglage « langue » vide) et l'applique,
+    écrasant definir_langue() ; sans cela, les tests dépendraient de la langue de la machine."""
+    monkeypatch.setenv("LC_ALL", "fr_FR.UTF-8")     # première variable consultée par i18n.langue_systeme()
     i18n.definir_langue("fr")
     yield
     i18n.definir_langue("fr")
