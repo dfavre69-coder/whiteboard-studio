@@ -25,6 +25,9 @@ from .vecteur import PREFIXE_ICONE, Chemin
 
 @dataclass(frozen=True)
 class InfoModele:
+    """Les quatre textes sont les sources anglaises, clés de tr() : l'interface les lit par libelle(),
+    description(), aide_titre() et aide_texte(). `exemple` : titre et texte (sources anglaises) et image
+    (visuel : fichier ou slug, jamais traduit)."""
     libelle: str
     description: str
     aide_titre: str
@@ -32,68 +35,91 @@ class InfoModele:
     exemple: dict
 
 
+def libelle(info: InfoModele) -> str:
+    """Libellé du modèle dans la langue en service."""
+    return i18n.tr(info.libelle)
+
+
+def description(info: InfoModele) -> str:
+    """Description du modèle dans la langue en service."""
+    return i18n.tr(info.description)
+
+
+def aide_titre(info: InfoModele) -> str:
+    """Aide du champ « titre » dans la langue en service."""
+    return i18n.tr(info.aide_titre)
+
+
+def aide_texte(info: InfoModele) -> str:
+    """Aide du champ « texte » dans la langue en service."""
+    return i18n.tr(info.aide_texte)
+
+
 MODELES: dict[str, InfoModele] = {
     "libre": InfoModele(
-        "Image et texte", "Un titre, une image (ou icône, ou SVG) et une légende.",
-        "Titre en haut", "Légende sous l'image (ou texte centré s'il n'y a pas d'image)",
-        dict(titre="Mon sujet", image="icone:bulb", texte="Une phrase pour l'expliquer")),
+        "Image and text", "A title, an image (or icon, or SVG) and a caption.",
+        "Title at the top", "Caption under the image (or centered text if there is no image)",
+        dict(titre="My topic", image="icone:bulb", texte="A sentence to explain it")),
     "titre": InfoModele(
-        "Titre de chapitre", "Un grand titre souligné, un sous-titre et une icône facultative.",
-        "Grand titre", "Sous-titre",
-        dict(titre="Chapitre 1", texte="Les bases à connaître", image="icone:book")),
+        "Chapter title", "A large underlined title, a subtitle and an optional icon.",
+        "Main title", "Subtitle",
+        dict(titre="Chapter 1", texte="The basics to know", image="icone:book")),
     "accroche": InfoModele(
-        "Accroche (Short)", "Le texte choc est lisible dès la première image (effet tampon), puis la main "
-                            "le surligne et dessine le visuel. Pour retenir le pouce en moins de deux secondes.",
-        "La phrase choc (8 mots max.)", "Précision courte sous le visuel (facultatif)",
-        dict(titre="Personne ne vous dit ça", texte="et pourtant tout en dépend", image="clipart:ampoule")),
+        "Hook (Short)", "The punchline is readable from the very first frame (stamp effect), then the hand "
+                        "highlights it and draws the visual. To stop the thumb in under two seconds.",
+        "The punchline (8 words max.)", "Short clarification under the visual (optional)",
+        dict(titre="Nobody tells you this", texte="and yet everything depends on it", image="clipart:ampoule")),
     "liste": InfoModele(
-        "Liste à puces", "Des points qui s'écrivent l'un après l'autre, avec coches ou icônes.",
-        "Titre de la liste", "Un point par ligne — [icône] au début pour remplacer la coche",
-        dict(titre="Les 3 règles d'or", texte="Être curieux\nPratiquer chaque jour\nPartager ce qu'on apprend")),
+        "Bullet list", "Points written one after the other, with check marks or icons.",
+        "List title", "One point per line — [icon] at the start to replace the check mark",
+        dict(titre="The 3 golden rules", texte="Be curious\nPractice every day\nShare what you learn")),
     "etapes": InfoModele(
-        "Étapes reliées", "Un processus en 2 à 6 étapes reliées par des flèches.",
-        "Titre du processus", "Une étape par ligne : [icône] Libellé",
-        dict(titre="Comment ça marche", texte="[bulb] L'idée\n[tools] La fabrication\n[rocket] Le lancement")),
+        "Connected steps", "A process in 2 to 6 steps linked by arrows.",
+        "Process title", "One step per line: [icon] Label",
+        dict(titre="How it works", texte="[bulb] The idea\n[tools] The making\n[rocket] The launch")),
     "comparaison": InfoModele(
-        "Comparaison", "Deux ou trois colonnes côte à côte, séparées par des traits.",
-        "Titre de la comparaison", "Une colonne par ligne : [icône] Libellé",
-        dict(titre="Avant / Après", texte="[mood-sad] Avant : tout à la main\n[mood-happy] Après : automatisé")),
+        "Comparison", "Two or three columns side by side, separated by lines.",
+        "Comparison title", "One column per line: [icon] Label",
+        dict(titre="Before / After", texte="[mood-sad] Before: everything by hand\n[mood-happy] After: automated")),
     "chiffre": InfoModele(
-        "Chiffre clé", "Un nombre géant entouré, avec sa légende.",
-        "Le chiffre (ex. 87 %)", "Ce que représente ce chiffre",
-        dict(titre="87 %", texte="des spectateurs retiennent mieux une vidéo dessinée", image="icone:users")),
+        "Key figure", "A giant number circled, with its caption.",
+        "The figure (e.g. 87%)", "What this figure represents",
+        dict(titre="87%", texte="of viewers remember a drawn video better", image="icone:users")),
     "citation": InfoModele(
-        "Citation", "Une citation entre guillemets et son auteur.",
-        "Auteur", "Le texte de la citation",
-        dict(titre="Albert Einstein", texte="La logique vous mènera d'un point A à un point B. "
-                                            "L'imagination vous mènera partout.")),
+        "Quote", "A quotation in quotation marks and its author.",
+        "Author", "The quote text",
+        dict(titre="Albert Einstein", texte="Logic will take you from point A to point B. "
+                                            "Imagination will take you everywhere.")),
     "graphique": InfoModele(
-        "Graphique en barres", "Des barres dessinées à partir de vrais chiffres, avec leurs valeurs.",
-        "Titre du graphique", "Une barre par ligne : Libellé : valeur (ex. 2020 : 45 %)",
-        dict(titre="Abonnés de la chaîne", texte="2023 : 1 200\n2024 : 3 500\n2025 : 8 900")),
+        "Bar chart", "Bars drawn from real figures, with their values.",
+        "Chart title", "One bar per line: Label: value (e.g. 2020: 45%)",
+        dict(titre="Channel subscribers", texte="2023: 1,200\n2024: 3,500\n2025: 8,900")),
     "proportion": InfoModele(
-        "Proportion en pictogrammes", "« 3 sur 10 » montré par des silhouettes, dont certaines colorées.",
-        "La proportion (ex. 3 sur 10, ou 30 %)", "Ce qu'elle représente",
-        dict(titre="1 sur 4", texte="des Français pratique un instrument de musique")),
+        "Proportion in pictograms", "“3 out of 10” shown by silhouettes, some of them colored.",
+        "The proportion (e.g. 3 out of 10, or 30%)", "What it represents",
+        dict(titre="1 out of 4", texte="of French people play a musical instrument")),
     "chronologie": InfoModele(
-        "Frise chronologique", "Des dates reliées sur une ligne du temps.",
-        "Titre de la frise", "Une date par ligne : Date : événement (ou [visuel] Date : événement)",
-        dict(titre="La conquête spatiale", texte="[clipart:satellite] 1957 : Spoutnik\n"
-                                                "[clipart:astronaute] 1969 : Premiers pas sur la Lune\n"
-                                                "[clipart:fusee] 1998 : Station spatiale")),
+        "Timeline", "Dates linked on a time line.",
+        "Timeline title", "One date per line: Date: event (or [visual] Date: event)",
+        dict(titre="The space conquest", texte="[clipart:satellite] 1957: Sputnik\n"
+                                               "[clipart:astronaute] 1969: First steps on the Moon\n"
+                                               "[clipart:fusee] 1998: Space station")),
     "personnage": InfoModele(
-        "Personnage qui parle", "Un personnage avec une bulle de parole ou de pensée.",
-        "Titre (facultatif)", "Contenu de la bulle : texte, ou [visuel] puis texte",
+        "Speaking character", "A character with a speech or thought bubble.",
+        "Title (optional)", "Bubble content: text, or [visual] then text",
         dict(titre="", image="personne:femme,pensive,lunettes",
-             texte="Et si on automatisait tout ça ?")),
+             texte="What if we automated all this?")),
     "fin": InfoModele(
-        "Fin de vidéo", "Remerciements et appel à l'action (abonnement, j'aime, commentaire).",
-        "Message de fin", "Actions, une par ligne : [icône] Libellé (vide = actions par défaut)",
-        dict(titre="Merci d'avoir regardé !", texte="")),
+        "End of video", "Thanks and call to action (subscribe, like, comment).",
+        "Closing message", "Actions, one per line: [icon] Label (empty = default actions)",
+        dict(titre="Thanks for watching!", texte="")),
 }
 
-ACTIONS_FIN = "[clipart:cloche] Abonnez-vous\n[clipart:pouce-vers-le-haut] J'aime\n[clipart:bulle-de-parole] Commentez"
-ACTIONS_FIN_SHORT = "[clipart:bulle-de-parole] Dites-le en commentaire"   # un Short se termine vite, sur une question
+GUILLEMETS_OUVRANTS = (chr(0xAB), "\u201c", '"')   # « “ " : styles de citation reconnus, dans toutes les langues
+
+# Actions de fin de vidéo par défaut : sources anglaises, une action « [visuel] Libellé » par ligne.
+ACTIONS_FIN = "[clipart:cloche] Subscribe\n[clipart:pouce-vers-le-haut] Like\n[clipart:bulle-de-parole] Comment"
+ACTIONS_FIN_SHORT = "[clipart:bulle-de-parole] Tell me in the comments"   # un Short se termine vite, sur une question
 
 
 def analyser_items(texte: str) -> list[tuple[str | None, str]]:
@@ -113,6 +139,14 @@ def analyser_items(texte: str) -> list[tuple[str | None, str]]:
                 visuel = PREFIXE_ICONE + ref
         items.append((visuel, ligne))
     return items
+
+
+def actions_fin(courte: bool = False, langue: str | None = None) -> str:
+    """Actions de fin de vidéo par défaut, dans la langue donnée (par défaut : celle en service, celle du projet au
+    rendu). Seuls les libellés passent par tr() : les visuels restent tels quels."""
+    langue = langue or i18n.langue_courante()
+    items = analyser_items(ACTIONS_FIN_SHORT if courte else ACTIONS_FIN)
+    return "\n".join(f"[{visuel}] {i18n.tr(libelle, langue)}" for visuel, libelle in items)
 
 
 # ---------------------------------------------------------------------------
@@ -346,7 +380,7 @@ def modele_etapes(fab, sc: Scene):
     elements = []
     el, haut = _titre_haut(fab, sc.titre)
     elements.append(el)
-    items = analyser_items(sc.texte)[:6] or [(None, "Étape")]
+    items = analyser_items(sc.texte)[:6] or [(None, i18n.tr("Step"))]
     n = len(items)
     zone_w = W - 2 * fab.mx
     dispo = H - fab.my - haut
@@ -465,8 +499,8 @@ def modele_citation(fab, sc: Scene):
     cr = _crayon(fab, sc)
     larg = (W - 2 * fab.mx) * (0.78 if not fab.vertical else 0.9)
     texte = sc.texte.strip() or "…"
-    if not texte.startswith(("«", "“", '"')):
-        texte = f"« {texte} »"
+    if not texte.startswith(GUILLEMETS_OUVRANTS):
+        texte = i18n.tr("“{texte}”", texte=texte)      # « … » en français, “ … ” dans les autres langues
     citation = fab.texte(texte, R * 0.085, larg, lignes_max=6)
     auteur = fab.texte(f"— {sc.titre.strip()}", R * 0.058, larg) if sc.titre.strip() else None
     guillemet = fab.texte("“", R * 0.32, R * 0.4)
@@ -495,12 +529,11 @@ def modele_fin(fab, sc: Scene):
         if logo is not None:
             elements.append(logo)
             haut = logo.y + logo.hauteur + R * 0.03
-    titre = fab.texte(sc.titre.strip() or "Merci !", R * 0.11, W - 2 * fab.mx, lignes_max=2)
+    titre = fab.texte(sc.titre.strip() or i18n.tr("Thanks!"), R * 0.11, W - 2 * fab.mx, lignes_max=2)
     if titre is not None:
         elements.append(titre.placer(cx=W / 2, y=haut + R * 0.03))
         haut = titre.y + titre.hauteur + R * 0.05
-    defaut = ACTIONS_FIN_SHORT if fab.p.rythme == "short" else ACTIONS_FIN
-    items = analyser_items(sc.texte.strip() or defaut)[:4]
+    items = analyser_items(sc.texte.strip() or actions_fin(fab.p.rythme == "short"))[:4]   # langue du projet
     n = max(1, len(items))
     bas = H - fab.my
     if not fab.vertical:
@@ -530,12 +563,22 @@ PALETTE = [(91, 141, 239), (242, 166, 90), (108, 194, 139), (232, 105, 125), (15
 NOMBRE = r"(-?\d[\d\s\u202f\u00a0]*(?:[.,]\d+)?)"
 
 
-def _nombre(texte: str) -> float | None:
+# Séparateurs (décimal, milliers) selon la langue du contenu ; les espaces — y compris insécables — sont toujours
+# des séparateurs de milliers. Un nombre sans séparateur se lit de la même façon partout.
+SEPARATEURS: dict[str, tuple[str, str]] = {"fr": (",", ""), "en": (".", ","), "es": (",", ".")}
+
+
+def _nombre(texte: str, langue: str | None = None) -> float | None:
+    """Premier nombre du texte, lu avec les séparateurs de `langue` (par défaut : la langue en service)."""
     m = re.search(NOMBRE, texte)
     if not m:
         return None
+    decimal, milliers = SEPARATEURS.get(i18n.normaliser(langue or i18n.langue_courante()), (".", ","))
+    brut = re.sub(r"[\s\u202f\u00a0]", "", m.group(1))
+    if milliers:
+        brut = brut.replace(milliers, "")
     try:
-        return float(re.sub(r"[\s\u202f\u00a0]", "", m.group(1)).replace(",", "."))
+        return float(brut.replace(decimal, "."))
     except ValueError:
         return None
 
@@ -567,7 +610,7 @@ def modele_graphique(fab, sc: Scene):
         if v is not None:
             donnees.append((libelle.strip(), valeur.strip(), v))
     if not donnees:
-        return elements + [fab.texte("(ajoutez des lignes « Libellé : valeur »)", R * 0.05, W * 0.8)
+        return elements + [fab.texte(i18n.tr("(add lines “Label: value”)"), R * 0.05, W * 0.8)
                            .placer(cx=W / 2, cy=H / 2)]
     n = len(donnees)
     t_lab, t_val = min(R * 0.055, (W - 2 * fab.mx) / n * 0.2), R * 0.05
@@ -593,6 +636,16 @@ def modele_graphique(fab, sc: Scene):
     return elements
 
 
+PROPORTION = re.compile(r"(\d+)\s*(?:(?:personnes?|personas?|people)\s+)?(sur|out of|de|en|/)\s*(\d+)")
+
+
+def analyser_proportion(titre: str, texte: str) -> tuple[int, int] | None:
+    """« x sur y » (français), « x out of y » (anglais), « x de y » / « x en y » (espagnol) ou « x/y », quelle que
+    soit la langue ; (x, y), ou None — un pourcentage (« 30 % ») n'est pas une proportion."""
+    m = PROPORTION.search(f"{titre} {texte}")
+    return (int(m.group(1)), int(m.group(3))) if m else None
+
+
 def _silhouette(cx, cy, s, couleur, ep) -> list[Chemin]:
     """Pictogramme de personne (tête + buste) dans un carré de côté s centré en (cx, cy)."""
     t = np.linspace(0, 2 * np.pi, 40)
@@ -606,17 +659,16 @@ def _silhouette(cx, cy, s, couleur, ep) -> list[Chemin]:
 def modele_proportion(fab, sc: Scene):
     W, H, R = fab.W, fab.H, fab.R
     elements = []
-    source = f"{sc.titre} {sc.texte}"
-    m = re.search(r"(\d+)\s*(?:sur|/|personnes? sur)\s*(\d+)", source)
-    if m:
-        x, y = int(m.group(1)), int(m.group(2))
+    proportion = analyser_proportion(sc.titre, sc.texte)
+    if proportion:
+        x, y = proportion
     else:
-        p = re.search(r"(\d+(?:[.,]\d+)?)\s*%", source)
+        p = re.search(r"(\d+(?:[.,]\d+)?)\s*%", f"{sc.titre} {sc.texte}")
         x, y = (round(float(p.group(1).replace(",", ".")) / 10), 10) if p else (1, 4)
     if y > 20:  # au-delà, on ramène à 10 silhouettes
         x, y = round(x * 10 / y), 10
     x = max(0, min(x, y))
-    el, haut = _titre_haut(fab, sc.titre or f"{x} sur {y}", R * 0.12)
+    el, haut = _titre_haut(fab, sc.titre or i18n.tr("{x} out of {y}", x=x, y=y), R * 0.12)
     elements.append(el)
     legende = fab.texte(sc.texte, R * 0.065, W - 2 * fab.mx, lignes_max=2)
     bas = H - fab.my - (legende.hauteur + R * 0.04 if legende else 0)
@@ -813,7 +865,10 @@ def construire(fab, scene: Scene):
 
 
 def scene_exemple(code: str, langue: str | None = None) -> Scene:
-    """Scène d'exemple d'un modèle ; ses textes suivent `langue` (par défaut : la langue en service)."""
+    """Scène d'exemple d'un modèle ; son titre et son texte suivent `langue` (par défaut : la langue en service),
+    jamais son image."""
     info = MODELES.get(code, MODELES["libre"])
-    with i18n.langue_contenu(langue or i18n.langue_courante()):
-        return Scene(modele=code, **info.exemple)
+    langue = langue or i18n.langue_courante()
+    texte = {cle: i18n.tr(valeur, langue) if cle in ("titre", "texte") else valeur
+             for cle, valeur in info.exemple.items()}
+    return Scene(modele=code, **texte)

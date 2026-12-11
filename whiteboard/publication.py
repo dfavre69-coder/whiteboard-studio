@@ -77,26 +77,26 @@ def texte_publication(projet: Projet, debuts: list[float] | None = None, scenes:
     with i18n.langue_contenu(projet.langue):
         pub = projet.publication or {}
         scenes = scenes if scenes is not None else projet.scenes
-        titre_defaut = next((s.titre.strip() for s in scenes if s.titre.strip()), "") or "Ma vidéo"
+        titre_defaut = next((s.titre.strip() for s in scenes if s.titre.strip()), "") or i18n.tr("My video")
         titres = pub.get("titres_youtube") or [titre_defaut]
-        lignes = ["TITRE (choisir, 60 caractères max.)"]
+        lignes = [i18n.tr("TITLE (choose, 60 characters max.)")]
         lignes += [f"  {i}. {t}" for i, t in enumerate(titres, start=1)]
         if pub.get("variantes_accroche"):
-            lignes += ["", "ACCROCHES ALTERNATIVES (pour tester une autre première scène)"]
+            lignes += ["", i18n.tr("ALTERNATIVE HOOKS (to test another first scene)")]
             lignes += [f"  • {a}" for a in pub["variantes_accroche"]]
-        lignes += ["", "DESCRIPTION"]
+        lignes += ["", i18n.tr("DESCRIPTION")]
         desc = pub.get("description") or " ".join(s.narration.strip() for s in scenes[:2] if s.narration.strip())
-        lignes.append(desc or "(à compléter)")
+        lignes.append(desc or i18n.tr("(to be completed)"))
         if debuts is not None and len(scenes) == len(debuts):
             chap = chapitres(scenes, debuts)
             if len(chap) >= 2:
-                lignes += ["", "CHAPITRES (à coller dans la description)"]
+                lignes += ["", i18n.tr("CHAPTERS (to paste into the description)")]
                 lignes += [f"{horodatage_chapitre(t)} {titre}" for t, titre in chap]
         if pub.get("hashtags"):
-            lignes += ["", "HASHTAGS", " ".join(pub["hashtags"])]
-        lignes += ["", "TEXTE DE LA MINIATURE", pub.get("texte_miniature") or titre_defaut]
+            lignes += ["", i18n.tr("HASHTAGS"), " ".join(pub["hashtags"])]
+        lignes += ["", i18n.tr("THUMBNAIL TEXT"), pub.get("texte_miniature") or titre_defaut]
         if pub.get("commentaire_epingle"):
-            lignes += ["", "COMMENTAIRE À ÉPINGLER", pub["commentaire_epingle"]]
+            lignes += ["", i18n.tr("COMMENT TO PIN"), pub["commentaire_epingle"]]
         return "\n".join(lignes) + "\n"
 
 

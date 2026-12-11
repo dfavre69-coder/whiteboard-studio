@@ -27,6 +27,9 @@ MODULES_COUVERTS: list[tuple[str, int, int]] = [
     ("tts_worker.py", 1, 10**9),
     ("ollama.py", 1, 10**9),
     ("comfyui.py", 1, 10**9),   # runtime (11a) + installateur (11b)
+    ("modeles.py", 1, 10**9),   # contenu : échantillons, fin de vidéo, titres de repli, analyseurs
+    ("demo.py", 1, 10**9),      # contenu : projet de démonstration
+    ("publication.py", 1, 10**9),   # contenu : titres de la fiche de publication
 ]
 # Littéraux non anglais légitimes dans le code, un commentaire « # <module> : pourquoi » par entrée — les tâches suivantes le remplissent.
 AUTORISES: set[str] = {
@@ -304,6 +307,15 @@ def test_pas_de_texte_interface_hors_tr():
               for ligne, litteral in chaines_ui_hors_tr(RACINE / "whiteboard" / module, debut, fin)
               if litteral not in AUTORISES]
     assert not restes, "texte d'interface hors tr() :\n" + "\n".join(restes)
+
+
+def test_i18n_francais_inchange():
+    """Le français écrit par l'auteur pour le contenu (fin de vidéo, fiche de publication) reste, octet pour octet,
+    une valeur du catalogue français fusionné."""
+    valeurs = set(i18n.catalogue("fr").values())
+    for texte in ("Abonnez-vous", "J'aime", "Commentez", "Merci d'avoir regardé !",
+                  "TITRE (choisir, 60 caractères max.)"):
+        assert texte in valeurs, texte
 
 
 def test_definir_langue_invalide():
