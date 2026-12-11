@@ -78,6 +78,16 @@ def _cle(dico: dict, valeur):
     return tr(next(iter(dico)))
 
 
+def fichiers_manquants(projet: Projet) -> list[str]:
+    """Images et voix off dont le fichier n'existe pas. Les visuels de la bibliothèque (« clipart:… »,
+    « icone:… », « personne:… ») sont des références, pas des fichiers : jamais signalés."""
+    references = ("icone:", "clipart:", "personne:")
+    manquants = [s.image for s in projet.scenes
+                 if s.image and not s.image.startswith(references) and not Path(s.image).exists()]
+    manquants += [s.audio for s in projet.scenes if s.audio and not Path(s.audio).exists()]
+    return manquants
+
+
 def _valeur(dico: dict, libelle: str, defaut=None):
     """Valeur interne du libellé traduit affiché dans une liste déroulante ; defaut si le texte n'en est pas un
     (format libre « 1000 × 500 »)."""
@@ -1395,8 +1405,7 @@ class Application(tk.Tk):
     def _demarrer_rendu(self, sortie: str, echelle: float, indices, ouvrir: bool, auto: bool = False) -> None:
         if self._arret is not None:
             return
-        manquants = [s.image for s in self.projet.scenes if s.image and not Path(s.image).exists()]
-        manquants += [s.audio for s in self.projet.scenes if s.audio and not Path(s.audio).exists()]
+        manquants = fichiers_manquants(self.projet)
         if manquants and not auto:
             if not messagebox.askyesno(TITRE_APP, tr("Files not found (they will be ignored):\n\n{files}\n\n"
                                                     "Continue?", files="\n".join(manquants[:8]))):

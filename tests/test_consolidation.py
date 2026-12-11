@@ -405,3 +405,16 @@ def test_empreinte_inchangee_pour_un_projet_francais(tmp_path):
         for projet in (herite, sans_langue, Projet(langue="fr", scenes=[Scene(narration=texte)]), None):
             assert tts.empreinte(texte, r, projet) == originale, (champs.keys(), projet)
         assert tts.empreinte(texte, r, Projet(langue="en")) == originale    # réglage explicite : il fait foi
+
+
+def test_les_visuels_integres_ne_sont_pas_des_fichiers_manquants(tmp_path):
+    """`clipart:…`, `icone:…`, `personne:…` sont des références de bibliothèque, pas des fichiers : le contrôle
+    avant rendu ne doit pas les signaler comme introuvables (seuls les chemins absents comptent)."""
+    from whiteboard import gui
+    from whiteboard.projet import Projet, Scene
+    existant = tmp_path / "image.png"
+    existant.write_bytes(b"\x89PNG\r\n\x1a\n")
+    p = Projet(scenes=[Scene(image="clipart:main-qui-ecrit"), Scene(image="icone:language"),
+                       Scene(image="personne:femme,pensive,lunettes"), Scene(image=str(existant)),
+                       Scene(image=str(tmp_path / "absente.png")), Scene(image="")])
+    assert gui.fichiers_manquants(p) == [str(tmp_path / "absente.png")]
