@@ -74,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
     # rédigés dans cette langue, pour que « --help » et les messages d'erreur soient traduits.
     definir_langue(resoudre_langue(_langue_demandee(argv) or Reglages.charger().langue))
     if argv and argv[0].lower().endswith(".json"):  # double-clic sur un projet
-        _lancer(argv[0])
+        _lancer(argv[0], langue=_langue_demandee(argv))
         return 0
     commun = argparse.ArgumentParser(add_help=False)
     commun.add_argument("--lang", choices=sorted(LANGUES), default=argparse.SUPPRESS,

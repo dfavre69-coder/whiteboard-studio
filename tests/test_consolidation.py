@@ -177,7 +177,8 @@ def test_cli_transmet_la_langue_a_l_interface(tmp_path, monkeypatch):
     assert main(["--lang", "es"]) == 0 and appels == [(None, "es")]
     assert main([]) == 0 and appels[-1] == (None, None)            # pas de --lang : l'interface résout ses réglages
     projet = tmp_path / "projet.json"
-    assert main([str(projet), "--lang", "es"]) == 0 and appels[-1] == (str(projet), None)   # double-clic : pas de --lang
+    assert main([str(projet)]) == 0 and appels[-1] == (str(projet), None)          # double-clic : pas de --lang, l'interface résout ses réglages
+    assert main([str(projet), "--lang", "es"]) == 0 and appels[-1] == (str(projet), "es")    # projet donné : --lang est transmise aussi
     monkeypatch.setattr(gui, "lancer", lambda chemin_projet=None: appels.append((chemin_projet, "signature d'avant")))
     assert main(["--lang", "es"]) == 0 and appels[-1] == (None, "signature d'avant")       # fusion de 7b-1 pas encore là
 
