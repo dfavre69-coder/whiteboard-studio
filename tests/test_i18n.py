@@ -78,6 +78,7 @@ Cette vidéo est un Short YouTube : écran vertical 9:16, regardé sur télépho
 Génère cette image avec ton outil de génération d'images ($imagegen), puis enregistre-la dans le dossier de travail courant sous le nom exact « {FICHIER} ». Ne crée aucun autre fichier et ne modifie rien d'autre. Quand le fichier est enregistré, réponds simplement « FAIT ».""",  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
 }
 MODULES_COUVERTS += [("cli.py", 1, 10**9)]       # toute la CLI : aide, messages, option --lang
+MODULES_COUVERTS += [("comfyui.py", 1002, 10**9)]   # installateur interactif (questions, messages) ; les lignes 1–1001 (exécution) : autre tâche
 
 
 @pytest.fixture

@@ -1041,7 +1041,7 @@ class Choix:
 
 
 def _oui(question: str, defaut: bool = True) -> bool:
-    suffixe = "[O/n]" if defaut else "[o/N]"
+    suffixe = tr("[Y/n]") if defaut else tr("[y/N]")
     while True:
         try:
             r = input(f"{question} {suffixe} ").strip().lower()
@@ -1049,7 +1049,7 @@ def _oui(question: str, defaut: bool = True) -> bool:
             return defaut
         if not r:
             return defaut
-        if r[0] in "oy":
+        if r[0] in "oy" or r in ("s", "si"):     # o : oui, y : yes, s : sí (initiale affichée en espagnol)
             return True
         if r[0] == "n":
             return False
@@ -1060,93 +1060,99 @@ def installer_interactif(reglages: Reglages, choix: Choix | None = None, questio
     afficher = lambda m: (sys.stdout.write(m), sys.stdout.flush())  # noqa: E731
     choix = choix or Choix()
     gpu = _gpu()
-    print(f"  Carte graphique : {gpu}" if gpu else
-          "  Aucune carte NVIDIA détectée (nvidia-smi absent) : ComfyUI portable vise les cartes NVIDIA.")
+    print(tr("  Graphics card: {gpu}", gpu=gpu) if gpu else
+          tr("  No NVIDIA card detected (nvidia-smi missing): ComfyUI portable targets NVIDIA cards."))
 
     # 1. ComfyUI : existant ou à installer
     inst = installation(choix.dossier) if choix.dossier else None
     if inst is None and questions:
         for trouve in detecter(reglages):
-            if _oui(f"  ComfyUI trouvé dans {trouve.racine}. L'utiliser (modèles partagés) ?"):
+            if _oui(tr("  ComfyUI found in {path}. Use it (shared models)?", path=trouve.racine)):
                 inst = trouve
                 break
     if inst is None:
         parent = Path(choix.dossier) if choix.dossier else dossier_par_defaut().parent
         if questions and not choix.dossier:
-            print(f"\n  ComfyUI sera installé dans {parent / 'ComfyUI_windows_portable'}")
-            print(f"  (espace libre : {_taille(_libre(parent))} ; prévoir 25 Go pour les images, 65 Go avec la vidéo)")
+            cible = parent / "ComfyUI_windows_portable"
+            print(tr("\n  ComfyUI will be installed in {path}", path=cible))
+            print(tr("  (free space: {free} ; plan for 25 GB for the images, 65 GB with the video)",
+                     free=_taille(_libre(parent))))
             try:
-                autre = input("  Entrée pour accepter, ou tapez un autre dossier : ").strip().strip('"')
+                autre = input(tr("  Enter to accept, or type another folder: ")).strip().strip('"')
             except EOFError:
                 autre = ""
             if autre:
                 parent = Path(autre)
-            if not _oui("  Installer ComfyUI maintenant ?"):
-                print("  ComfyUI non installé : les illustrations restent possibles avec ChatGPT.")
+            if not _oui(tr("  Install ComfyUI now?")):
+                print(tr("  ComfyUI not installed: illustrations remain possible with ChatGPT."))
                 return 10
         try:
             inst = installer_comfyui(parent, afficher)
         except ErreurForfait as e:
             print(f"\n  {e}")
             return 20
-        print(f"  ComfyUI installé : {inst.racine}")
+        print(tr("  ComfyUI installed: {path}", path=inst.racine))
     elif questions and inst.portable and (inst.racine / "update" / "update_comfyui.bat").is_file():
-        choix.mise_a_jour = _oui("  Mettre ComfyUI à jour (conseillé pour FLUX.2 Klein et LTX-2.5) ?", False)
+        choix.mise_a_jour = _oui(tr("  Update ComfyUI (recommended for FLUX.2 Klein and LTX-2.5)?"), False)
     if choix.mise_a_jour:
-        print("  Mise à jour de ComfyUI…")
+        print(tr("  Updating ComfyUI…"))
         mettre_a_jour(inst)
-    print("  Recherche du Python de ComfyUI (quelques secondes)…")
+    print(tr("  Looking for ComfyUI's Python (a few seconds)…"))
     python = choisir_python(inst, reglages.comfyui_python)
     if python is None and questions:
-        print("  Le Python qui fait tourner ce ComfyUI est introuvable (pas de python_embeded ni de venv à côté).")
+        print(tr("  The Python that runs this ComfyUI cannot be found (no python_embeded or venv next to it)."))
         try:
-            saisi = input("  Chemin de son python.exe (Entrée pour passer) : ").strip().strip('"')
+            saisi = input(tr("  Path of its python.exe (Enter to skip): ")).strip().strip('"')
         except EOFError:
             saisi = ""
         if saisi and Path(saisi).is_file():
             reglages.comfyui_python = saisi
             python = Path(saisi)
-    print(f"  Python de ComfyUI : {python}" if python else
-          "  Python de ComfyUI non trouvé : indiquez-le plus tard dans Réglages IA et voix › ComfyUI.")
+    print(tr("  ComfyUI Python: {path}", path=python) if python else
+          tr("  ComfyUI Python not found: enter it later in the AI and voice settings › ComfyUI."))
     reglages.comfyui_dossier = str(inst.racine)
     reglages.enregistrer()
 
     # 2. Les modèles
     if questions and not choix.modeles:
-        print("\n  Modèles à télécharger (les fichiers déjà présents sont gardés) :")
+        print(tr("\n  Models to download (files already present are kept):"))
         for cle, m in MODELES.items():
             manque = modeles_presents(inst, cle)
             if not manque:
-                print(f"    • {m.libelle} : déjà installé.")
+                print(tr("    • {name}: already installed.", name=tr(m.libelle)))
                 choix.modeles.append(cle)
                 continue
             taille = sum(f.go for f in manque)
-            print(f"\n    • {m.libelle} — {taille:.0f} Go\n      {m.description}")
+            print(tr("\n    • {name} — {size} GB\n      {description}", name=tr(m.libelle),
+                     size=f"{taille:.0f}", description=tr(m.description)))
             if m.restreint:
-                print(f"      Accès à accepter d'abord sur {m.page} (compte Hugging Face, jeton de lecture).")
-            if _oui("      Le télécharger ?", defaut=(cle == "z-image-turbo" or m.genre == "video")):
+                print(tr("      Access to accept first on {page} (Hugging Face account, read token).",
+                         page=m.page))
+            if _oui(tr("      Download it?"), defaut=(cle == "z-image-turbo" or m.genre == "video")):
                 choix.modeles.append(cle)
     a_telecharger = [c for c in choix.modeles if c in MODELES and modeles_presents(inst, c)]
     besoin = sum(f.go for c in a_telecharger for f in modeles_presents(inst, c)) * 1e9
     if besoin and _libre(inst.modeles) < besoin + 2e9:
-        print(f"\n  Attention : {_taille(besoin)} à télécharger, seulement {_taille(_libre(inst.modeles))} libres.")
-        if questions and not _oui("  Continuer quand même ?", False):
+        print(tr("\n  Warning: {size} to download, only {free} free.", size=_taille(besoin),
+                 free=_taille(_libre(inst.modeles))))
+        if questions and not _oui(tr("  Continue anyway?"), False):
             return 20
     jeton = choix.jeton or os.environ.get("HF_TOKEN", "")
     code = 0
     for cle in a_telecharger:
         m = MODELES[cle]
         if m.restreint and not jeton and questions:
-            print(f"\n  {m.libelle} : acceptez la licence sur {m.page}, puis collez un jeton de lecture")
-            print("  (huggingface.co › Settings › Access Tokens). Entrée seule pour passer ce modèle.")
+            print(tr("\n  {name}: accept the license on {page}, then paste a read token",
+                     name=tr(m.libelle), page=m.page))
+            print(tr("  (huggingface.co › Settings › Access Tokens). Enter alone to skip this model."))
             try:
-                jeton = input("  Jeton Hugging Face : ").strip()
+                jeton = input(tr("  Hugging Face token: ")).strip()
             except EOFError:
                 jeton = ""
             if not jeton:
-                print(f"  {m.libelle} ignoré.")
+                print(tr("  {name} skipped.", name=tr(m.libelle)))
                 continue
-        print(f"\n  {m.libelle} :")
+        print(tr("\n  {name}:", name=tr(m.libelle)))
         try:
             telecharger_modele(inst, cle, jeton if m.restreint else "", afficher)
         except ErreurForfait as e:
@@ -1163,10 +1169,11 @@ def installer_interactif(reglages: Reglages, choix: Choix | None = None, questio
         if choix.moteur_par_defaut:  # seulement sur demande (option --par-defaut) : ChatGPT reste le défaut
             reglages.moteur_images = "comfyui"
         reglages.enregistrer()
-        nom = MODELES[reglages.comfyui_modele].libelle if reglages.comfyui_modele in MODELES else "workflow perso"
-        print(f"\n  ComfyUI est prêt ({nom}). Pour l'utiliser, cochez « Utiliser ComfyUI (local) » à côté du "
-              "bouton Dessiner.")
+        nom = (tr(MODELES[reglages.comfyui_modele].libelle) if reglages.comfyui_modele in MODELES
+               else tr("custom workflow"))
+        print(tr("\n  ComfyUI is ready ({name}). To use it, check “Use ComfyUI (local)” next to the Draw button.",
+                 name=nom))
     else:
-        print("\n  Aucun modèle d'images complet : relancez « python -m whiteboard comfyui installer » plus tard.")
+        print(tr("\n  No complete image model: run “python -m whiteboard comfyui installer” again later."))
         code = max(code, 10)
     return code
