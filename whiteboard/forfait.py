@@ -363,7 +363,7 @@ def generer_illustrations(demandes: list[Demande], dossier: str | Path, reglages
     for k, d in enumerate(demandes):
         def attente(s, k=k, d=d):
             if etat:
-                etat(tr("Image {i} of {n} ({label}) : ChatGPT is drawing… {seconds} s",
+                etat(tr("Image {i} of {n} ({label}): ChatGPT is drawing… {seconds} s",
                         i=k + 1, n=n, label=d.libelle, seconds=int(s)))
         attente(0)
         try:
@@ -374,7 +374,7 @@ def generer_illustrations(demandes: list[Demande], dossier: str | Path, reglages
                                   "drawn.", restantes, n=restantes))
             break
         except ErreurForfait as e:
-            problemes.append(tr("{label} ({key}) : {error}", label=d.libelle, key=d.cle, error=e))
+            problemes.append(tr("{label} ({key}): {error}", label=d.libelle, key=d.cle, error=e))
             if e.bloquante:
                 restantes = n - k - 1
                 if restantes:
@@ -400,7 +400,7 @@ def verifier_claude(reglages: Reglages, essai: bool = True) -> str:
         return tr("Claude Code found ({version}).", version=nom)
     r = Reglages(**{**vars(reglages), "claude_modele": reglages.claude_modele or "haiku"})
     reponse = generer_claude(tr("Reply with only the word OK."), r, delai=180)
-    return tr("Claude Code {version} : connected, answer received ({answer}).",
+    return tr("Claude Code {version}: connected, answer received ({answer}).",
               version=nom, answer=reponse.strip()[:20])
 
 
@@ -419,4 +419,4 @@ def verifier_codex(reglages: Reglages) -> str:
     if "api key" in bas and "chatgpt" not in bas:
         raise ErreurForfait(tr("Codex is logged in with an API key (billed per use), not with your ChatGPT account. "
                                "Type “codex logout” then “codex login” in a terminal."), bloquante=True)
-    return tr("{version} : {status}.", version=nom, status=_fin(tout, 1) or tr("connected"))
+    return tr("{version}: {status}.", version=nom, status=_fin(tout, 1) or tr("connected"))

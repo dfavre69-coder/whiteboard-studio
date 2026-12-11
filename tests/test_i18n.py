@@ -65,13 +65,7 @@ Este vídeo es un Short de YouTube: pantalla vertical 9:16, visto en el teléfon
 - En "publication", propón además "variantes_accroche": otras dos frases de impacto para la escena 1, para probar varias versiones del Short.
 """,  # ia.py : SECTIONS_SHORT["es"] — section Short du prompt, par langue
     'scènes',  # ia.py : clé « scènes » acceptée en entrée de la réponse de l'IA (donnée lue, jamais affichée)
-    'liste à puces',  # illustrations.py : LIBELLES_MODELES, que gui.py affiche dans la fenêtre Illustrations
-    'chiffre clé',  # illustrations.py : LIBELLES_MODELES, que gui.py affiche dans la fenêtre Illustrations
-    # illustrations.py : textes que la fenêtre Illustrations (gui.py) affiche ou compare tels quels — prompt lui-même traduit par tr()
-    ("Illustration au style « vectoriel plat » pour une vidéo explicative de type tableau blanc : "
-     "contours noirs nets et assez épais, couleurs franches en aplats (sans dégradés ni textures), "
-     "formes simples et lisibles, sujet unique centré, fond entièrement blanc, aucune ombre portée, "
-     "aucun texte, aucune lettre ni chiffre dans l'image, format carré 1024 × 1024"),  # illustrations.py : STYLE_PAR_DEFAUT, que gui.py affiche et compare (fenêtre Illustrations)
+    'sí',  # comfyui.py : _oui — réponse « oui » espagnole acceptée (OUI_PAR_LANGUE) : saisie de l'utilisateur, jamais affichée
 }
 MODULES_COUVERTS += [("cli.py", 1, 10**9)]       # toute la CLI : aide, messages, option --lang
 

@@ -71,7 +71,7 @@ def test_construire_prompt_langue(code):
     assert ia.PHRASES_DUREE[code].replace("{DUREE}", "3") in prompt
     assert re.search(r"\b20 (?:scènes|scenes|escenas)\b", prompt)                  # 3 min / 9 s par scène
     virgule = ia.construire_prompt("Texte.", 2.5, "", False, langue=code)
-    assert ("2,5" in virgule) == (code == "fr") and ("2.5" in virgule) == (code != "fr")   # virgule décimale en français
+    assert ("2,5" in virgule) == (code != "en") and ("2.5" in virgule) == (code == "en")   # virgule décimale en français et en espagnol
     # Short : la section propre à la langue, insérée avant la liste des cliparts, la durée en secondes
     court = ia.construire_prompt("Texte.", 0.75, "", True, langue=code)
     assert not _placeholders(court)
@@ -192,4 +192,7 @@ def test_prompts_illustrations_langue(code):
     livraison = auto[len(corps):].strip()
     assert livraison.startswith(LIVRAISON[code][0]) and livraison.endswith(LIVRAISON[code][1])
     assert f"« {demande.cle}.png »" in livraison if code != "en" else f"“{demande.cle}.png”" in livraison
-    assert I.style_par_defaut("fr") == I.STYLE_PAR_DEFAUT            # le style par défaut affiché par la fenêtre
+    # le style par défaut est une source anglaise : la fenêtre Illustrations affiche tr(STYLE_PAR_DEFAUT), soit en
+    # français le texte d'origine du catalogue, octet pour octet
+    assert I.style_par_defaut("fr") == i18n.tr(I.STYLE_PAR_DEFAUT, "fr") and I.STYLE_PAR_DEFAUT == I.style_par_defaut("en")
+    assert I.style_par_defaut("fr").startswith("Illustration au style « vectoriel plat »")

@@ -35,6 +35,7 @@ from PIL import Image
 
 from .config import Reglages, dossier_config
 from .forfait import Arrete, Demande, ErreurForfait
+from . import i18n
 from .i18n import tr, tr_n
 
 URL_PORTABLE = "https://github.com/Comfy-Org/ComfyUI/releases/latest/download/ComfyUI_windows_portable_nvidia.7z"
@@ -507,17 +508,20 @@ def _erreur_workflow(texte: str) -> str:
     except ValueError:
         return tr("ComfyUI rejects the workflow:\n\n{details}", details=texte[-1500:])
     messages = []
+    bruts = []                                  # texte brut de ComfyUI (jamais traduit) : lui seul est analysé
     err = d.get("error") or {}
     if isinstance(err, dict) and err.get("message"):
         messages.append(err["message"] + (f" ({err['details']})" if err.get("details") else ""))
+        bruts.append(f"{err['message']} {err.get('details') or ''}")
     for noeud, info in (d.get("node_errors") or {}).items():
         for e in info.get("errors", []):
             messages.append(tr("node {node} ({class_type}): {message} {details}", node=noeud,
                                class_type=info.get("class_type", "?"), message=e.get("message", ""),
                                details=e.get("details", "")).strip())
+            bruts.append(f"{e.get('message', '')} {e.get('details', '')}")
     texte = "\n".join(messages) or texte[-1500:]
     conseil = ""
-    bas = texte.lower()
+    bas = "\n".join(bruts).lower() if bruts else texte.lower()   # pas le message traduit (« node 28 (…) »)
     if "not in" in bas and ("unet_name" in bas or "clip_name" in bas or "vae_name" in bas):
         conseil = tr("\n\nA model file is missing: run install.bat again, or type "
                      "“python -m whiteboard comfyui installer” to download it.")
@@ -719,10 +723,16 @@ class PlanPrompts:
 
 
 def plan_prompts(projet, demandes, style: str = "", sujet: str = "") -> PlanPrompts:
-    """`demandes` : celles d'illustrations.preparer()."""
-    return PlanPrompts(consigne_redaction(projet, demandes, sujet) if demandes else "",
-                       [(d.cle, tr("scene {n}", n=d.index + 1), description_simple(projet.scenes[d.index], d.description))
-                        for d in demandes], style)
+    """`demandes` : celles d'illustrations.preparer().
+
+    La consigne et les descriptions adressées à l'IA (Claude, Ollama, modèle d'images) suivent la langue du
+    projet, pas celle de l'interface ; le libellé « scène n », lui, s'affiche à l'écran : langue de l'interface.
+    """
+    with i18n.langue_contenu(getattr(projet, "langue", None) or i18n.langue_courante()):
+        consigne = consigne_redaction(projet, demandes, sujet) if demandes else ""
+        descriptions = [description_simple(projet.scenes[d.index], d.description) for d in demandes]
+    return PlanPrompts(consigne, [(d.cle, tr("scene {n}", n=d.index + 1), description)
+                                  for d, description in zip(demandes, descriptions)], style)
 
 
 def rediger(plan: PlanPrompts, reglages: Reglages, etat: Callable[[str], None] | None = None,
@@ -1040,8 +1050,19 @@ class Choix:
     mise_a_jour: bool = False
 
 
+# Réponses « oui » acceptées, par langue de l'interface — la même liste que l'initiale affichée ([O/n], [Y/n], [S/n]).
+OUI_PAR_LANGUE = {"fr": ("o", "oui", "y", "yes"), "en": ("y", "yes"), "es": ("s", "sí", "si", "y", "yes")}
+# Réponses « non » : les mêmes dans les trois langues ; de plus toute réponse commençant par « n » est un non,
+# comme à l'origine — une réponse méconnue est reposée, il ne doit jamais y avoir de boucle sans fin.
+NON_PAR_LANGUE = {"fr": ("n", "no", "non"), "en": ("n", "no"), "es": ("n", "no")}
+
+
 def _oui(question: str, defaut: bool = True) -> bool:
+    """Une question de l'installateur : « Entrée » garde le défaut ; sinon un début de « oui » (oui, yes, sí) ou de
+    « non » dans la langue de l'interface, toute autre réponse est reposée."""
     suffixe = tr("[Y/n]") if defaut else tr("[y/N]")
+    oui = OUI_PAR_LANGUE.get(i18n.langue_courante(), OUI_PAR_LANGUE["en"])
+    non = NON_PAR_LANGUE.get(i18n.langue_courante(), NON_PAR_LANGUE["en"])
     while True:
         try:
             r = input(f"{question} {suffixe} ").strip().lower()
@@ -1049,9 +1070,9 @@ def _oui(question: str, defaut: bool = True) -> bool:
             return defaut
         if not r:
             return defaut
-        if r[0] in "oy" or r in ("s", "si"):     # o : oui, y : yes, s : sí (initiale affichée en espagnol)
+        if any(mot.startswith(r) for mot in oui):
             return True
-        if r[0] == "n":
+        if r[0] == "n" or any(mot.startswith(r) for mot in non):
             return False
 
 
@@ -1075,7 +1096,7 @@ def installer_interactif(reglages: Reglages, choix: Choix | None = None, questio
         if questions and not choix.dossier:
             cible = parent / "ComfyUI_windows_portable"
             print(tr("\n  ComfyUI will be installed in {path}", path=cible))
-            print(tr("  (free space: {free} ; plan for 25 GB for the images, 65 GB with the video)",
+            print(tr("  (free disk space: {free}; plan for 25 GB for the images, 65 GB with the video)",
                      free=_taille(_libre(parent))))
             try:
                 autre = input(tr("  Enter to accept, or type another folder: ")).strip().strip('"')
@@ -1126,7 +1147,7 @@ def installer_interactif(reglages: Reglages, choix: Choix | None = None, questio
             print(tr("\n    • {name} — {size} GB\n      {description}", name=tr(m.libelle),
                      size=f"{taille:.0f}", description=tr(m.description)))
             if m.restreint:
-                print(tr("      Access to accept first on {page} (Hugging Face account, read token).",
+                print(tr("      Access to request first on {page} (Hugging Face account, read token).",
                          page=m.page))
             if _oui(tr("      Download it?"), defaut=(cle == "z-image-turbo" or m.genre == "video")):
                 choix.modeles.append(cle)
@@ -1144,7 +1165,7 @@ def installer_interactif(reglages: Reglages, choix: Choix | None = None, questio
         if m.restreint and not jeton and questions:
             print(tr("\n  {name}: accept the license on {page}, then paste a read token",
                      name=tr(m.libelle), page=m.page))
-            print(tr("  (huggingface.co › Settings › Access Tokens). Enter alone to skip this model."))
+            print(tr("  (huggingface.co › Settings › Access Tokens). Press Enter alone to skip this model."))
             try:
                 jeton = input(tr("  Hugging Face token: ")).strip()
             except EOFError:

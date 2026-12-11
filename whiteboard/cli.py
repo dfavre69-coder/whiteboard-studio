@@ -27,6 +27,7 @@
 from __future__ import annotations
 
 import argparse
+import inspect
 import sys
 import time
 from pathlib import Path
@@ -57,14 +58,22 @@ def _langue_demandee(argv: list[str]) -> str | None:
     return None
 
 
+def _lancer(chemin: str | None = None, langue: str | None = None) -> None:
+    """Ouvre l'interface, dans `langue` (celle de --lang) quand lancer() sait la recevoir — sinon comme avant."""
+    from .gui import lancer
+    if langue and "langue" in inspect.signature(lancer).parameters:
+        lancer(chemin, langue=langue)
+    else:
+        lancer(chemin)
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     # La langue d'abord — celle de --lang, sinon des réglages, sinon du système — : les analyseurs sont
     # rédigés dans cette langue, pour que « --help » et les messages d'erreur soient traduits.
     definir_langue(resoudre_langue(_langue_demandee(argv) or Reglages.charger().langue))
     if argv and argv[0].lower().endswith(".json"):  # double-clic sur un projet
-        from .gui import lancer
-        lancer(argv[0])
+        _lancer(argv[0])
         return 0
     commun = argparse.ArgumentParser(add_help=False)
     commun.add_argument("--lang", choices=sorted(LANGUES), default=argparse.SUPPRESS,
@@ -111,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
     ia.add_argument("reponse", help=tr("file containing the AI's answer"))
     ia.add_argument("-o", "--sortie", "--output", help=tr("JSON project to create"))
     ia.add_argument("--base", help=tr("project whose settings are reused (format, hand, music…)"))
-    ia.add_argument("--short", action="store_true", help=tr("Short format (1080 × 1920, fast pacing)"))
+    ia.add_argument("--short", action="store_true", help=tr("Short format (1080 × 1920, fast-paced)"))
 
     na = sous_commande("narrations", help=tr("export the voice-over texts (01.txt, 02.txt…)"))
     na.add_argument("projet")
@@ -204,7 +213,7 @@ def main(argv: list[str] | None = None) -> int:
     pu.add_argument("projet")
     pu.add_argument("-o", "--sortie", "--output", help=tr("text file (otherwise: displayed)"))
 
-    sh = sous_commande("short", help=tr("turn a project into a Short: vertical, brisk pacing, subtitles"))
+    sh = sous_commande("short", help=tr("turn a project into a Short: vertical, fast-paced, subtitles"))
     sh.add_argument("projet")
     sh.add_argument("-o", "--sortie", "--output",
                     help=tr("JSON project to create (default: project-name_short.json)"))
@@ -220,8 +229,7 @@ def main(argv: list[str] | None = None) -> int:
         definir_langue(args.lang)       # déjà appliquée plus haut, sauf option abrégée (« --la es ») : la valeur retenue fait foi
 
     if args.commande is None:
-        from .gui import lancer
-        lancer()
+        _lancer(langue=getattr(args, "lang", None))
         return 0
 
     from .projet import Projet, depuis_plan_texte
@@ -352,7 +360,8 @@ def main(argv: list[str] | None = None) -> int:
             a_faire = comfyui.plan_prompts(p, demandes, r.comfyui_style)
             generer = comfyui.generer_illustrations
         else:
-            a_faire = [Demande(d.cle, tr("scene {n}", n=d.index + 1), I.prompt_image(p, d, r.style_illustrations))
+            a_faire = [Demande(d.cle, tr("scene {n}", n=d.index + 1),
+                               I.prompt_image(p, d, r.style_illustrations, langue=p.langue))   # prompt ChatGPT : langue du projet
                        for d in demandes]
             generer = generer_illustrations
         images, problemes = generer(a_faire, dossier, r, lambda m: print(f"\r{m:<70}", end=""))
@@ -442,7 +451,7 @@ def main(argv: list[str] | None = None) -> int:
         dossier = chemin.parent / f"{chemin.stem}_voix"
         largeur = max(2, len(str(len(p.scenes))))
         r = Reglages.charger()
-        empreintes = {i: tts.empreinte(s.narration, r) for i, s in enumerate(p.scenes) if s.narration.strip()}
+        empreintes = {i: tts.empreinte(s.narration, r, p) for i, s in enumerate(p.scenes) if s.narration.strip()}
         phrases = [tts.Phrase(p.scenes[i].narration.strip(), str(dossier / f"{i + 1:0{largeur}d}.wav"), i)
                    for i in empreintes
                    if args.toutes or not (p.scenes[i].audio and Path(p.scenes[i].audio).exists()
@@ -454,7 +463,7 @@ def main(argv: list[str] | None = None) -> int:
             elif msg.get("message"):
                 print(msg["message"])
 
-        for f in tts.generer(phrases, r, afficher, persistant=False):
+        for f in tts.generer(phrases, r, afficher, persistant=False, projet=p):
             sc = p.scenes[f["cle"]]
             sc.audio, sc.caler_sur_audio, sc.audio_empreinte = f["fichier"], True, empreintes[f["cle"]]
         p.enregistrer(chemin)
@@ -474,7 +483,7 @@ def main(argv: list[str] | None = None) -> int:
             if not indices:
                 print(tr("No scene to illustrate: use --scenes 2,4,…"))
                 return 1
-            textes = I.prompts(p, I.preparer(p, indices))
+            textes = I.prompts(p, I.preparer(p, indices), langue=p.langue)     # les scènes décrites dans la langue du projet
             p.enregistrer(chemin)
             sortie = "\n\n" + "=" * 60 + "\n\n"
             contenu = sortie.join(f"LOT {k + 1}\n\n{t}" for k, t in enumerate(textes))

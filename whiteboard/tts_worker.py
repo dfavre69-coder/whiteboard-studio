@@ -25,9 +25,14 @@ import traceback
 from pathlib import Path
 
 # Script lancé seul, par l'interpréteur d'un autre environnement Python : aucun import relatif n'est possible.
-sys.path.insert(0, str(Path(__file__).parent))
-
-import i18n  # noqa: E402  (après le sys.path)
+# Le dossier du paquet n'est ajouté au chemin que le temps d'importer i18n : il est retiré aussitôt, pour que
+# whiteboard/config.py, whiteboard/video.py… n'ombragent pas les imports de premier niveau de l'environnement Qwen.
+_chemin_paquet = str(Path(__file__).parent)
+sys.path.insert(0, _chemin_paquet)
+try:
+    import i18n  # noqa: E402  (après le sys.path)
+finally:
+    del sys.path[0]
 
 _MODELE = {"cle": None, "tts": None}
 _INVITE = {"cle": None, "invite": None}
@@ -170,7 +175,9 @@ def traiter(t, ident=None):
 
 
 def serveur():
-    signaler(etat="serveur", message=i18n.tr("Qwen3-TTS ready to receive jobs."))
+    """Les travaux arrivent ligne par ligne. Le salut part avec le premier travail, dans sa langue : avant lui,
+    la langue de l'interface n'est pas encore connue (rien ne l'affiche : c'est un repère de démarrage)."""
+    salue = False
     for ligne in sys.stdin:
         ligne = ligne.strip()
         if not ligne:
@@ -183,6 +190,10 @@ def serveur():
             break
         ident = t.get("id")
         try:
+            _langue_du_travail(t)
+            if not salue:
+                signaler(etat="serveur", message=i18n.tr("Qwen3-TTS ready to receive jobs."))
+                salue = True
             traiter(t, ident)
         except ErreurTravail as e:
             signaler(etat="erreur", id=ident, message=str(e))

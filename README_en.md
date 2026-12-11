@@ -110,7 +110,7 @@ In the **AI assistant**, paste your text then click **▶ Automate everything**:
 
 A project that has never been saved is stored on its own in `Documents\Whiteboard Studio\<date>-<title>\`. Progress is displayed at the bottom of the main window; **Cancel** stops after the current step. An impossible step (voice-over not set up, ComfyUI missing…) is skipped and reported in the final summary, which offers to open the video. The same check boxes serve the **Create the scenes** button when you paste an AI's answer yourself.
 
-On the command line: `.venv\Scripts\python -m whiteboard auto article.txt` (options `--short`, `--duration`, `--redacteur ollama` to have Ollama write the script, `--engine comfyui`, `--skip illustrations,video`).
+On the command line: `.venv\Scripts\python -m whiteboard auto article.txt` (options `--short`, `--duration`, `--writer ollama` to have Ollama write the script, `--engine comfyui`, `--skip illustrations,video`).
 
 ### Shorts that stop the thumb
 
@@ -217,13 +217,13 @@ The prompt is editable. `whiteboard/assets/prompt_video.md` is the French one; `
 | Image and text | title at the top | caption under the visual |
 | Chapter title | large underlined title | subtitle |
 | Hook (Short) | the punchline, displayed at once then highlighted | a short clarification (optional) |
-| List | title of the list | one point per line (check mark, or icon) |
+| Bullet list | title of the list | one point per line (check mark, or icon) |
 | Connected steps | title of the process | one step per line, linked by arrows |
 | Comparison | title | one column per line (2 or 3), “VS” between two columns |
 | Key figure | the figure, circled | its caption |
 | Quote | the author | the quote |
 | Bar chart | title | one bar per line: `Label: value` |
-| Proportion | “1 out of 4” or “25%” | what it represents |
+| Proportion in pictograms | “1 out of 4” or “25%” | what it represents |
 | Timeline | title | one date per line: `[visual] Date: event` |
 | Speaking character | title (optional) | content of the speech bubble (text, or `[visual]` then text); the visual is the character |
 | End of video | closing message | actions (by default: Subscribe, Like, Comment, as cliparts) |
@@ -301,11 +301,11 @@ Choose **Custom image…** in the *Hand* list and provide a transparent PNG of a
 Handy to automate production. Subcommands and options have an English name, and the French name stays valid as an alias, so both spellings work and older scripts keep running:
 
 - subcommands: `render` (`rendu`), `outline` (`plan`), `import` (`ia`), `voice` (`voix`), `draw` (`dessiner`), `check-ai` (`verifier-ia`), `thumbnail` (`miniature`), `publish` (`publication`); `comfyui` keeps the same name, with the actions `install`, `check`, `try` (`installer`, `verifier`, `essai`); the others have the same name in both languages (`demo`, `prompt`, `narrations`, `ollama`, `claude`, `tts`, `illustrations`, `images`, `auto`, `short`);
-- options: `--output` (`--sortie`), `--duration` (`--duree`), `--preview` (`--apercu`), `--no-extras` (`--sans-annexes`), `--thumbnail` (`--miniature`), `--tone` (`--ton`), `--model` (`--modele`), `--all` (`--toutes`), `--engine` (`--moteur`), `--skip` (`--sans`), `--token` (`--jeton`), `--as-default` (`--par-defaut`), `--no-test` (`--sans-essai`), `--tool` (`--outil`), `--subtitles` (`--sous-titres`), `--dir` (`--dossier`), `--writer` (`--redacteur`), `--models` (`--modeles`), `--text` (`--texte`).
+- options: `--output` (`--sortie`), `--duration` (`--duree`), `--preview` (`--apercu`), `--no-extras` (`--sans-annexes`), `--thumbnail` (`--miniature`), `--tone` (`--ton`), `--model` (`--modele`), `--all` (`--toutes`), `--engine` (`--moteur`), `--skip` (`--sans`), `--token` (`--jeton`), `--as-default` (`--par-defaut`), `--no-test` (`--sans-essai`), `--tool` (`--outil`), `--subtitles` (`--sous-titres`), `--dir` (`--dossier`), `--writer` (`--redacteur`), `--models` (`--modeles`), `--text` (`--texte`). Write option names in full: abbreviations are not supported.
 
 The other options are spelled the same in both languages (`--short`, `--scenes`, `--scene`, `--base`).
 
-`--lang en|fr|es` sets the language of the interface — help and messages included — and of the projects created during the run. Every subcommand accepts it, and so does `python -m whiteboard` on its own to open the interface.
+`--lang en|fr|es` sets the language of the interface — help and messages included — and of the projects created during the run. Every subcommand accepts it, and so does `python -m whiteboard` on its own: `python -m whiteboard --lang es` opens the interface in Spanish.
 
 ```bash
 # Build the video of a project
@@ -336,7 +336,7 @@ The other options are spelled the same in both languages (`--short`, `--scenes`,
 
 # ComfyUI locally
 .venv\Scripts\python -m whiteboard comfyui install                  # ComfyUI and its models (questions)
-.venv\Scripts\python -m whiteboard comfyui install --modeles z-image-turbo,ltx-2.5 --token hf_xxx   # models to download
+.venv\Scripts\python -m whiteboard comfyui install --models z-image-turbo,ltx-2.5 --token hf_xxx   # models to download
 .venv\Scripts\python -m whiteboard comfyui check                    # folder, models present
 .venv\Scripts\python -m whiteboard comfyui try                      # a test image
 .venv\Scripts\python -m whiteboard draw my-project.json --engine comfyui
@@ -352,7 +352,7 @@ The other options are spelled the same in both languages (`--short`, `--scenes`,
 # Shorts and publication
 .venv\Scripts\python -m whiteboard short my-project.json                 # copy of the project as a Short (vertical, pace, cuts, karaoke)
 .venv\Scripts\python -m whiteboard render my-project.json --thumbnail    # video + .srt + publication sheet + thumbnail
-.venv\Scripts\python -m whiteboard thumbnail my-project.json --texte "3 mistakes" --scene 2   # thumbnail text
+.venv\Scripts\python -m whiteboard thumbnail my-project.json --text "3 mistakes" --scene 2   # thumbnail text
 .venv\Scripts\python -m whiteboard publish my-project.json
 
 # Create the demonstration project

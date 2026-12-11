@@ -245,7 +245,7 @@ def test_tts(tmp_path, monkeypatch):
     """--all régénère aussi les voix off à jour, comme --toutes ; sans l'option, seules les manquantes le sont."""
     demandes = []
 
-    def generer(phrases, r, evenement=None, arret=None, persistant=None):
+    def generer(phrases, r, evenement=None, arret=None, persistant=None, projet=None):
         demandes.append([p.cle for p in phrases])
         for p in phrases:
             Path(p.sortie).write_bytes(b"RIFF voix off")

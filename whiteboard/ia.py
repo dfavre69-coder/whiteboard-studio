@@ -186,7 +186,7 @@ PHRASES_DUREE_SHORT = {"fr": "environ {SECONDES} secondes (Short vertical)", "en
                        "es": "alrededor de {SECONDES} segundos (Short vertical)"}
 ANCRES_CLIPARTS = {"fr": "## Cliparts en couleur disponibles", "en": "## Color cliparts available",
                    "es": "## Cliparts en color disponibles"}
-SEPARATEUR_DECIMAL = {"fr": ",", "en": ".", "es": "."}
+SEPARATEUR_DECIMAL = {"fr": ",", "en": ".", "es": ","}   # typographie espagnole : 2,5
 
 
 def fichier_prompt(langue: str) -> Path:
