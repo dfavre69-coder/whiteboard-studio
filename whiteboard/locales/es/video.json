@@ -1,0 +1,6 @@
+{
+  "Cannot read the duration of “{path}”.": "No se puede leer la duración de “{path}”.",
+  "ffmpeg failed (code {code}):\n{detail}": "ffmpeg ha fallado (código {code}):\n{detail}",
+  "ffmpeg failed while mixing (code {code}):\n{detail}": "ffmpeg ha fallado al mezclar (código {code}):\n{detail}",
+  "ffmpeg not found: run install.bat again (imageio-ffmpeg package).": "ffmpeg no se encuentra: vuelva a ejecutar install.bat (paquete imageio-ffmpeg)."
+}

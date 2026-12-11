@@ -14,6 +14,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from .i18n import tr
+
 _CREATION = {"creationflags": 0x08000000} if sys.platform == "win32" else {}  # pas de console noire
 
 
@@ -25,7 +27,7 @@ def chemin_ffmpeg() -> str:
         trouve = shutil.which("ffmpeg")
         if trouve:
             return trouve
-        raise RuntimeError("ffmpeg introuvable : relancez install.bat (paquet imageio-ffmpeg).")
+        raise RuntimeError(tr("ffmpeg not found: run install.bat again (imageio-ffmpeg package)."))
 
 
 def duree_audio(chemin: str) -> float:
@@ -34,7 +36,7 @@ def duree_audio(chemin: str) -> float:
                          capture_output=True, text=True, errors="replace", **_CREATION)
     m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", res.stderr)
     if not m:
-        raise ValueError(f"Impossible de lire la durée de « {chemin} ».")
+        raise ValueError(tr("Cannot read the duration of “{path}”.", path=chemin))
     h, mn, s = m.groups()
     return int(h) * 3600 + int(mn) * 60 + float(s)
 
@@ -124,7 +126,7 @@ class EcrivainVideo:
         erreur = self._proc.stderr.read().decode("utf-8", "replace") if self._proc.stderr else ""
         code = self._proc.wait()
         if code != 0:
-            raise RuntimeError(f"ffmpeg a échoué (code {code}) :\n{erreur.strip()}")
+            raise RuntimeError(tr("ffmpeg failed (code {code}):\n{detail}", code=code, detail=erreur.strip()))
 
     def fermer(self) -> None:
         self._fin_video()
@@ -146,7 +148,8 @@ class EcrivainVideo:
                     "-t", f"{self.duree:.3f}", self.sortie]
             res = subprocess.run(cmd, capture_output=True, text=True, errors="replace", **_CREATION)
             if res.returncode != 0:
-                raise RuntimeError(f"ffmpeg a échoué au mixage (code {res.returncode}) :\n{res.stderr.strip()}")
+                raise RuntimeError(tr("ffmpeg failed while mixing (code {code}):\n{detail}", code=res.returncode,
+                                      detail=res.stderr.strip()))
         finally:
             if os.path.exists(self._temp):
                 try:

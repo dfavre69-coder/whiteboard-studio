@@ -12,6 +12,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from .i18n import tr
 from .main import charger_main
 from .projet import Projet, Scene
 from .traits import masque_encre, ordre_cellules
@@ -808,7 +809,7 @@ def exporter(projet: Projet, sortie: str, progression: Callable[[float, str], No
         p.fps = max(12, int(p.fps * min(1.0, echelle * 1.3)))
     scenes = [p.scenes[i] for i in indices] if indices is not None else p.scenes
     if not scenes:
-        raise ValueError("Le projet ne contient aucune scène.")
+        raise ValueError(tr("The project contains no scenes."))
     if fichiers_annexes is None:
         fichiers_annexes = echelle == 1.0 and indices is None
 
@@ -820,7 +821,7 @@ def exporter(projet: Projet, sortie: str, progression: Callable[[float, str], No
 
     preparees = []
     for i, sc in enumerate(scenes):
-        signaler(0.0, f"Préparation de la scène {i + 1}/{len(scenes)}…")
+        signaler(0.0, tr("Preparing scene {i}/{n}…", i=i + 1, n=len(scenes)))
         preparees.append(preparer_scene(p, sc))
 
     anim = Animateur(p)
@@ -860,20 +861,21 @@ def exporter(projet: Projet, sortie: str, progression: Callable[[float, str], No
                 fait += 1
                 f_scene += 1
                 if fait % 5 == 0:
-                    signaler(fait / total, f"Scène {i + 1}/{len(preparees)} — image {fait}/{total}")
+                    signaler(fait / total, tr("Scene {i}/{n} — frame {done}/{total}", i=i + 1, n=len(preparees),
+                                              done=fait, total=total))
         while fait < total:  # arrondis : on complète avec la dernière image
             ecrivain.ecrire(derniere)
             fait += 1
     except BaseException:
         ecrivain.annuler()
         raise
-    signaler(1.0, "Finalisation de la vidéo…")
+    signaler(1.0, tr("Finalizing the video…"))
     ecrivain.fermer()
     if fichiers_annexes:
         from .publication import ecrire_annexes
         ecrire_annexes(p, sortie, preparees, debuts, groupes)
     if progression:
-        progression(1.0, "Terminé")
+        progression(1.0, tr("Done"))
     return sortie
 
 
