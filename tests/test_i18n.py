@@ -304,12 +304,17 @@ def _ui(fen, titre):
     messagebox.askyesno(tr("Confirm"), "Tout effacer ?")
     ttk.Button(fen, text=f"Étape {n}").pack()
     messagebox.showerror("Erreur", f"Détail {x}")
+    ttk.Button(parent, text=tr("Saved: {title}", title="Untitled")).pack()
+    self.title(TITRE_APP)
+    self.title("Ma fenêtre")
+    self.title(tr("My window"))
 '''
 
 
 def test_chaines_ui_hors_tr(tmp_path):
-    """Positions d'interface (text=, label=, title=, message=, detail=, messagebox.*) : un littéral y est signalé,
-    un appel tr()/tr_n() ou une variable non ; la chaîne vide est ignorée ; une f-string toujours signalée."""
+    """Positions d'interface (text=, label=, title=, message=, detail=, messagebox.*, titre positionnel d'une
+    fenêtre) : un littéral y est signalé, un appel tr()/tr_n() ou une variable non ; la chaîne vide est ignorée ;
+    une f-string toujours signalée. Les arguments nommés de tr() sont des arguments de mise en forme, jamais signalés."""
     chemin = tmp_path / "exemple.py"
     chemin.write_text(SOURCE_INTERFACE, encoding="utf-8")
     assert chaines_ui_hors_tr(chemin) == [
@@ -319,5 +324,6 @@ def test_chaines_ui_hors_tr(tmp_path):
         (15, "Tout effacer ?"),              # le second argument, le premier étant un appel tr()
         (16, "<f-string> Étape "),           # ttk.Button(text=f"Étape {n}") : l'interpolation doit passer par tr(…, **kw)
         (17, "Erreur"), (17, "<f-string> Détail "),      # messagebox.showerror("Erreur", f"Détail {x}")
+        (20, "Ma fenêtre"),                  # self.title("Ma fenêtre") ; TITRE_APP (variable) et tr(…) restent propres
     ]
     assert chaines_ui_hors_tr(chemin, debut=14, fin=14) == [(14, "Titre"), (14, "Texte"), (14, "Détail")]

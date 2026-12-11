@@ -20,6 +20,8 @@ _MOTS_CLES_INTERFACE = ("text", "label", "title", "message", "detail")
 # Boîtes de dialogue de tkinter : titre et message (les deux premiers arguments) sont affichés.
 _FONCTIONS_MESSAGEBOX = ("showinfo", "showwarning", "showerror", "askyesno", "askquestion", "askokcancel",
                          "askretrycancel")
+# Titre d'une fenêtre posé en positionnel : fenetre.title(…).
+_METHODE_TITRE = "title"
 
 
 class Litteral(NamedTuple):
@@ -80,12 +82,14 @@ def cles_tr(chemin: Path, debut: int = 1, fin: int = 10**9) -> list[tuple[int, s
 
 def chaines_ui_hors_tr(chemin: Path, debut: int = 1, fin: int = 10**9) -> list[tuple[int, str]]:
     """(ligne, littéral) des chaînes affichées hors tr() : valeur de text=, label=, title=, message=, detail=
-    dans un appel quelconque, ou titre et message (deux premiers arguments) de messagebox.*.
+    dans un appel quelconque, titre et message (deux premiers arguments) de messagebox.*, ou titre d'une
+    fenêtre passé en positionnel (<fenêtre>.title(…)).
 
     Ces places doivent porter un appel tr()/tr_n() ou une variable : un mot français sans accent
     (« Titre », « Retirer ») y est invisible pour chaines_hors_tr. Chaîne vide ignorée.
     Une f-string y est toujours signalée (« <f-string> » suivi de ses parties littérales) : l'interpolation
-    doit passer par tr("…", **kw).
+    doit passer par tr("…", **kw). Les arguments nommés de tr()/tr_n() sont des arguments de mise en forme :
+    ils ne sont jamais parcourus.
     """
     arbre = _analyser(chemin)
     cles = _arguments_cles(arbre)
@@ -93,9 +97,14 @@ def chaines_ui_hors_tr(chemin: Path, debut: int = 1, fin: int = 10**9) -> list[t
     for appel in ast.walk(arbre):
         if not isinstance(appel, ast.Call):
             continue
+        nom = _nom_fonction(appel)
+        if nom in _CLES_PAR_FONCTION:
+            continue
         candidats = [argument.value for argument in appel.keywords if argument.arg in _MOTS_CLES_INTERFACE]
-        if _nom_fonction(appel) in _FONCTIONS_MESSAGEBOX:
+        if nom in _FONCTIONS_MESSAGEBOX:
             candidats += appel.args[:2]
+        elif nom == _METHODE_TITRE and isinstance(appel.func, ast.Attribute):
+            candidats += appel.args[:1]
         for candidat in candidats:
             if candidat in cles or not debut <= candidat.lineno <= fin:
                 continue
