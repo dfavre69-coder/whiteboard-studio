@@ -16,7 +16,6 @@ import locale
 import os
 import re
 import sys
-from collections.abc import Iterator
 from contextlib import AbstractContextManager
 from contextvars import ContextVar
 from pathlib import Path
@@ -44,10 +43,11 @@ def normaliser(code: str | None) -> str:
 
 
 def _racine(code: str | None) -> str:
-    """Partie linguistique d'un code de locale (« fr_FR.UTF-8 » → « fr ») ; vide si absente."""
+    """Partie linguistique d'un nom de locale (« fr_FR.UTF-8 » → « fr », « French_France.1252 » → « french ») ;
+    vide si absente."""
     if not isinstance(code, str):
         return ""
-    return re.split(r"[_-]", code.strip().lower(), maxsplit=1)[0]
+    return re.split(r"[_\-.]", code.strip().lower(), maxsplit=1)[0]
 
 
 def _langue_du_nom(nom: str | None) -> str | None:
@@ -56,27 +56,28 @@ def _langue_du_nom(nom: str | None) -> str | None:
     Accepte les codes ISO (« fr_FR.UTF-8 », « es-ES ») et les noms de locale Windows
     (« French_France.1252 », « Spanish_Spain », « English_United States »).
     """
-    if not isinstance(nom, str):
-        return None
-    partie = re.split(r"[_\-.]", nom.strip().lower(), maxsplit=1)[0]
-    return partie if partie in LANGUES else NOMS_LANGUE.get(partie)
+    racine = _racine(nom)
+    return racine if racine in LANGUES else NOMS_LANGUE.get(racine)
 
 
 def langue_systeme() -> str:
     """Langue du système, pour un utilisateur qui n'a rien réglé ; ne lève jamais d'exception.
 
-    Première valeur exploitable parmi LC_ALL, LC_MESSAGES, LANG puis locale.getlocale() ; à défaut,
-    sous Windows, la langue de l'interface système ; sinon CODE_PAR_DEFAUT.
+    Première variable renseignée et non vide parmi LC_ALL, LC_MESSAGES, LANG : elle fait foi (priorité POSIX).
+    Si elle désigne une langue gérée, c'est celle-ci ; sinon (C, POSIX, pt_BR…) c'est CODE_PAR_DEFAUT.
+    Quand aucune ne l'est : locale.getlocale(), puis sous Windows la langue de l'interface système.
     """
-    candidats = [os.environ.get(nom) for nom in ("LC_ALL", "LC_MESSAGES", "LANG")]
+    for nom in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        valeur = os.environ.get(nom)
+        if valeur:
+            return _langue_du_nom(valeur) or CODE_PAR_DEFAUT
     try:
-        candidats.append(locale.getlocale()[0])
+        nom_locale = locale.getlocale()[0]
     except (ValueError, TypeError):
-        pass                       # locale illisible (environnement minimal, CI) : on passe à la suite
-    for candidat in candidats:
-        langue = _langue_du_nom(candidat)
-        if langue is not None:
-            return langue
+        nom_locale = None             # locale illisible (environnement minimal, CI) : on passe à la suite
+    langue = _langue_du_nom(nom_locale)
+    if langue is not None:
+        return langue
     if sys.platform == "win32":
         return _langue_windows()
     return CODE_PAR_DEFAUT
@@ -112,8 +113,8 @@ def definir_langue(code: str) -> str:
 
 
 def resoudre_langue(pref: str | None) -> str:
-    """Langue à appliquer pour un réglage donné : vide ou None → celle du système, sinon le réglage (normalisé)."""
-    if not pref:
+    """Langue à appliquer pour un réglage donné : vide, blanc ou None → celle du système, sinon le réglage (normalisé)."""
+    if not (pref or "").strip():
         return langue_systeme()
     return normaliser(pref)
 
@@ -121,34 +122,41 @@ def resoudre_langue(pref: str | None) -> str:
 def catalogue(code: str) -> dict[str, str]:
     """Catalogue d'une langue : fusion des ``<code>/*.json`` (par ordre de nom de fichier), mise en cache
     par langue (cache vidé par definir_langue). Dossier absent → {}. Ne pas modifier le dictionnaire renvoyé.
+    Un fichier illisible est sauté, avec une ligne sur stderr : le reste du catalogue reste disponible.
     """
     code = normaliser(code)
     if code not in _catalogues:
         fusion: dict[str, str] = {}
         for chemin in sorted((DOSSIER_LOCALES / code).glob("*.json")):
-            fusion.update(json.loads(chemin.read_text(encoding="utf-8")))
+            try:
+                fusion.update(json.loads(chemin.read_text(encoding="utf-8")))
+            except (OSError, ValueError):       # ValueError couvre un JSON mal formé ou un encodage invalide
+                print(f"Catalogue illisible : {chemin}", file=sys.stderr)
         _catalogues[code] = fusion
     return _catalogues[code]
 
 
-def tr(texte: str, *, langue: str | None = None, **kwargs) -> str:
+def tr(texte: str, langue: str | None = None, /, **kwargs) -> str:
     """Traduit un texte anglais : la valeur du catalogue de la langue, sinon le texte lui-même ;
     puis ``.format(**kwargs)`` — seulement si des arguments nommés sont donnés.
+
+    `texte` et `langue` sont positionnels uniquement, pour laisser ces noms aux placeholders :
+    tr("Hello", "fr"), tr("Écrit : {texte}", texte=…).
     """
     code = normaliser(langue) if langue else langue_courante()
     sortie = catalogue(code).get(texte, texte)
     return sortie.format(**kwargs) if kwargs else sortie
 
 
-def tr_n(singulier: str, pluriel: str, n: int, /, *, langue: str | None = None, **kwargs) -> str:
+def tr_n(singulier: str, pluriel: str, n: int, langue: str | None = None, /, **kwargs) -> str:
     """Traduit selon un nombre : pluriel si n > 1 en français (« 0 scène »), si n ≠ 1 dans les autres langues.
 
-    n est positionnel uniquement, pour pouvoir le passer aussi à la mise en forme :
-    tr_n("{n} scene", "{n} scenes", n, n=n).
+    n et langue sont positionnels uniquement, pour pouvoir les passer aussi à la mise en forme
+    ou les utiliser comme placeholder : tr_n("{n} scene", "{n} scenes", n, "fr", n=n).
     """
     code = normaliser(langue) if langue else langue_courante()
     pluriel_si = n > 1 if code == "fr" else n != 1
-    return tr(pluriel if pluriel_si else singulier, langue=code, **kwargs)
+    return tr(pluriel if pluriel_si else singulier, code, **kwargs)
 
 
 @contextlib.contextmanager

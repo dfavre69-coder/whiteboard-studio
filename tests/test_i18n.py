@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from whiteboard import i18n
-from i18n_lint import cles_tr, chaines_hors_tr
+from i18n_lint import cles_tr, chaines_hors_tr, chaines_ui_hors_tr
 
 RACINE = Path(__file__).resolve().parent.parent
 
@@ -52,6 +52,7 @@ def test_normaliser():
     assert i18n.normaliser("fr_FR") == "fr"
     assert i18n.normaliser("es-ES") == "es"
     assert i18n.normaliser("FR") == "fr"
+    assert i18n.normaliser("fr.UTF-8") == "fr"
     assert i18n.normaliser("pt_BR") == "en"
     assert i18n.normaliser("") == "en"
     assert i18n.normaliser(None) == "en"
@@ -63,14 +64,19 @@ def test_langue_systeme(monkeypatch):
     assert i18n.resoudre_langue("") == "fr" and i18n.resoudre_langue(None) == "fr"
     _environ(monkeypatch, LC_MESSAGES="fr_FR.UTF-8", LANG="es_ES.UTF-8")  # LC_MESSAGES avant LANG
     assert i18n.langue_systeme() == "fr"
+    _environ(monkeypatch, LC_ALL="", LANG="es_ES.UTF-8")                # variable vide = non renseignée
+    assert i18n.langue_systeme() == "es"
     _environ(monkeypatch, LANG="es_ES.UTF-8")
     assert i18n.langue_systeme() == "es"
     assert i18n.resoudre_langue("") == "es"        # réglage vide → langue du système
     assert i18n.resoudre_langue(None) == "es"
+    assert i18n.resoudre_langue("  ") == "es"       # réglage blanc aussi
     assert i18n.resoudre_langue("fr") == "fr"      # réglage explicite → c'est lui qui s'applique
     assert i18n.resoudre_langue("pt_BR") == "en"
-    _environ(monkeypatch, LC_ALL="C", LANG="fr_FR.UTF-8")  # valeur inexploitable → source suivante
-    assert i18n.langue_systeme() == "fr"
+    _environ(monkeypatch, LC_ALL="C", LANG="fr_FR.UTF-8")  # première variable renseignée fait loi (POSIX) : C → anglais
+    assert i18n.langue_systeme() == "en"
+    _environ(monkeypatch, LC_ALL="POSIX")
+    assert i18n.langue_systeme() == "en"
     _environ(monkeypatch, LC_ALL="C", LANG="C.UTF-8")
     assert i18n.langue_systeme() == "en"
     _environ(monkeypatch, LANG="de_DE.UTF-8")
@@ -131,11 +137,24 @@ def test_tr_repli_et_format(catalogues_tmp):
     assert i18n.tr("Hello") == "Bonjour"
     assert i18n.tr("Bye") == "Au revoir"
     assert i18n.tr("Missing") == "Missing"
-    assert i18n.tr("Hello", langue="es") == "Hello"
+    assert i18n.tr("Hello", "es") == "Hello"                           # langue imposée, passée en positionnel
+    assert i18n.tr("{texte}", texte="x") == "x"                         # « texte » est libre comme placeholder
+    assert i18n.tr("Project language: {langue}", langue="fr") == "Project language: fr"   # « langue » aussi
     (catalogues_tmp / "fr" / "c.json").write_text(json.dumps({"{n} scene": "{n} scène"}), encoding="utf-8")
     assert i18n.tr("{n} scene", n=2) == "2 scene"      # encore en cache : c.json est ignoré, repli sur l'anglais formaté
     i18n.definir_langue("fr")                        # definir_langue vide le cache
     assert i18n.tr("{n} scene", n=2) == "2 scène"     # la traduction, puis la mise en forme
+    i18n.definir_langue("en")
+    assert i18n.tr("{n} scene", "fr", n=2) == "2 scène"   # langue en positionnel, placeholders en mots-clés
+
+
+def test_catalogue_illisible(catalogues_tmp, capsys):
+    """Un fichier de catalogue illisible est sauté, avec une ligne sur stderr ; les autres fichiers restent lus."""
+    (catalogues_tmp / "fr" / "c.json").write_text('{"Hello": "Salut", ', encoding="utf-8")   # JSON incomplet
+    i18n.definir_langue("fr")
+    assert i18n.catalogue("fr") == {"Hello": "Bonjour", "Bye": "Au revoir"}
+    assert i18n.tr("Hello") == "Bonjour"
+    assert capsys.readouterr().err.strip() == f"Catalogue illisible : {catalogues_tmp / 'fr' / 'c.json'}"
 
 
 def test_tr_n_pluriels(catalogues_tmp):
@@ -148,7 +167,7 @@ def test_tr_n_pluriels(catalogues_tmp):
         assert i18n.tr_n("scene", "scenes", 0) == "scenes"
         assert i18n.tr_n("scene", "scenes", 1) == "scene"
         assert i18n.tr_n("scene", "scenes", 2) == "scenes"
-    assert i18n.tr_n("scene", "scenes", 0, langue="fr") == "scene"   # la langue explicite décide du pluriel
+    assert i18n.tr_n("scene", "scenes", 0, "fr") == "scene"   # la langue explicite (positionnelle) décide du pluriel
     i18n.definir_langue("en")
     assert i18n.tr_n("{n} scene", "{n} scenes", 2, n=2) == "2 scenes"
 
@@ -201,14 +220,15 @@ def test_catalogue_parity_et_cles():
         for cle, valeur_fr in fr.items():
             valeur_es = es[cle]
             assert valeur_fr and valeur_es, f"{nom} : valeur vide pour {cle!r}"
-            assert _placeholders(valeur_fr) == _placeholders(valeur_es), \
-                f"{nom} : placeholders différents pour {cle!r}"
+            attendus = _placeholders(cle)     # le placeholder doit survivre dans chaque langue, sinon KeyError dans tr()
+            assert attendus == _placeholders(valeur_fr) == _placeholders(valeur_es), \
+                f"{nom} : placeholders différents entre la clé, fr et es pour {cle!r}"
             for langue, valeur in (("fr", valeur_fr), ("es", valeur_es)):   # une accolade isolée ferait échouer tr()
                 assert _se_met_en_forme(valeur), f"{nom} ({langue}) : accolade isolée dans la valeur de {cle!r} : {valeur!r}"
     for module, debut, fin in MODULES_COUVERTS:
         cles = {cle for _, cle in cles_tr(RACINE / "whiteboard" / module, debut, fin)}
-        manquantes = sorted(cle for cle in cles
-                            if cle not in _catalogue("fr", module) or cle not in _catalogue("es", module))
+        fr, es = _catalogue("fr", module), _catalogue("es", module)
+        manquantes = sorted(cle for cle in cles if cle not in fr or cle not in es)
         assert not manquantes, f"{module} : clés absentes des catalogues fr/es : {manquantes}"
 
 
@@ -218,6 +238,14 @@ def test_pas_de_francais_hors_tr():
               for ligne, litteral in chaines_hors_tr(RACINE / "whiteboard" / module, debut, fin)
               if litteral not in AUTORISES]
     assert not restes, "français hors tr() :\n" + "\n".join(restes)
+
+
+def test_pas_de_texte_interface_hors_tr():
+    restes = [f"{module}:{ligne}: {litteral!r}"
+              for module, debut, fin in MODULES_COUVERTS
+              for ligne, litteral in chaines_ui_hors_tr(RACINE / "whiteboard" / module, debut, fin)
+              if litteral not in AUTORISES]
+    assert not restes, "texte d'interface hors tr() :\n" + "\n".join(restes)
 
 
 def test_definir_langue_invalide():
@@ -235,9 +263,9 @@ def _cle(dico, valeur):
     """Docstring de fonction (é), ignorée elle aussi."""
     label = i18n.tr("Étape {n}", n=valeur)
     titre = tr_n("Étape", "Étapes", valeur)
-    texte = f"Étape {valeur} : ça va"
+    texte = f"Étape {valeur} : ok"
     message = "Étape " + str(valeur)
-    i18n.tr("Plain", langue="fr")
+    i18n.tr("Plain", "fr")
     return "OK"
 '''
 
@@ -248,10 +276,42 @@ def test_aides_lint(tmp_path):
     chemin.write_text(SOURCE_LINT, encoding="utf-8")
     assert chaines_hors_tr(chemin) == [
         (3, "Étape"),          # clé de dictionnaire
-        (10, "Étape "),        # parties littérales de la f-string, signalées à la ligne de la f-string
-        (10, " : ça va"),
+        (10, "Étape "),        # seule la partie fautive de la f-string, signalée à la ligne de la f-string
         (11, "Étape "),        # chaîne concaténée hors tr()
     ]
-    assert chaines_hors_tr(chemin, debut=10, fin=11) == [(10, "Étape "), (10, " : ça va"), (11, "Étape ")]
+    assert chaines_hors_tr(chemin, debut=10, fin=11) == [(10, "Étape "), (11, "Étape ")]
     assert cles_tr(chemin) == [(8, "Étape {n}"), (9, "Étape"), (9, "Étapes"), (12, "Plain")]
     assert cles_tr(chemin, debut=9, fin=10) == [(9, "Étape"), (9, "Étapes")]
+
+
+SOURCE_INTERFACE = '''\
+import tkinter as tk
+from tkinter import ttk, messagebox
+from whiteboard.i18n import tr
+
+ACTEURS = {"Titre": "titre"}
+
+
+def _ui(fen, titre):
+    ttk.Button(fen, text="Titre").pack()
+    ttk.Button(fen, text=tr("Title")).pack()
+    ttk.Label(fen, text=titre).pack()
+    ttk.Label(fen, text="").pack()
+    messagebox.showerror("Erreur", "Détail")
+    messagebox.showinfo("Titre", message="Texte", detail="Détail")
+    messagebox.askyesno(tr("Confirm"), "Tout effacer ?")
+'''
+
+
+def test_chaines_ui_hors_tr(tmp_path):
+    """Positions d'interface (text=, label=, title=, message=, detail=, messagebox.*) : un littéral y est signalé,
+    un appel tr()/tr_n() ou une variable non ; la chaîne vide est ignorée."""
+    chemin = tmp_path / "exemple.py"
+    chemin.write_text(SOURCE_INTERFACE, encoding="utf-8")
+    assert chaines_ui_hors_tr(chemin) == [
+        (9, "Titre"),        # ttk.Button(text="Titre")
+        (13, "Erreur"), (13, "Détail"),      # titre et message de messagebox.showerror
+        (14, "Titre"), (14, "Texte"), (14, "Détail"),   # positionnel, puis mots-clés message= et detail=
+        (15, "Tout effacer ?"),              # le second argument, le premier étant un appel tr()
+    ]
+    assert chaines_ui_hors_tr(chemin, debut=14, fin=14) == [(14, "Titre"), (14, "Texte"), (14, "Détail")]
