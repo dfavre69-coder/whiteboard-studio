@@ -119,7 +119,8 @@ def test_reglages_langue_defaut_et_persiste(tmp_path):
 def test_cli_lang_aide(capsys, reglages_tmp, code):
     """`--lang <code>` après la sous-commande : l'aide générale et celle de chaque sous-commande sont traduites,
     celle de --lang comprise ; en espagnol, aucun caractère propre au français."""
-    assert set(_sous_commandes(capsys)) == set(SOUS_COMMANDES), "une sous-commande manque à SOUS_COMMANDES/AIDES"
+    # Les alias anglais (tâche 16) s'ajoutent à la liste ; test_cli_alias vérifie l'ensemble exact.
+    assert set(SOUS_COMMANDES) <= set(_sous_commandes(capsys)), "une sous-commande manque à SOUS_COMMANDES/AIDES"
     absents = _absents(capsys, ["--lang", code, "--help"], code,
                       (DESCRIPTION, *(AIDES[cmd][0] for cmd in SOUS_COMMANDES)))
     for cmd in SOUS_COMMANDES:

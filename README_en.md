@@ -301,9 +301,9 @@ Choose **Custom image…** in the *Hand* list and provide a transparent PNG of a
 Handy to automate production. Subcommands and options have an English name, and the French name stays valid as an alias, so both spellings work and older scripts keep running:
 
 - subcommands: `render` (`rendu`), `outline` (`plan`), `import` (`ia`), `voice` (`voix`), `draw` (`dessiner`), `check-ai` (`verifier-ia`), `thumbnail` (`miniature`), `publish` (`publication`); `comfyui` keeps the same name, with the actions `install`, `check`, `try` (`installer`, `verifier`, `essai`); the others have the same name in both languages (`demo`, `prompt`, `narrations`, `ollama`, `claude`, `tts`, `illustrations`, `images`, `auto`, `short`);
-- options: `--output` (`--sortie`), `--duration` (`--duree`), `--preview` (`--apercu`), `--no-extras` (`--sans-annexes`), `--thumbnail` (`--miniature`), `--tone` (`--ton`), `--model` (`--modele`), `--all` (`--toutes`), `--engine` (`--moteur`), `--skip` (`--sans`), `--token` (`--jeton`), `--as-default` (`--par-defaut`), `--no-test` (`--sans-essai`), `--tool` (`--outil`), `--subtitles` (`--sous-titres`), `--dir` (`--dossier`).
+- options: `--output` (`--sortie`), `--duration` (`--duree`), `--preview` (`--apercu`), `--no-extras` (`--sans-annexes`), `--thumbnail` (`--miniature`), `--tone` (`--ton`), `--model` (`--modele`), `--all` (`--toutes`), `--engine` (`--moteur`), `--skip` (`--sans`), `--token` (`--jeton`), `--as-default` (`--par-defaut`), `--no-test` (`--sans-essai`), `--tool` (`--outil`), `--subtitles` (`--sous-titres`), `--dir` (`--dossier`), `--writer` (`--redacteur`), `--models` (`--modeles`), `--text` (`--texte`).
 
-The other options are spelled the same in both languages (`--short`, `--scenes`, `--scene`, `--base`), except `--redacteur`, `--modeles` and `--texte`, which exist under their French name only.
+The other options are spelled the same in both languages (`--short`, `--scenes`, `--scene`, `--base`).
 
 `--lang en|fr|es` sets the language of the interface — help and messages included — and of the projects created during the run. Every subcommand accepts it, and so does `python -m whiteboard` on its own to open the interface.
 
