@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from .config import Reglages
+from .i18n import tr
 
 
 class ErreurOllama(RuntimeError):
@@ -31,9 +32,10 @@ def lister_modeles(url: str, delai: float = 5) -> list[str]:
         with urllib.request.urlopen(_url(url, "/api/tags"), timeout=delai) as r:
             donnees = json.loads(r.read().decode("utf-8"))
     except urllib.error.URLError as e:
-        raise ErreurOllama(f"Ollama ne répond pas à {url} ({e.reason}). Est-il lancé ?") from e
+        raise ErreurOllama(tr("Ollama does not answer at {url} ({reason}). Is it running?",
+                             url=url, reason=e.reason)) from e
     except (OSError, ValueError) as e:
-        raise ErreurOllama(f"Réponse inattendue d'Ollama : {e}") from e
+        raise ErreurOllama(tr("Unexpected response from Ollama: {error}", error=e)) from e
     return sorted(m.get("name", "") for m in donnees.get("models", []) if m.get("name"))
 
 
@@ -60,7 +62,7 @@ def generer(prompt: str, reglages: Reglages, progression: Callable[[str, Statist
             arret: threading.Event | None = None, format_json: bool = True) -> str:
     """Envoie le prompt au modèle choisi et renvoie sa réponse complète (en continu via `progression`)."""
     if not reglages.ollama_modele:
-        raise ErreurOllama("Aucun modèle Ollama choisi (Réglages IA et voix).")
+        raise ErreurOllama(tr("No Ollama model selected (AI and voice settings)."))
     contenu = prompt + ("\n\n/no_think" if reglages.ollama_sans_reflexion else "")
     corps = {
         "model": reglages.ollama_modele,
@@ -103,9 +105,10 @@ def _envoyer(corps: dict, url: str, progression, arret) -> str:
             detail = json.loads(detail).get("error", detail)
         except ValueError:
             pass
-        raise ErreurOllama(f"Ollama a refusé la requête : {detail}") from e
+        raise ErreurOllama(tr("Ollama rejected the request: {detail}", detail=detail)) from e
     except urllib.error.URLError as e:
-        raise ErreurOllama(f"Ollama ne répond pas à {url} ({e.reason}). Est-il lancé ?") from e
+        raise ErreurOllama(tr("Ollama does not answer at {url} ({reason}). Is it running?",
+                             url=url, reason=e.reason)) from e
     with reponse:
         for ligne in reponse:
             if arret is not None and arret.is_set():
