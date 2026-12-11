@@ -215,7 +215,7 @@ def test_modele_absent_et_refus(faux, tmp_path):
     faux.mode = "refus"
     images, problemes = C.generer_illustrations([Demande("a", "scène 1", "x"), Demande("b", "scène 2", "y")],
                                                 tmp_path, _reglages(faux))
-    assert "fichier de modèle manque" in problemes[0] and "1 image(s) suivante(s)" in problemes[1]
+    assert "fichier de modèle manque" in problemes[0] and "1 image suivante non tentée" in problemes[1]
 
 
 def test_echec_memoire_puis_suite(faux, tmp_path):
