@@ -15,24 +15,30 @@ from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
 
 from PIL import ImageTk
 
-from . import __version__
+from . import __version__, i18n
 from .config import LANGUES_TTS, MODELES_TTS, Reglages
+from .i18n import tr, tr_n
 from .modeles import MODELES, scene_exemple
 from .projet import Projet, Scene, depuis_plan_texte
 from .vecteur import (PREFIXE_CLIPART, PREFIXE_ICONE, categories_cliparts, categories_icones, chercher_cliparts,
                       chercher_icones, vignette_clipart, vignette_icone)
 
 TITRE_APP = "Whiteboard Studio"
-TYPES_IMAGE = [("Images et dessins vectoriels", "*.png *.jpg *.jpeg *.webp *.bmp *.gif *.svg"),
-               ("Dessins vectoriels (SVG)", "*.svg"), ("Tous les fichiers", "*.*")]
-TYPES_AUDIO = [("Audio", "*.wav *.mp3 *.m4a *.ogg *.flac *.aac"), ("Tous les fichiers", "*.*")]
-TYPES_PROJET = [("Projet Whiteboard", "*.json")]
-MODES = {"Dessin puis couleurs": "couleur", "Dessin au trait seulement": "trait"}
-TRANSITIONS = {"Glisser vers la gauche": "glisser", "Fondu": "fondu", "Coupe franche": "coupe"}
-RYTHMES = {"Normal (vidéo longue)": "normal", "Short (nerveux, sans temps mort)": "short"}
-SOUS_TITRES = {"Aucun": "", "Simple (groupes de mots)": "simple", "Karaoké (mot en couleur)": "karaoke"}
+# Libellés affichés : l'anglais est la source et tr() les traduit ; les codes, motifs et tailles (valeurs internes,
+# persistées dans les projets) ne changent jamais. Listes déroulantes : _cle() et _valeur() font l'aller-retour.
+TYPES_IMAGE = [("Images and vector drawings", "*.png *.jpg *.jpeg *.webp *.bmp *.gif *.svg"),
+               ("Vector drawings (SVG)", "*.svg"), ("All files", "*.*")]
+TYPES_AUDIO = [("Audio", "*.wav *.mp3 *.m4a *.ogg *.flac *.aac"), ("All files", "*.*")]
+TYPES_PROJET = [("Whiteboard project", "*.json")]
+MAINS = {"Right hand": "droite", "Left hand": "gauche"}     # main qui tient le stylo (ou chemin d'un PNG)
+MODES = {"Drawing then colors": "couleur", "Line drawing only": "trait"}
+TRANSITIONS = {"Slide left": "glisser", "Crossfade": "fondu", "Straight cut": "coupe"}
+RYTHMES = {"Normal (long video)": "normal", "Short (fast-paced, no dead time)": "short"}
+SOUS_TITRES = {"None": "", "Simple (word groups)": "simple", "Karaoke (colored word)": "karaoke"}
+
+
 def libelle_dessin(moteur: str) -> str:
-    return "Dessiner avec ComfyUI (local)" if moteur == "comfyui" else "Dessiner avec ChatGPT (abonnement)"
+    return tr("Draw with ComfyUI (local)") if moteur == "comfyui" else tr("Draw with ChatGPT (subscription)")
 
 
 def choix_moteur(parent, app, rappel=None) -> ttk.Checkbutton:
@@ -44,14 +50,14 @@ def choix_moteur(parent, app, rappel=None) -> ttk.Checkbutton:
         app.reglages.enregistrer()
         if rappel:
             rappel(app.reglages.moteur_images)
-    case = ttk.Checkbutton(parent, text="Utiliser ComfyUI (local)", variable=v, command=change)
+    case = ttk.Checkbutton(parent, text=tr("Use ComfyUI (local)"), variable=v, command=change)
     case.variable = v  # garde la variable en vie avec la case
     return case
 
 
 FORMATS = {"1920 × 1080 (YouTube, Full HD)": (1920, 1080), "1280 × 720 (HD)": (1280, 720),
            "3840 × 2160 (4K)": (3840, 2160), "1080 × 1920 (Shorts, vertical)": (1080, 1920),
-           "1080 × 1080 (carré)": (1080, 1080)}
+           "1080 × 1080 (square)": (1080, 1080)}
 
 
 def ouvrir_fichier(chemin: str) -> None:
@@ -64,10 +70,20 @@ def ouvrir_fichier(chemin: str) -> None:
 
 
 def _cle(dico: dict, valeur):
+    """Libellé traduit correspondant à une valeur interne ; à défaut, celui de la première entrée."""
     for k, v in dico.items():
         if v == valeur:
-            return k
-    return next(iter(dico))
+            return tr(k)
+    return tr(next(iter(dico)))
+
+
+def _valeur(dico: dict, libelle: str, defaut=None):
+    """Valeur interne du libellé traduit affiché dans une liste déroulante ; defaut si le texte n'en est pas un
+    (format libre « 1000 × 500 »)."""
+    for k, v in dico.items():
+        if tr(k) == libelle:
+            return v
+    return defaut
 
 
 class Application(tk.Tk):
@@ -84,8 +100,9 @@ class Application(tk.Tk):
         self.style.configure("Titre.TLabel", font=("Segoe UI", 11, "bold"))
         self.style.configure("Grand.TButton", padding=(14, 6))
 
-        self.projet = Projet(scenes=[Scene(titre="Ma première scène")])
         self.reglages = Reglages.charger()
+        i18n.definir_langue(i18n.resoudre_langue(getattr(self.reglages, "langue", "")))   # avant tout texte affiché
+        self.projet = Projet(scenes=[Scene(titre=tr("My first scene"))])
         self.chemin: Path | None = None
         self.modifie = False
         self.index = 0
@@ -122,17 +139,17 @@ class Application(tk.Tk):
     def _construire(self) -> None:
         barre = ttk.Frame(self, padding=(8, 6))
         barre.pack(fill="x")
-        for texte, cmd in [("Nouveau", self.nouveau), ("Ouvrir…", self.ouvrir),
-                           ("Enregistrer", self.enregistrer), ("Enregistrer sous…", self.enregistrer_sous),
-                           ("Plan texte…", self.importer_plan),
-                           ("Assistant IA…", self.assistant_ia),
-                           ("Réglages IA et voix…", self.ouvrir_reglages),
-                           ("Démo", self.demo)]:
+        for texte, cmd in [(tr("New"), self.nouveau), (tr("Open…"), self.ouvrir),
+                           (tr("Save"), self.enregistrer), (tr("Save as…"), self.enregistrer_sous),
+                           (tr("Text outline…"), self.importer_plan),
+                           (tr("AI assistant…"), self.assistant_ia),
+                           (tr("AI and voice settings…"), self.ouvrir_reglages),
+                           (tr("Demo"), self.demo)]:
             ttk.Button(barre, text=texte, command=cmd).pack(side="left", padx=2)
-        self.bouton_export = ttk.Button(barre, text="Exporter la vidéo…", style="Grand.TButton",
+        self.bouton_export = ttk.Button(barre, text=tr("Export the video…"), style="Grand.TButton",
                                         command=self.exporter)
         self.bouton_export.pack(side="right", padx=2)
-        self.bouton_apercu = ttk.Button(barre, text="Aperçu animé", command=self.apercu_anime)
+        self.bouton_apercu = ttk.Button(barre, text=tr("Animated preview"), command=self.apercu_anime)
         self.bouton_apercu.pack(side="right", padx=6)
 
         corps = ttk.PanedWindow(self, orient="horizontal")
@@ -141,7 +158,7 @@ class Application(tk.Tk):
         # --- liste des scènes ------------------------------------------
         gauche = ttk.Frame(corps, padding=4)
         corps.add(gauche, weight=0)
-        ttk.Label(gauche, text="Scènes", style="Titre.TLabel").pack(anchor="w")
+        ttk.Label(gauche, text=tr("Scenes"), style="Titre.TLabel").pack(anchor="w")
         cadre_liste = ttk.Frame(gauche)
         cadre_liste.pack(fill="both", expand=True, pady=4)
         self.liste = tk.Listbox(cadre_liste, width=30, activestyle="none", exportselection=False,
@@ -155,33 +172,37 @@ class Application(tk.Tk):
         boutons.pack(fill="x")
         self.menu_modeles = tk.Menu(self, tearoff=0)
         for code, info in MODELES.items():
-            self.menu_modeles.add_command(label=f"{info.libelle} — {info.description}",
+            self.menu_modeles.add_command(label=tr("{label} — {description}", label=info.libelle,
+                                                  description=info.description),
                                           command=lambda c=code: self.ajouter(c))
         self.menu_modeles.add_separator()
-        self.menu_modeles.add_command(label="Scène vide", command=lambda: self.ajouter(None))
-        for i, (texte, cmd) in enumerate([("+ Ajouter ▾", self._menu_ajouter), ("Dupliquer", self.dupliquer),
-                                          ("Supprimer", self.supprimer), ("▲ Monter", lambda: self.deplacer(-1)),
-                                          ("▼ Descendre", lambda: self.deplacer(1))]):
+        self.menu_modeles.add_command(label=tr("Empty scene"), command=lambda: self.ajouter(None))
+        for i, (texte, cmd) in enumerate([(tr("+ Add ▾"), self._menu_ajouter), (tr("Duplicate"), self.dupliquer),
+                                          (tr("Delete"), self.supprimer), (tr("▲ Move up"), lambda: self.deplacer(-1)),
+                                          (tr("▼ Move down"), lambda: self.deplacer(1))]):
             ttk.Button(boutons, text=texte, command=cmd).grid(row=i // 2, column=i % 2, sticky="ew", padx=1, pady=1)
         boutons.columnconfigure((0, 1), weight=1)
         ttk.Separator(gauche).pack(fill="x", pady=6)
-        ttk.Label(gauche, text="Voix off du projet", style="Titre.TLabel").pack(anchor="w")
-        self.bouton_tts = ttk.Button(gauche, text="Générer les voix off (Qwen3-TTS)", command=lambda: self.generer_voix())
+        ttk.Label(gauche, text=tr("Project voice-over"), style="Titre.TLabel").pack(anchor="w")
+        self.bouton_tts = ttk.Button(gauche, text=tr("Generate voice-overs (Qwen3-TTS)"),
+                                      command=lambda: self.generer_voix())
         self.bouton_tts.pack(fill="x", pady=1)
-        ttk.Button(gauche, text="Exporter les narrations (01.txt…)", command=self.exporter_narrations).pack(fill="x", pady=1)
-        ttk.Button(gauche, text="Associer un dossier de voix off…", command=self.associer_voix).pack(fill="x", pady=1)
-        ttk.Label(gauche, text="Illustrations", style="Titre.TLabel").pack(anchor="w", pady=(6, 0))
-        ttk.Button(gauche, text="Illustrations sur mesure (ChatGPT, ComfyUI)…", command=self.illustrations_ia).pack(fill="x", pady=1)
-        ttk.Label(gauche, text="Publication", style="Titre.TLabel").pack(anchor="w", pady=(6, 0))
-        ttk.Button(gauche, text="Exporter la miniature (PNG)…", command=self.exporter_miniature).pack(fill="x", pady=1)
-        ttk.Button(gauche, text="Fiche de publication (titres, description…)", command=self.fiche_publication).pack(fill="x", pady=1)
+        ttk.Button(gauche, text=tr("Export narrations (01.txt…)"), command=self.exporter_narrations).pack(fill="x", pady=1)
+        ttk.Button(gauche, text=tr("Link a voice-over folder…"), command=self.associer_voix).pack(fill="x", pady=1)
+        ttk.Label(gauche, text=tr("Illustrations"), style="Titre.TLabel").pack(anchor="w", pady=(6, 0))
+        ttk.Button(gauche, text=tr("Custom illustrations (ChatGPT, ComfyUI)…"), command=self.illustrations_ia).pack(
+            fill="x", pady=1)
+        ttk.Label(gauche, text=tr("Publication"), style="Titre.TLabel").pack(anchor="w", pady=(6, 0))
+        ttk.Button(gauche, text=tr("Export the thumbnail (PNG)…"), command=self.exporter_miniature).pack(fill="x", pady=1)
+        ttk.Button(gauche, text=tr("Publication sheet (titles, description…)"), command=self.fiche_publication).pack(
+            fill="x", pady=1)
         self.label_duree = ttk.Label(gauche, text="", foreground="#555")
         self.label_duree.pack(anchor="w", pady=(6, 0))
 
         # --- éditeur de scène ------------------------------------------
         milieu = ttk.Frame(corps, padding=(10, 4))
         corps.add(milieu, weight=1)
-        ttk.Label(milieu, text="Scène sélectionnée", style="Titre.TLabel").grid(row=0, column=0, columnspan=4, sticky="w")
+        ttk.Label(milieu, text=tr("Selected scene"), style="Titre.TLabel").grid(row=0, column=0, columnspan=4, sticky="w")
         self.v_modele = tk.StringVar()
         self.v_titre = tk.StringVar()
         self.v_image = tk.StringVar()
@@ -194,7 +215,7 @@ class Application(tk.Tk):
         self.v_sensibilite = tk.IntVar()
 
         r = 1
-        ttk.Label(milieu, text="Modèle").grid(row=r, column=0, sticky="w", pady=3)
+        ttk.Label(milieu, text=tr("Model")).grid(row=r, column=0, sticky="w", pady=3)
         cadre_mod = ttk.Frame(milieu)
         cadre_mod.grid(row=r, column=1, columnspan=3, sticky="ew")
         ttk.Combobox(cadre_mod, textvariable=self.v_modele, state="readonly", width=22,
@@ -202,19 +223,19 @@ class Application(tk.Tk):
         self.lbl_modele = ttk.Label(cadre_mod, text="", foreground="#555", wraplength=250, justify="left")
         self.lbl_modele.pack(side="left", padx=8)
         r += 1
-        self.lbl_titre = ttk.Label(milieu, text="Titre", wraplength=95, justify="left")
+        self.lbl_titre = ttk.Label(milieu, text=tr("Title"), wraplength=95, justify="left")
         self.lbl_titre.grid(row=r, column=0, sticky="w", pady=3)
         ttk.Entry(milieu, textvariable=self.v_titre).grid(row=r, column=1, columnspan=3, sticky="ew")
         r += 1
-        ttk.Label(milieu, text="Visuel").grid(row=r, column=0, sticky="w", pady=3)
+        ttk.Label(milieu, text=tr("Visual")).grid(row=r, column=0, sticky="w", pady=3)
         cadre_vis = ttk.Frame(milieu)
         cadre_vis.grid(row=r, column=1, columnspan=3, sticky="ew")
-        ttk.Button(cadre_vis, text="Retirer", command=lambda: self.v_image.set("")).pack(side="right", padx=(2, 0))
-        ttk.Button(cadre_vis, text="Bibliothèque…", command=self._choisir_icone_visuel).pack(side="right", padx=2)
-        ttk.Button(cadre_vis, text="Fichier…", command=self._choisir_image).pack(side="right", padx=2)
+        ttk.Button(cadre_vis, text=tr("Remove"), command=lambda: self.v_image.set("")).pack(side="right", padx=(2, 0))
+        ttk.Button(cadre_vis, text=tr("Library…"), command=self._choisir_icone_visuel).pack(side="right", padx=2)
+        ttk.Button(cadre_vis, text=tr("File…"), command=self._choisir_image).pack(side="right", padx=2)
         ttk.Entry(cadre_vis, textvariable=self.v_image).pack(side="left", fill="x", expand=True)
         r += 1
-        self.lbl_texte = ttk.Label(milieu, text="Texte", wraplength=95, justify="left")
+        self.lbl_texte = ttk.Label(milieu, text=tr("Text"), wraplength=95, justify="left")
         self.lbl_texte.grid(row=r, column=0, sticky="nw", pady=3)
         self.t_texte = tk.Text(milieu, height=4, wrap="word", font=("Segoe UI", 10), undo=True)
         self.t_texte.grid(row=r, column=1, columnspan=3, sticky="ew", pady=3)
@@ -224,50 +245,50 @@ class Application(tk.Tk):
         cadre_aide.grid(row=r, column=1, columnspan=3, sticky="ew")
         self.lbl_aide = ttk.Label(cadre_aide, text="", foreground="#555")
         self.lbl_aide.pack(side="left")
-        ttk.Button(cadre_aide, text="Insérer un visuel…", command=self._inserer_icone).pack(side="right")
+        ttk.Button(cadre_aide, text=tr("Insert a visual…"), command=self._inserer_icone).pack(side="right")
         r += 1
-        ttk.Label(milieu, text="Narration", wraplength=95).grid(row=r, column=0, sticky="nw", pady=3)
+        ttk.Label(milieu, text=tr("Narration"), wraplength=95).grid(row=r, column=0, sticky="nw", pady=3)
         self.t_narration = tk.Text(milieu, height=2, wrap="word", font=("Segoe UI", 10), undo=True,
                                    foreground="#334")
         self.t_narration.grid(row=r, column=1, columnspan=3, sticky="ew", pady=3)
         self.t_narration.bind("<<Modified>>", self._narration_modifiee)
         r += 1
-        ttk.Label(milieu, text="Rendu").grid(row=r, column=0, sticky="w", pady=3)
-        ttk.Combobox(milieu, textvariable=self.v_mode, values=list(MODES), state="readonly",
+        ttk.Label(milieu, text=tr("Rendering")).grid(row=r, column=0, sticky="w", pady=3)
+        ttk.Combobox(milieu, textvariable=self.v_mode, values=[tr(k) for k in MODES], state="readonly",
                      width=28).grid(row=r, column=1, sticky="w")
         r += 1
         ligne = ttk.Frame(milieu)
         ligne.grid(row=r, column=0, columnspan=4, sticky="w", pady=3)
-        ttk.Label(ligne, text="Durée du dessin (s)").pack(side="left")
+        ttk.Label(ligne, text=tr("Drawing time (s)")).pack(side="left")
         self.spin_dessin = ttk.Spinbox(ligne, from_=0.5, to=120, increment=0.5, width=6, textvariable=self.v_dessin)
         self.spin_dessin.pack(side="left", padx=(6, 18))
-        ttk.Label(ligne, text="Pause à la fin (s)").pack(side="left")
+        ttk.Label(ligne, text=tr("Pause at the end (s)")).pack(side="left")
         ttk.Spinbox(ligne, from_=0.5, to=60, increment=0.5, width=6, textvariable=self.v_pause).pack(side="left", padx=6)
         r += 1
-        ttk.Label(milieu, text="Voix off").grid(row=r, column=0, sticky="w", pady=3)
+        ttk.Label(milieu, text=tr("Voice-over")).grid(row=r, column=0, sticky="w", pady=3)
         cadre_voix = ttk.Frame(milieu)
         cadre_voix.grid(row=r, column=1, columnspan=3, sticky="ew")
-        ttk.Button(cadre_voix, text="Retirer", command=lambda: self.v_audio.set("")).pack(side="right", padx=(2, 0))
-        ttk.Button(cadre_voix, text="Fichier…", command=self._choisir_audio).pack(side="right", padx=2)
-        ttk.Button(cadre_voix, text="▶", width=3, command=self._ecouter_voix).pack(side="right", padx=2)
-        ttk.Button(cadre_voix, text="Générer", command=lambda: self.generer_voix([self.index])).pack(side="right", padx=2)
+        ttk.Button(cadre_voix, text=tr("Remove"), command=lambda: self.v_audio.set("")).pack(side="right", padx=(2, 0))
+        ttk.Button(cadre_voix, text=tr("File…"), command=self._choisir_audio).pack(side="right", padx=2)
+        ttk.Button(cadre_voix, text=tr("▶"), width=3, command=self._ecouter_voix).pack(side="right", padx=2)
+        ttk.Button(cadre_voix, text=tr("Generate"), command=lambda: self.generer_voix([self.index])).pack(side="right", padx=2)
         ttk.Entry(cadre_voix, textvariable=self.v_audio).pack(side="left", fill="x", expand=True)
         r += 1
-        ttk.Checkbutton(milieu, text="Caler la durée de la scène sur la voix off",
+        ttk.Checkbutton(milieu, text=tr("Fit the scene duration to the voice-over"),
                         variable=self.v_caler).grid(row=r, column=1, columnspan=3, sticky="w")
         r += 1
-        ttk.Checkbutton(milieu, text="Texte défilant (le Texte s'affiche en grand et défile pendant la lecture)",
+        ttk.Checkbutton(milieu, text=tr("Scrolling text (the Text is displayed large and scrolls during playback)"),
                         variable=self.v_defil).grid(row=r, column=1, columnspan=3, sticky="w")
         r += 1
-        ttk.Label(milieu, text="Détails extraits").grid(row=r, column=0, sticky="w", pady=3)
+        ttk.Label(milieu, text=tr("Details extracted")).grid(row=r, column=0, sticky="w", pady=3)
         cadre_s = ttk.Frame(milieu)
         cadre_s.grid(row=r, column=1, columnspan=3, sticky="ew")
-        ttk.Label(cadre_s, text="peu").pack(side="left", padx=(4, 0))
+        ttk.Label(cadre_s, text=tr("few")).pack(side="left", padx=(4, 0))
         ttk.Scale(cadre_s, from_=0, to=100, variable=self.v_sensibilite,
                   command=lambda v: self.v_sensibilite.set(int(float(v)))).pack(side="left", fill="x", expand=True, padx=6)
-        ttk.Label(cadre_s, text="beaucoup").pack(side="left")
+        ttk.Label(cadre_s, text=tr("many")).pack(side="left")
         r += 1
-        ttk.Label(milieu, text="Aperçu de la scène terminée", style="Titre.TLabel").grid(
+        ttk.Label(milieu, text=tr("Preview of the finished scene"), style="Titre.TLabel").grid(
             row=r, column=0, columnspan=4, sticky="w", pady=(10, 2))
         r += 1
         self.canvas = tk.Canvas(milieu, background="#d9d9d9", highlightthickness=0)
@@ -283,7 +304,7 @@ class Application(tk.Tk):
         # --- réglages du projet ----------------------------------------
         droite = ttk.Frame(corps, padding=(10, 4))
         corps.add(droite, weight=0)
-        ttk.Label(droite, text="Réglages de la vidéo", style="Titre.TLabel").grid(row=0, column=0, columnspan=3, sticky="w")
+        ttk.Label(droite, text=tr("Video settings"), style="Titre.TLabel").grid(row=0, column=0, columnspan=3, sticky="w")
         self.v_format = tk.StringVar()
         self.v_fps = tk.StringVar()
         self.v_main = tk.StringVar()
@@ -297,80 +318,80 @@ class Application(tk.Tk):
         self.v_police = tk.StringVar()
 
         r = 1
-        ttk.Label(droite, text="Format").grid(row=r, column=0, sticky="w", pady=3)
-        ttk.Combobox(droite, textvariable=self.v_format, values=list(FORMATS), state="readonly",
+        ttk.Label(droite, text=tr("Format")).grid(row=r, column=0, sticky="w", pady=3)
+        ttk.Combobox(droite, textvariable=self.v_format, values=[tr(k) for k in FORMATS], state="readonly",
                      width=30).grid(row=r, column=1, columnspan=2, sticky="ew")
         r += 1
-        ttk.Label(droite, text="Images/s").grid(row=r, column=0, sticky="w", pady=3)
+        ttk.Label(droite, text=tr("Frames/s")).grid(row=r, column=0, sticky="w", pady=3)
         ttk.Combobox(droite, textvariable=self.v_fps, values=["24", "25", "30", "50", "60"], state="readonly",
                      width=6).grid(row=r, column=1, sticky="w")
         r += 1
-        ttk.Label(droite, text="Main").grid(row=r, column=0, sticky="w", pady=3)
+        ttk.Label(droite, text=tr("Hand")).grid(row=r, column=0, sticky="w", pady=3)
         self.combo_main = ttk.Combobox(droite, textvariable=self.v_main, state="readonly",
-                                       values=["Main droite", "Main gauche", "Image personnalisée…"], width=22)
+                                       values=[tr(k) for k in MAINS] + [tr("Custom image…")], width=22)
         self.combo_main.grid(row=r, column=1, columnspan=2, sticky="ew")
         self.combo_main.bind("<<ComboboxSelected>>", self._choix_main)
         r += 1
-        ttk.Label(droite, text="Transition").grid(row=r, column=0, sticky="w", pady=3)
-        ttk.Combobox(droite, textvariable=self.v_transition, values=list(TRANSITIONS), state="readonly",
+        ttk.Label(droite, text=tr("Transition")).grid(row=r, column=0, sticky="w", pady=3)
+        ttk.Combobox(droite, textvariable=self.v_transition, values=[tr(k) for k in TRANSITIONS], state="readonly",
                      width=22).grid(row=r, column=1, columnspan=2, sticky="ew")
         r += 1
-        ttk.Label(droite, text="Rythme").grid(row=r, column=0, sticky="w", pady=3)
-        ttk.Combobox(droite, textvariable=self.v_rythme, values=list(RYTHMES), state="readonly",
+        ttk.Label(droite, text=tr("Pace")).grid(row=r, column=0, sticky="w", pady=3)
+        ttk.Combobox(droite, textvariable=self.v_rythme, values=[tr(k) for k in RYTHMES], state="readonly",
                      width=22).grid(row=r, column=1, columnspan=2, sticky="ew")
         r += 1
-        ttk.Label(droite, text="Sous-titres").grid(row=r, column=0, sticky="w", pady=3)
-        ttk.Combobox(droite, textvariable=self.v_sous_titres, values=list(SOUS_TITRES), state="readonly",
+        ttk.Label(droite, text=tr("Subtitles")).grid(row=r, column=0, sticky="w", pady=3)
+        ttk.Combobox(droite, textvariable=self.v_sous_titres, values=[tr(k) for k in SOUS_TITRES], state="readonly",
                      width=22).grid(row=r, column=1, columnspan=2, sticky="ew")
         r += 1
-        ttk.Button(droite, text="Régler pour un Short (vertical, rythme, coupes, karaoké)",
+        ttk.Button(droite, text=tr("Set up for a Short (vertical, pace, cuts, karaoke)"),
                    command=self.regler_short).grid(row=r, column=0, columnspan=3, sticky="ew", pady=(0, 4))
         r += 1
-        ttk.Label(droite, text="Couleurs").grid(row=r, column=0, sticky="w", pady=3)
+        ttk.Label(droite, text=tr("Colors")).grid(row=r, column=0, sticky="w", pady=3)
         cadre_c = ttk.Frame(droite)
         cadre_c.grid(row=r, column=1, columnspan=2, sticky="w")
-        self.b_fond = tk.Button(cadre_c, text="Fond", width=8, relief="groove", command=lambda: self._couleur("fond"))
+        self.b_fond = tk.Button(cadre_c, text=tr("Background"), width=8, relief="groove", command=lambda: self._couleur("fond"))
         self.b_fond.pack(side="left", padx=(0, 4))
-        self.b_encre = tk.Button(cadre_c, text="Encre", width=8, relief="groove", command=lambda: self._couleur("encre"))
+        self.b_encre = tk.Button(cadre_c, text=tr("Ink"), width=8, relief="groove", command=lambda: self._couleur("encre"))
         self.b_encre.pack(side="left")
         r += 1
-        ttk.Label(droite, text="Police").grid(row=r, column=0, sticky="w", pady=3)
+        ttk.Label(droite, text=tr("Font")).grid(row=r, column=0, sticky="w", pady=3)
         ttk.Entry(droite, textvariable=self.v_police, state="readonly").grid(row=r, column=1, sticky="ew")
         cadre_p = ttk.Frame(droite)
         cadre_p.grid(row=r + 1, column=1, columnspan=2, sticky="w")
-        ttk.Button(cadre_p, text="Choisir…", command=self._choisir_police).pack(side="left")
-        ttk.Button(cadre_p, text="Par défaut", command=lambda: self._regler("police", "")).pack(side="left", padx=4)
+        ttk.Button(cadre_p, text=tr("Browse…"), command=self._choisir_police).pack(side="left")
+        ttk.Button(cadre_p, text=tr("Default"), command=lambda: self._regler("police", "")).pack(side="left", padx=4)
         r += 2
         ttk.Separator(droite).grid(row=r, column=0, columnspan=3, sticky="ew", pady=8)
         r += 1
-        ttk.Label(droite, text="Musique de fond").grid(row=r, column=0, columnspan=3, sticky="w")
+        ttk.Label(droite, text=tr("Background music")).grid(row=r, column=0, columnspan=3, sticky="w")
         r += 1
         ttk.Entry(droite, textvariable=self.v_musique, state="readonly").grid(row=r, column=0, columnspan=3, sticky="ew")
         r += 1
         cadre_m = ttk.Frame(droite)
         cadre_m.grid(row=r, column=0, columnspan=3, sticky="w", pady=2)
-        ttk.Button(cadre_m, text="Choisir…", command=self._choisir_musique).pack(side="left")
-        ttk.Button(cadre_m, text="Retirer", command=lambda: self._regler("musique", "")).pack(side="left", padx=4)
+        ttk.Button(cadre_m, text=tr("Browse…"), command=self._choisir_musique).pack(side="left")
+        ttk.Button(cadre_m, text=tr("Remove"), command=lambda: self._regler("musique", "")).pack(side="left", padx=4)
         r += 1
-        ttk.Label(droite, text="Volume").grid(row=r, column=0, sticky="w")
+        ttk.Label(droite, text=tr("Volume")).grid(row=r, column=0, sticky="w")
         ttk.Scale(droite, from_=0, to=60, variable=self.v_volume,
                   command=lambda v: self.v_volume.set(int(float(v)))).grid(row=r, column=1, columnspan=2, sticky="ew")
         r += 1
         cadre_a = ttk.Frame(droite)
         cadre_a.grid(row=r, column=0, columnspan=3, sticky="w")
-        ttk.Checkbutton(cadre_a, text="Musique atténuée sous la voix", variable=self.v_ducking).pack(side="left")
-        ttk.Checkbutton(cadre_a, text="Niveau normalisé (−14 LUFS)", variable=self.v_normaliser).pack(side="left", padx=6)
+        ttk.Checkbutton(cadre_a, text=tr("Music ducked under the voice"), variable=self.v_ducking).pack(side="left")
+        ttk.Checkbutton(cadre_a, text=tr("Normalized level (−14 LUFS)"), variable=self.v_normaliser).pack(side="left", padx=6)
         r += 1
         ttk.Separator(droite).grid(row=r, column=0, columnspan=3, sticky="ew", pady=8)
         r += 1
-        aide = ("Astuces\n"
-                "• « + Ajouter ▾ » propose des scènes toutes prêtes (liste, étapes, chiffre clé…).\n"
-                "• « Icône… » ouvre 4 800 icônes libres ; les fichiers SVG sont dessinés trait par trait.\n"
-                "• Les dessins au trait sur fond blanc (PNG) donnent le plus bel effet.\n"
-                "• Ajoutez une voix off par scène : la durée du dessin s'y cale.\n"
-                "• « Assistant IA… » : une IA transforme votre texte en scènes et en narrations.\n"
-                "• Un plan texte « # Titre » puis le texte crée toutes les scènes d'un coup.\n"
-                "• Ctrl+S : enregistrer.")
+        aide = tr("Tips\n"
+                  "• “+ Add ▾” offers ready-made scenes (list, steps, key figure…).\n"
+                  "• “Icon…” opens 4,800 free icons; SVG files are drawn stroke by stroke.\n"
+                  "• Line drawings on a white background (PNG) give the best effect.\n"
+                  "• Add a voice-over per scene: the drawing time adjusts to it.\n"
+                  "• “AI assistant…”: an AI turns your text into scenes and narrations.\n"
+                  "• A text outline “# Title” followed by the text creates all the scenes at once.\n"
+                  "• Ctrl+S: save.")
         ttk.Label(droite, text=aide, foreground="#555", wraplength=300, justify="left").grid(
             row=r, column=0, columnspan=3, sticky="w")
         droite.columnconfigure(1, weight=1)
@@ -383,13 +404,13 @@ class Application(tk.Tk):
         # --- barre d'état ------------------------------------------------
         etat = ttk.Frame(self, padding=(8, 4))
         etat.pack(fill="x", side="bottom")
-        self.label_etat = ttk.Label(etat, text="Prêt.")
+        self.label_etat = ttk.Label(etat, text=tr("Ready."))
         self.label_etat.pack(side="left")
-        self.bouton_annuler = ttk.Button(etat, text="Annuler", command=self._annuler, state="disabled")
+        self.bouton_annuler = ttk.Button(etat, text=tr("Cancel"), command=self._annuler, state="disabled")
         self.bouton_annuler.pack(side="right")
         self.barre = ttk.Progressbar(etat, length=320, maximum=1.0)
         self.barre.pack(side="right", padx=8)
-        ttk.Label(etat, text=f"v{__version__}", foreground="#888").pack(side="right", padx=8)
+        ttk.Label(etat, text=tr("v{version}", version=__version__), foreground="#888").pack(side="right", padx=8)
 
     # ------------------------------------------------------------ données
     @property
@@ -400,9 +421,9 @@ class Application(tk.Tk):
         self._chargement = True
         p = self.projet
         self.v_format.set(_cle(FORMATS, (p.largeur, p.hauteur)) if (p.largeur, p.hauteur) in FORMATS.values()
-                          else f"{p.largeur} × {p.hauteur}")
+                          else tr("{width} × {height}", width=p.largeur, height=p.hauteur))
         self.v_fps.set(str(p.fps))
-        self.v_main.set({"droite": "Main droite", "gauche": "Main gauche"}.get(p.main, "Image personnalisée…"))
+        self.v_main.set(_cle(MAINS, p.main) if p.main in MAINS.values() else tr("Custom image…"))
         self.v_transition.set(_cle(TRANSITIONS, p.transition))
         self.v_rythme.set(_cle(RYTHMES, p.rythme))
         self.v_sous_titres.set(_cle(SOUS_TITRES, p.sous_titres))
@@ -410,7 +431,7 @@ class Application(tk.Tk):
         self.v_normaliser.set(p.normaliser)
         self.v_musique.set(Path(p.musique).name if p.musique else "")
         self.v_volume.set(int(round(p.volume_musique * 100)))
-        self.v_police.set(Path(p.police).name if p.police else "Manuscrite (fournie)")
+        self.v_police.set(Path(p.police).name if p.police else tr("Handwritten (built-in)"))
         self.b_fond.configure(background=p.fond)
         self.b_encre.configure(background=p.encre, foreground="white")
         self._chargement = False
@@ -422,19 +443,21 @@ class Application(tk.Tk):
         self.liste.delete(0, "end")
         for i, s in enumerate(self.projet.scenes, start=1):
             nom = s.titre or (s.texte.split("\n")[0][:30] if s.texte else "") or \
-                  (Path(s.image).name if s.image else "(vide)")
+                  (Path(s.image).name if s.image else tr("(empty)"))
             marque = " ♪" if s.audio else ""
-            genre = "" if s.modele == "libre" else f"  [{MODELES.get(s.modele, MODELES['libre']).libelle}]"
+            genre = "" if s.modele == "libre" else tr("  [{label}]", label=MODELES.get(s.modele, MODELES["libre"]).libelle)
             if s.defilement:
-                genre = "  [Texte défilant]"
-            self.liste.insert("end", f"{i:>2}. {nom}{marque}{genre}")
+                genre = tr("  [Scrolling text]")
+            self.liste.insert("end", tr("{i}. {name}{mark}{tag}", i=f"{i:>2}", name=nom, mark=marque, tag=genre))
         self.index = min(self.index, len(self.projet.scenes) - 1)
         self.liste.selection_clear(0, "end")
         self.liste.selection_set(self.index)
         self.liste.see(self.index)
         total = sum(s.duree_dessin + s.pause + 0.35 for s in self.projet.scenes)
-        self.label_duree.configure(text=f"{len(self.projet.scenes)} scène(s) · ≈ {int(total // 60)} min {int(total % 60):02d} s"
-                                        "\n(hors calage sur les voix off)")
+        n = len(self.projet.scenes)
+        self.label_duree.configure(text=tr_n("{n} scene · ≈ {min} min {sec} s\n(excluding voice-over syncing)",
+                                             "{n} scenes · ≈ {min} min {sec} s\n(excluding voice-over syncing)",
+                                             n, n=n, min=int(total // 60), sec=f"{int(total % 60):02d}"))
 
     def _charger_scene(self) -> None:
         self._chargement = True
@@ -470,7 +493,7 @@ class Application(tk.Tk):
                 self._maj_aides()
         s.titre = self.v_titre.get()
         s.image = self.v_image.get().strip().strip('"')
-        s.mode = MODES.get(self.v_mode.get(), "couleur")
+        s.mode = _valeur(MODES, self.v_mode.get(), "couleur")
         for attr, var in (("duree_dessin", self.v_dessin), ("pause", self.v_pause)):
             try:
                 setattr(s, attr, max(0.5, float(var.get())))
@@ -509,7 +532,7 @@ class Application(tk.Tk):
         info = MODELES.get(self.scene.modele, MODELES["libre"])
         self.lbl_modele.configure(text=info.description)
         self.lbl_titre.configure(text=info.aide_titre)
-        self.lbl_texte.configure(text="Texte")
+        self.lbl_texte.configure(text=tr("Text"))
         self.lbl_aide.configure(text=info.aide_texte)
 
     def _maj_etat_duree(self) -> None:
@@ -520,15 +543,16 @@ class Application(tk.Tk):
         if self._chargement:
             return
         p = self.projet
-        if self.v_format.get() in FORMATS:
-            p.largeur, p.hauteur = FORMATS[self.v_format.get()]
+        dimensions = _valeur(FORMATS, self.v_format.get())
+        if dimensions is not None:
+            p.largeur, p.hauteur = dimensions
         try:
             p.fps = int(self.v_fps.get())
         except ValueError:
             pass
-        p.transition = TRANSITIONS.get(self.v_transition.get(), "glisser")
-        p.rythme = RYTHMES.get(self.v_rythme.get(), "normal")
-        p.sous_titres = SOUS_TITRES.get(self.v_sous_titres.get(), "")
+        p.transition = _valeur(TRANSITIONS, self.v_transition.get(), "glisser")
+        p.rythme = _valeur(RYTHMES, self.v_rythme.get(), "normal")
+        p.sous_titres = _valeur(SOUS_TITRES, self.v_sous_titres.get(), "")
         try:
             p.volume_musique = int(self.v_volume.get()) / 100
             p.ducking, p.normaliser = bool(self.v_ducking.get()), bool(self.v_normaliser.get())
@@ -549,8 +573,8 @@ class Application(tk.Tk):
             self._maj_titre()
 
     def _maj_titre(self) -> None:
-        nom = self.chemin.name if self.chemin else "Sans titre"
-        self.title(f"{'● ' if self.modifie else ''}{nom} — {TITRE_APP}")
+        nom = self.chemin.name if self.chemin else tr("Untitled")
+        self.title(tr("{modified}{name} — {app}", modified="● " if self.modifie else "", name=nom, app=TITRE_APP))
 
     # ----------------------------------------------------------- scènes
     def _choix_scene(self, _event=None) -> None:
@@ -601,7 +625,8 @@ class Application(tk.Tk):
 
     # ----------------------------------------------------------- fichiers
     def _choisir_image(self) -> None:
-        f = filedialog.askopenfilename(title="Choisir une image", filetypes=TYPES_IMAGE)
+        f = filedialog.askopenfilename(title=tr("Choose an image"),
+                                       filetypes=[(tr(libelle), motif) for libelle, motif in TYPES_IMAGE])
         if f:
             self.v_image.set(f)
 
@@ -622,30 +647,30 @@ class Application(tk.Tk):
         SelecteurIcones(self, inserer)
 
     def _choisir_audio(self) -> None:
-        f = filedialog.askopenfilename(title="Choisir la voix off", filetypes=TYPES_AUDIO)
+        f = filedialog.askopenfilename(title=tr("Choose the voice-over"),
+                                       filetypes=[(tr(libelle), motif) for libelle, motif in TYPES_AUDIO])
         if f:
             self.v_audio.set(f)
 
     def _choisir_musique(self) -> None:
-        f = filedialog.askopenfilename(title="Choisir la musique de fond", filetypes=TYPES_AUDIO)
+        f = filedialog.askopenfilename(title=tr("Choose the background music"),
+                                       filetypes=[(tr(libelle), motif) for libelle, motif in TYPES_AUDIO])
         if f:
             self._regler("musique", f)
 
     def _choisir_police(self) -> None:
-        f = filedialog.askopenfilename(title="Choisir une police", filetypes=[("Polices", "*.ttf *.otf")])
+        f = filedialog.askopenfilename(title=tr("Choose a font"), filetypes=[(tr("Fonts"), "*.ttf *.otf")])
         if f:
             self._regler("police", f)
 
     def _choix_main(self, _event=None) -> None:
-        choix = self.v_main.get()
-        if choix == "Main droite":
-            self._regler("main", "droite")
-        elif choix == "Main gauche":
-            self._regler("main", "gauche")
+        main = _valeur(MAINS, self.v_main.get())      # libellé affiché → valeur interne
+        if main is not None:
+            self._regler("main", main)
         else:
             f = filedialog.askopenfilename(
-                title="PNG transparent d'une main (pointe du stylo en bas à gauche)",
-                filetypes=[("PNG transparent", "*.png")])
+                title=tr("Transparent PNG of a hand (pen tip at the bottom left)"),
+                filetypes=[(tr("Transparent PNG"), "*.png")])
             if f:
                 self.projet.pointe_main = None
                 self._regler("main", f)
@@ -654,7 +679,7 @@ class Application(tk.Tk):
 
     def _couleur(self, attr: str) -> None:
         actuelle = getattr(self.projet, attr)
-        res = colorchooser.askcolor(color=actuelle, title="Choisir une couleur")
+        res = colorchooser.askcolor(color=actuelle, title=tr("Choose a color"))
         if res and res[1]:
             self._regler(attr, res[1])
             self._planifier_apercu()
@@ -662,7 +687,7 @@ class Application(tk.Tk):
     def _confirmer_abandon(self) -> bool:
         if not self.modifie:
             return True
-        rep = messagebox.askyesnocancel(TITRE_APP, "Enregistrer les modifications du projet ?")
+        rep = messagebox.askyesnocancel(TITRE_APP, tr("Save the project changes?"))
         if rep is None:
             return False
         if rep:
@@ -677,7 +702,8 @@ class Application(tk.Tk):
     def ouvrir(self) -> None:
         if not self._confirmer_abandon():
             return
-        f = filedialog.askopenfilename(title="Ouvrir un projet", filetypes=TYPES_PROJET)
+        f = filedialog.askopenfilename(title=tr("Open a project"),
+                                       filetypes=[(tr(libelle), motif) for libelle, motif in TYPES_PROJET])
         if f:
             self._charger(Path(f))
 
@@ -687,7 +713,7 @@ class Application(tk.Tk):
             if not self.projet.scenes:
                 self.projet.scenes.append(Scene())
         except Exception as e:  # noqa: BLE001
-            messagebox.showerror(TITRE_APP, f"Impossible d'ouvrir le projet :\n{e}")
+            messagebox.showerror(TITRE_APP, tr("Cannot open the project:\n{error}", error=e))
             return
         self.chemin, self.modifie, self.index = chemin, False, 0
         self._rafraichir_tout()
