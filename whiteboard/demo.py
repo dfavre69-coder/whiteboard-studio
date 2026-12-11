@@ -6,6 +6,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+from . import i18n
 from .projet import Projet, Scene
 
 NOIR = (30, 30, 30)
@@ -113,39 +114,44 @@ FUSEE_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
 """
 
 
-def creer_demo(dossier: str | Path) -> Path:
-    """Crée images + projet de démonstration ; renvoie le chemin du projet."""
+def creer_demo(dossier: str | Path, langue: str | None = None) -> Path:
+    """Crée images + projet de démonstration, dans la langue donnée (par défaut : la langue de l'interface) ;
+    renvoie le chemin du projet. Les titres et textes sont des sources anglaises passées par tr() ; les visuels
+    (slugs « clipart:… », « personne:… », fichiers) restent tels quels."""
     dossier = Path(dossier)
+    langue = langue or i18n.langue_courante()
     images = dossier / "images"
     images.mkdir(parents=True, exist_ok=True)
     _ampoule(images / "ampoule.png")
     (images / "fusee.svg").write_text(FUSEE_SVG, encoding="utf-8")
     p = Projet(scenes=[
-        Scene(modele="titre", titre="Une idée en 3 étapes", texte="La méthode expliquée simplement",
+        Scene(modele="titre", titre=i18n.tr("An idea in 3 steps", langue),
+              texte=i18n.tr("The method, explained simply", langue),
               image="clipart:ampoule", duree_dessin=4.0, pause=1.5),
         Scene(modele="personnage", image="personne:femme,pensive,lunettes,bleu",
-              texte="[clipart:ampoule] Et si je lançais mon projet ?", duree_dessin=6.0, pause=2.0),
-        Scene(titre="1. Avoir l'idée", image=str(images / "ampoule.png"),
-              texte="Tout commence par une étincelle", duree_dessin=5.0, pause=1.5),
-        Scene(modele="etapes", titre="2. Construire",
-              texte="[clipart:crayon] Dessiner\n[clipart:boite-a-outils] Assembler\n[clipart:coche] Tester",
+              texte=i18n.tr("[clipart:ampoule] What if I launched my project?", langue), duree_dessin=6.0, pause=2.0),
+        Scene(titre=i18n.tr("1. Have the idea", langue), image=str(images / "ampoule.png"),
+              texte=i18n.tr("It all starts with a spark", langue), duree_dessin=5.0, pause=1.5),
+        Scene(modele="etapes", titre=i18n.tr("2. Build", langue),
+              texte=i18n.tr("[clipart:crayon] Draw\n[clipart:boite-a-outils] Assemble\n[clipart:coche] Test", langue),
               duree_dessin=6.0, pause=2.0),
-        Scene(titre="3. Lancer", image=str(images / "fusee.svg"), texte="Et le projet décolle !",
-              duree_dessin=4.5, pause=1.5),
-        Scene(modele="comparaison", titre="Seule ou en équipe ?",
-              texte="[personne:femme,lunettes,bleu,débordée] Seule\n[personne:femme,lunettes,bleu,heureuse] En équipe",
+        Scene(titre=i18n.tr("3. Launch", langue), image=str(images / "fusee.svg"),
+              texte=i18n.tr("And the project takes off!", langue), duree_dessin=4.5, pause=1.5),
+        Scene(modele="comparaison", titre=i18n.tr("Alone or as a team?", langue),
+              texte=i18n.tr("[personne:femme,lunettes,bleu,débordée] Alone\n"
+                            "[personne:femme,lunettes,bleu,heureuse] As a team", langue),
               duree_dessin=6.5, pause=2.0),
-        Scene(modele="graphique", titre="Utilisateurs (exemple)",
-              texte="Mois 1 : 120\nMois 2 : 450\nMois 3 : 1 300", duree_dessin=5.0, pause=2.0),
-        Scene(modele="chronologie", titre="Le calendrier",
-              texte="[clipart:ampoule] Janvier : l'idée\n[clipart:boite-a-outils] Mars : le prototype\n"
-                    "[clipart:fusee] Juin : le lancement", duree_dessin=6.0, pause=2.0),
-        Scene(modele="liste", titre="À retenir",
-              texte="[clipart:dans-le-mille+ok] Partir d'un vrai problème\n"
-                    "[clipart:telephone-portable+non] Éviter les distractions\n"
-                    "[clipart:coeur-rouge] Garder le plaisir", duree_dessin=5.5, pause=2.0),
-        Scene(modele="fin", titre="Merci d'avoir regardé !", duree_dessin=4.0, pause=2.0),
-    ])
+        Scene(modele="graphique", titre=i18n.tr("Users (example)", langue),
+              texte=i18n.tr("Month 1: 120\nMonth 2: 450\nMonth 3: 1,300", langue), duree_dessin=5.0, pause=2.0),
+        Scene(modele="chronologie", titre=i18n.tr("The schedule", langue),
+              texte=i18n.tr("[clipart:ampoule] January: the idea\n[clipart:boite-a-outils] March: the prototype\n"
+                            "[clipart:fusee] June: the launch", langue), duree_dessin=6.0, pause=2.0),
+        Scene(modele="liste", titre=i18n.tr("To remember", langue),
+              texte=i18n.tr("[clipart:dans-le-mille+ok] Start from a real problem\n"
+                            "[clipart:telephone-portable+non] Avoid distractions\n"
+                            "[clipart:coeur-rouge] Keep the fun", langue), duree_dessin=5.5, pause=2.0),
+        Scene(modele="fin", titre=i18n.tr("Thanks for watching!", langue), duree_dessin=4.0, pause=2.0),
+    ], langue=langue)
     chemin = dossier / "demo.json"
     p.enregistrer(chemin)
     return chemin

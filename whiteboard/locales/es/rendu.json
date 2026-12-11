@@ -1,0 +1,7 @@
+{
+  "Done": "Terminado",
+  "Finalizing the video…": "Finalizando el vídeo…",
+  "Preparing scene {i}/{n}…": "Preparando la escena {i}/{n}…",
+  "Scene {i}/{n} — frame {done}/{total}": "Escena {i}/{n} — imagen {done}/{total}",
+  "The project contains no scenes.": "El proyecto no contiene ninguna escena."
+}

@@ -1,0 +1,9 @@
+{
+  "CUDA graphics card unavailable: computing on the processor (slow).": "Tarjeta gráfica CUDA no disponible: cálculo en el procesador (lento).",
+  "Loading the model {model} on {device}…": "Cargando el modelo {model} en {device}…",
+  "Model loaded in {seconds} s (type: {kind}).": "Modelo cargado en {seconds} s (tipo: {kind}).",
+  "Not enough video memory: batches reduced to {n}.": "Memoria de vídeo insuficiente: lotes reducidos a {n}.",
+  "Qwen3-TTS ready to receive jobs.": "Qwen3-TTS listo para recibir trabajos.",
+  "This model clones a voice: indicate a reference audio clip in the settings.": "Este modelo clona una voz: indique un extracto de audio de referencia en los ajustes.",
+  "{name}: {error}": "{name}: {error}"
+}

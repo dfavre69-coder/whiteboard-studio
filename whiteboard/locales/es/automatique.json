@@ -1,0 +1,23 @@
+{
+  "\r   Claude is writing… {n} s   ": "\r   Claude está redactando… {n} s   ",
+  "\r   scene {n}: {duration} s      ": "\r   escena {n}: {duration} s      ",
+  "\r   {n} character   ": "\r   {n} carácter   ",
+  "\r   {n} characters   ": "\r   {n} caracteres   ",
+  ", {c} automatic correction": ", {c} corrección automática",
+  ", {c} automatic corrections": ", {c} correcciones automáticas",
+  "1. Script written by {author}…": "1. Guion redactado por {author}…",
+  "2. Illustrations ({engine})…\n": "2. Ilustraciones ({engine})…\n",
+  "3. Voice-over (Qwen3-TTS)…\n": "3. Voz en off (Qwen3-TTS)…\n",
+  "4. Video…\n": "4. Vídeo…\n",
+  "Completed in {min} min {sec} s.": "Terminado en {min} min {sec} s.",
+  "Illustrations: no scene to illustrate.": "Ilustraciones: ninguna escena que ilustrar.",
+  "Illustrations: {done} of {total}.": "Ilustraciones: {done} de {total}.",
+  "Script: failure ({error}).": "Guion: fallo ({error}).",
+  "Script: {n} scenes{corrections} → {path}": "Guion: {n} escenas{corrections} → {path}",
+  "Script: {n} scene{corrections} → {path}": "Guion: {n} escena{corrections} → {path}",
+  "Video: failure ({error}).": "Vídeo: fallo ({error}).",
+  "Video: {path}": "Vídeo: {path}",
+  "Voice-over: not generated ({error}).": "Voz en off: no generada ({error}).",
+  "Voice-over: {done} of {total}.": "Voz en off: {done} de {total}.",
+  "scene {n}": "escena {n}"
+}

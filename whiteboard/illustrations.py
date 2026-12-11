@@ -23,12 +23,22 @@ from pathlib import Path
 
 from PIL import Image
 
+from . import i18n
+from .i18n import tr
 from .projet import Projet, Scene
 
 TAILLE_LOT = 10
 FICHIER_PROMPT = Path(__file__).parent / "assets" / "prompt_illustrations.md"
-LIBELLES_MODELES = {"libre": "image et texte", "titre": "titre de chapitre", "liste": "liste à puces",
-                    "chiffre": "chiffre clé"}
+# Valeur interne → libellé anglais (clé de tr()) : tout affichage fait tr(LIBELLES_MODELES[…]) ; le prompt des
+# illustrations les traduit dans la langue demandée.
+LIBELLES_MODELES = {"libre": "image and text", "titre": "chapter title", "liste": "bulleted list",
+                    "chiffre": "key figure"}
+LIBELLES_MODELES_PROMPT = LIBELLES_MODELES   # même table : l'ancien nom reste utilisé par _bloc_scene()
+
+
+def style_par_defaut(langue: str | None = None) -> str:
+    """Le style des illustrations quand aucun n'est donné, dans `langue` (défaut : la langue de l'interface)."""
+    return tr(STYLE_PAR_DEFAUT, langue)
 # Modèles dont le champ « Visuel » est une illustration (pas un personnage ni un logo)
 MODELES_ILLUSTRABLES = ("libre", "titre", "liste", "chiffre")
 EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp")
@@ -36,10 +46,12 @@ TAILLE_MAX_IMAGE = 40 * 1024 * 1024      # octets, par image décompressée
 TAILLE_MAX_TOTALE = 400 * 1024 * 1024    # octets, par zip
 PIXELS_MAX = 40_000_000
 
-STYLE_PAR_DEFAUT = ("Illustration au style « vectoriel plat » pour une vidéo explicative de type tableau blanc : "
-                    "contours noirs nets et assez épais, couleurs franches en aplats (sans dégradés ni textures), "
-                    "formes simples et lisibles, sujet unique centré, fond entièrement blanc, aucune ombre portée, "
-                    "aucun texte, aucune lettre ni chiffre dans l'image, format carré 1024 × 1024")
+# Style par défaut des illustrations : source anglaise, affichée par tr(STYLE_PAR_DEFAUT) — le texte français
+# d'origine est la valeur de locales/fr/illustrations.json, octet pour octet.
+STYLE_PAR_DEFAUT = (
+    "Flat vector-style illustration for a whiteboard-type explainer video: clean, fairly thick black outlines, "
+    "bold flat colors (no gradients or textures), simple, readable shapes, a single centered subject, entirely "
+    "white background, no drop shadow, no text, no letters or numbers in the image, square 1024 × 1024 format")
 
 
 @dataclass
@@ -87,30 +99,34 @@ def preparer(projet: Projet, indices: list[int], descriptions: dict[int, str] | 
     return demandes
 
 
-def _bloc_scene(n: int, d: Demande, scene: Scene) -> str:
-    lignes = [f"### Image {n} — fichier « {d.cle}.png »",
-              f"Scène : {LIBELLES_MODELES.get(scene.modele, scene.modele)}"
-              + (f", titre « {scene.titre.strip()} »" if scene.titre.strip() else "")]
+def _bloc_scene(n: int, d: Demande, scene: Scene, langue: str | None = None) -> str:
+    libelle = LIBELLES_MODELES_PROMPT.get(scene.modele)
+    lignes = [tr("### Image {n} — file “{cle}.png”", langue, n=n, cle=d.cle),
+              tr("Scene: {label}", langue, label=tr(libelle, langue) if libelle else scene.modele)
+              + (tr(", title “{title}”", langue, title=scene.titre.strip()) if scene.titre.strip() else "")]
     texte = " / ".join(l.strip() for l in re.sub(r"\[[^\]]*\]", "", scene.texte).split("\n") if l.strip())
     if texte:
-        lignes.append(f"Texte écrit à l'écran : {texte}")
+        lignes.append(tr("On-screen text: {text}", langue, text=texte))
     if scene.narration.strip():
-        lignes.append(f"Voix off : {scene.narration.strip()}")
-    lignes.append(f"Idée imposée : {d.description}" if d.description else
-                  "Idée imposée : aucune, choisis toi-même l'image la plus parlante pour cette scène.")
+        lignes.append(tr("Voice-over: {text}", langue, text=scene.narration.strip()))
+    lignes.append(tr("Imposed idea: {idea}", langue, idea=d.description) if d.description else
+                  tr("Imposed idea: none, choose yourself the most telling image for this scene.", langue))
     return "\n".join(lignes)
 
 
 def prompts(projet: Projet, demandes: list[Demande], style: str = "", sujet: str = "",
-            taille_lot: int = TAILLE_LOT) -> list[str]:
-    """Le prompt des illustrations, découpé en lots de `taille_lot` images au plus."""
+            taille_lot: int = TAILLE_LOT, langue: str | None = None) -> list[str]:
+    """Le prompt des illustrations, découpé en lots de `taille_lot` images au plus, dans `langue`
+    (par défaut : la langue de l'interface). Le fichier prompt_illustrations.md, lui, est resté en français :
+    il ne parle pas de langue, puisque les images ne contiennent aucun texte."""
     modele = FICHIER_PROMPT.read_text(encoding="utf-8")
-    style = style.strip().rstrip(".") or STYLE_PAR_DEFAUT
-    sujet = sujet.strip() or sujet_par_defaut(projet) or "(non précisé)"
+    langue = i18n.normaliser(langue) if langue else i18n.langue_courante()
+    style = style.strip().rstrip(".") or style_par_defaut(langue)
+    sujet = sujet.strip() or sujet_par_defaut(projet) or tr("(not specified)", langue)
     lots = [demandes[i:i + taille_lot] for i in range(0, len(demandes), taille_lot)]
     resultat = []
     for n, lot in enumerate(lots, start=1):
-        blocs = "\n\n".join(_bloc_scene(k, d, projet.scenes[d.index]) for k, d in enumerate(lot, start=1))
+        blocs = "\n\n".join(_bloc_scene(k, d, projet.scenes[d.index], langue) for k, d in enumerate(lot, start=1))
         valeurs = {
             "{SUJET}": sujet, "{STYLE}": style, "{NB}": str(len(lot)), "{S}": "s" if len(lot) > 1 else "",
             "{LOT}": f" (lot {n} sur {len(lots)})" if len(lots) > 1 else "",
@@ -124,16 +140,20 @@ def prompts(projet: Projet, demandes: list[Demande], style: str = "", sujet: str
     return resultat
 
 
-LIVRAISON_AUTOMATIQUE = """## Livraison
+# Livraison automatique (une image, IA qui l'enregistre elle-même) : le titre « ## Livraison » du fichier français
+# sert de repère à prompt_image() ; le texte est traduit.
+LIVRAISON_AUTOMATIQUE = (
+    "## Delivery\n\nGenerate this image with your image generation tool ($imagegen), then save it in the "
+    "current working directory under the exact name “{file}”. Create no other file and change nothing "
+    "else. When the file is saved, reply simply “DONE”.")
 
-Génère cette image avec ton outil de génération d'images ($imagegen), puis enregistre-la dans le dossier de travail courant sous le nom exact « {FICHIER} ». Ne crée aucun autre fichier et ne modifie rien d'autre. Quand le fichier est enregistré, réponds simplement « FAIT »."""
 
-
-def prompt_image(projet: Projet, demande: Demande, style: str = "", sujet: str = "") -> str:
+def prompt_image(projet: Projet, demande: Demande, style: str = "", sujet: str = "",
+                 langue: str | None = None) -> str:
     """Prompt d'une seule illustration, pour une IA qui l'enregistre elle-même (Codex)."""
-    texte = prompts(projet, [demande], style, sujet, taille_lot=1)[0]
+    texte = prompts(projet, [demande], style, sujet, taille_lot=1, langue=langue)[0]
     corps = texte.split("## Livraison")[0].rstrip()
-    return corps + "\n\n" + LIVRAISON_AUTOMATIQUE.replace("{FICHIER}", f"{demande.cle}.png")
+    return corps + "\n\n" + tr(LIVRAISON_AUTOMATIQUE, langue, file=f"{demande.cle}.png")
 
 
 def manque_image(projet: Projet, demande: Demande, dossier: str | Path) -> bool:
@@ -166,10 +186,10 @@ def _lire_images(sources: list[str | Path]) -> list[tuple[str, bytes]]:
                     if Path(nom).suffix.lower() not in EXTENSIONS:
                         continue
                     if info.file_size > TAILLE_MAX_IMAGE:
-                        raise ValueError(f"« {nom} » est trop volumineux.")
+                        raise ValueError(tr("“{name}” is too large.", name=nom))
                     total += info.file_size
                     if total > TAILLE_MAX_TOTALE:
-                        raise ValueError(f"Le zip « {source.name} » est trop volumineux.")
+                        raise ValueError(tr("The zip “{name}” is too large.", name=source.name))
                     images.append((nom, z.read(info)))
         elif source.suffix.lower() in EXTENSIONS:
             images.append((source.name, source.read_bytes()))
@@ -179,7 +199,7 @@ def _lire_images(sources: list[str | Path]) -> list[tuple[str, bytes]]:
 def _ouvrir(contenu: bytes) -> Image.Image:
     img = Image.open(io.BytesIO(contenu))
     if img.width * img.height > PIXELS_MAX:
-        raise ValueError("image trop grande")
+        raise ValueError(tr("Image too large"))
     img.load()
     return img.convert("RGBA") if "A" in img.getbands() or img.mode == "P" else img.convert("RGB")
 
@@ -198,7 +218,7 @@ def charger(projet: Projet, sources: list[str | Path], dossier: str | Path) -> R
         try:
             img = _ouvrir(contenu)
         except Exception:  # noqa: BLE001
-            remarques.append(f"« {nom} » n'est pas une image lisible, ignorée.")
+            remarques.append(tr("“{name}” is not a readable image, ignored.", name=nom))
             continue
         cle = Path(nom).stem.lower()
         if cle not in attendues:
@@ -215,14 +235,15 @@ def charger(projet: Projet, sources: list[str | Path], dossier: str | Path) -> R
     for (nom, img), cle in zip(sans_cle, restantes):
         associees.append(_ranger(projet, attendues[cle], cle, img, dossier))
         deja.add(cle)
-        remarques.append(f"« {nom} » ne portait pas un nom attendu : rattachée à la scène "
-                         f"{attendues[cle] + 1} ({cle}), dans l'ordre. Vérifiez qu'elle correspond.")
+        remarques.append(tr("“{name}” did not have an expected name: attached to scene {n} ({cle}), in order. "
+                            "Check that it matches.", name=nom, n=attendues[cle] + 1, cle=cle))
     for nom, _ in sans_cle[len(restantes):]:
-        remarques.append(f"« {nom} » : aucune scène ne l'attend, ignorée.")
+        remarques.append(tr("“{name}”: no scene is waiting for it, ignored.", name=nom))
     manquantes = [c for c in attendues if c not in deja and not _a_deja_image(projet.scenes[attendues[c]], dossier)]
     if manquantes:
-        remarques.append("Encore sans illustration : " + ", ".join(
-            f"scène {attendues[c] + 1} ({c})" for c in sorted(manquantes, key=lambda c: _numero(c) or 0)) + ".")
+        remarques.append(tr("Still without an illustration: {scenes}.", scenes=", ".join(
+            tr("scene {n} ({cle})", n=attendues[c] + 1, cle=c)
+            for c in sorted(manquantes, key=lambda c: _numero(c) or 0))))
     return Resultat(associees, remarques)
 
 

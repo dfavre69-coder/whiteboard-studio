@@ -1,4 +1,4 @@
-# Environnement Python
+# Python environment
 .venv/
 __pycache__/
 *.pyc
@@ -7,14 +7,14 @@ build/
 dist/
 *.egg-info/
 
-# Vidéos et projets de travail (gardez-les hors du dépôt)
+# Videos and working projects (keep them out of the repository)
 *.mp4
 *.mov
 demo/
 demo-whiteboard/
 mes-projets/
 
-# Voix off et extraits de voix (à ne pas publier)
+# Voice-overs and voice excerpts (not to be published)
 *_voix/
 *_illustrations/
 *.wav
@@ -22,7 +22,7 @@ mes-projets/
 *.m4a
 projets/
 
-# ComfyUI et ses modèles, s'ils sont installés dans le dossier de l'appli
+# ComfyUI and its models, if they are installed in the app folder
 ComfyUI_windows_portable/
 *.7z
 *.part

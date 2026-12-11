@@ -35,6 +35,8 @@ from PIL import Image
 
 from .config import Reglages, dossier_config
 from .forfait import Arrete, Demande, ErreurForfait
+from . import i18n
+from .i18n import tr, tr_n
 
 URL_PORTABLE = "https://github.com/Comfy-Org/ComfyUI/releases/latest/download/ComfyUI_windows_portable_nvidia.7z"
 DELAI_DEMARRAGE = 240        # secondes pour que ComfyUI réponde (premier lancement : plus long)
@@ -61,7 +63,7 @@ class Fichier:
 @dataclass(frozen=True)
 class Modele:
     cle: str
-    libelle: str
+    libelle: str                    # anglais (clé de tr()) : tout affichage fait tr(modele.libelle)
     genre: str                       # « image » ou « video »
     fichiers: tuple[Fichier, ...]
     description: str = ""
@@ -82,7 +84,7 @@ MODELES: dict[str, Modele] = {m.cle: m for m in (
                 f"{HF}/Comfy-Org/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors", 8.0),
         Fichier("vae", "ae.safetensors",
                 f"{HF}/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors", 0.3),
-    ), "Recommandé : très rapide (8 étapes), excellent en aplats nets. 12 Go de mémoire vidéo conseillés."),
+    ), "Recommended: very fast (8 steps), excellent with clean flat colors. 12 GB of VRAM recommended."),
     Modele("flux2-klein-4b", "FLUX.2 Klein 4B", "image", (
         Fichier("diffusion_models", "flux-2-klein-4b.safetensors",
                 f"{HF}/Comfy-Org/flux2-klein/resolve/main/split_files/diffusion_models/flux-2-klein-4b.safetensors", 7.8),
@@ -90,8 +92,8 @@ MODELES: dict[str, Modele] = {m.cle: m for m in (
                 f"{HF}/Comfy-Org/flux2-klein/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors", 8.0),
         Fichier("vae", "flux2-vae.safetensors",
                 f"{HF}/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors", 0.3),
-    ), "Autre style de rendu (4 étapes), partage l'encodeur de texte de Z-Image Turbo."),
-    Modele("ltx-2.5", "LTX-2.5 (vidéo, pour plus tard)", "video", (
+    ), "Different rendering style (4 steps), shares the text encoder with Z-Image Turbo."),
+    Modele("ltx-2.5", "LTX-2.5 (video, for later)", "video", (
         Fichier("diffusion_models", "ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors",
                 f"{HF}/Lightricks/LTX-2.5/resolve/main/diffusion_models/"
                 "ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors", 21.5),
@@ -105,13 +107,14 @@ MODELES: dict[str, Modele] = {m.cle: m for m in (
         Fichier("latent_upscale_models", "ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors",
                 f"{HF}/Lightricks/LTX-2.5/resolve/main/latent_upscale_models/"
                 "ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors", 1.0),
-    ), "Vidéo avec son (texte → vidéo, image → vidéo). Version INT8 allégée, 24 Go de mémoire vidéo conseillés.",
+    ), "Video with sound (text → video, image → video). Lighter INT8 version, 24 GB of VRAM recommended.",
         restreint=True, page=f"{HF}/Lightricks/LTX-2.5"),
 )}
 MODELES_IMAGES = [c for c, m in MODELES.items() if m.genre == "image"]
-LIBELLES_MOTEURS = {"chatgpt": "ChatGPT (abonnement, via Codex)", "comfyui": "ComfyUI (local, sur la carte graphique)"}
-LIBELLES_REDACTEURS = {"claude": "Claude (abonnement)", "ollama": "Ollama (local)",
-                       "aucun": "Aucun : idée imposée, titre et voix off"}
+# Valeur interne → libellé anglais (clé de tr()) : tout affichage fait tr(LIBELLES_…[…]).
+LIBELLES_MOTEURS = {"chatgpt": "ChatGPT (subscription, via Codex)", "comfyui": "ComfyUI (local, on the graphics card)"}
+LIBELLES_REDACTEURS = {"claude": "Claude (subscription)", "ollama": "Ollama (local)",
+                       "aucun": "None: imposed idea, title and voice-over"}
 
 
 # ---------------------------------------------------------------------------
@@ -357,19 +360,20 @@ class Serveur:
         inst = installation(self.reglages.comfyui_dossier)
         if inst is None:
             raise ErreurForfait(
-                "ComfyUI est introuvable. Relancez install.bat (il propose de l'installer avec ses modèles), ou "
-                "indiquez son dossier dans Réglages IA et voix › ComfyUI.", bloquante=True)
+                tr("ComfyUI cannot be found. Run install.bat again (it offers to install it with its models), or "
+                   "enter its folder in AI and voice settings › ComfyUI."), bloquante=True)
         if etat:
-            etat("Recherche du Python de ComfyUI…")
+            etat(tr("Looking for the ComfyUI Python…"))
         python = choisir_python(inst, self.reglages.comfyui_python)
         if python is None:
             essayes = candidats_python(inst.comfy)
+            detail = (tr(" Tried without success (torch or aiohttp missing): {pythons}",
+                         pythons=", ".join(str(p) for p in essayes[:5]))
+                      if essayes else tr(" No python_embeded, venv or launch script found next to it."))
             raise ErreurForfait(
-                f"Impossible de trouver le Python qui fait tourner ComfyUI ({inst.comfy})."
-                + (" Essayés sans succès (torch ou aiohttp absent) : " + ", ".join(str(p) for p in essayes[:5])
-                   if essayes else " Aucun python_embeded, venv ou script de lancement trouvé à côté de lui.")
-                + "\n\nIndiquez son python.exe dans Réglages IA et voix › ComfyUI › « Python de ComfyUI » "
-                  "(celui qu'utilise votre raccourci ou votre .bat de lancement).", bloquante=True)
+                tr("Cannot find the Python that runs ComfyUI ({path}).{detail}\n\nEnter its python.exe in AI and "
+                   "voice settings › ComfyUI › “ComfyUI Python” (the one your shortcut or launch .bat uses).",
+                   path=inst.comfy, detail=detail), bloquante=True)
         port = urllib.parse.urlparse(self.url).port or 8188
         hote = urllib.parse.urlparse(self.url).hostname or "127.0.0.1"
         cmd = [str(python), "-s", str(inst.comfy / "main.py"), "--listen", hote, "--port", str(port),
@@ -387,16 +391,17 @@ class Serveur:
             ecoule = time.monotonic() - debut
             if self.proc.poll() is not None:
                 self._fermer_journal()
-                raise ErreurForfait("ComfyUI s'est arrêté au démarrage :\n\n" + fin_journal(), bloquante=True)
+                raise ErreurForfait(tr("ComfyUI stopped during startup:\n\n{log}", log=fin_journal()),
+                                    bloquante=True)
             if arret is not None and arret.is_set():
                 self.arreter()
                 raise Arrete()
             if ecoule > DELAI_DEMARRAGE:
                 self.arreter()
-                raise ErreurForfait("ComfyUI ne répond pas au bout de 4 minutes.\n\n" + fin_journal(),
-                                    bloquante=True)
+                raise ErreurForfait(tr("ComfyUI does not respond after 4 minutes.\n\n{log}",
+                                        log=fin_journal()), bloquante=True)
             if etat:
-                etat(f"Démarrage de ComfyUI… {int(ecoule)} s")
+                etat(tr("Starting ComfyUI… {n} s", n=int(ecoule)))
             time.sleep(1)
 
     def liberer(self) -> None:
@@ -439,7 +444,8 @@ class Serveur:
         except urllib.error.HTTPError as e:
             raise ErreurForfait(_erreur_workflow(e.read().decode("utf-8", "replace")), bloquante=True) from e
         except OSError as e:
-            raise ErreurForfait(f"ComfyUI ne répond plus ({e}).", bloquante=True) from e
+            raise ErreurForfait(tr("ComfyUI no longer responds ({error}).", error=e),
+                                    bloquante=True) from e
         ident = rep.get("prompt_id")
         if not ident:
             raise ErreurForfait(_erreur_workflow(json.dumps(rep)), bloquante=True)
@@ -454,7 +460,9 @@ class Serveur:
                     pass
                 raise Arrete()
             if ecoule > delai:
-                raise ErreurForfait(f"Pas d'image au bout de {int(delai // 60)} minutes : abandon.")
+                minutes = int(delai // 60)
+                raise ErreurForfait(tr_n("No image after {n} minute: giving up.",
+                                         "No image after {n} minutes: giving up.", minutes, n=minutes))
             try:
                 histo = self.json(f"/history/{ident}", delai=10).get(ident)
             except (OSError, ValueError, AttributeError):
@@ -462,12 +470,13 @@ class Serveur:
             if histo:
                 statut = histo.get("status") or {}
                 if statut.get("status_str") == "error":
-                    raise ErreurForfait("ComfyUI a échoué :\n\n" + _message_execution(statut))
+                    raise ErreurForfait(tr("ComfyUI failed:\n\n{details}",
+                                    details=_message_execution(statut)))
                 images = [img for sortie in (histo.get("outputs") or {}).values()
                           for img in sortie.get("images", []) if img.get("type", "output") == "output"]
                 if images or statut.get("completed"):
                     if not images:
-                        raise ErreurForfait("Le workflow s'est terminé sans enregistrer d'image (nœud SaveImage ?).")
+                        raise ErreurForfait(tr("The workflow finished without saving an image (SaveImage node?)."))
                     return images
             if attente:
                 attente(ecoule)
@@ -488,42 +497,47 @@ def fin_journal(lignes: int = 15) -> str:
     try:
         contenu = JOURNAL.read_text(encoding="utf-8", errors="replace")
     except OSError:
-        return "(journal introuvable)"
+        return tr("(log not found)")
     morceaux = [l for l in contenu.splitlines() if l.strip()]
-    return "\n".join(morceaux[-lignes:]) + f"\n\n(journal complet : {JOURNAL})"
+    return tr("{log}\n\n(full log: {path})", log="\n".join(morceaux[-lignes:]), path=JOURNAL)
 
 
 def _erreur_workflow(texte: str) -> str:
     try:
         d = json.loads(texte)
     except ValueError:
-        return "ComfyUI refuse le workflow :\n\n" + texte[-1500:]
+        return tr("ComfyUI rejects the workflow:\n\n{details}", details=texte[-1500:])
     messages = []
+    bruts = []                                  # texte brut de ComfyUI (jamais traduit) : lui seul est analysé
     err = d.get("error") or {}
     if isinstance(err, dict) and err.get("message"):
         messages.append(err["message"] + (f" ({err['details']})" if err.get("details") else ""))
+        bruts.append(f"{err['message']} {err.get('details') or ''}")
     for noeud, info in (d.get("node_errors") or {}).items():
         for e in info.get("errors", []):
-            messages.append(f"nœud {noeud} ({info.get('class_type', '?')}) : {e.get('message', '')} "
-                            f"{e.get('details', '')}".strip())
+            messages.append(tr("node {node} ({class_type}): {message} {details}", node=noeud,
+                               class_type=info.get("class_type", "?"), message=e.get("message", ""),
+                               details=e.get("details", "")).strip())
+            bruts.append(f"{e.get('message', '')} {e.get('details', '')}")
     texte = "\n".join(messages) or texte[-1500:]
     conseil = ""
-    bas = texte.lower()
+    bas = "\n".join(bruts).lower() if bruts else texte.lower()   # pas le message traduit (« node 28 (…) »)
     if "not in" in bas and ("unet_name" in bas or "clip_name" in bas or "vae_name" in bas):
-        conseil = ("\n\nUn fichier de modèle manque : relancez install.bat, ou tapez "
-                   "« python -m whiteboard comfyui installer » pour le télécharger.")
+        conseil = tr("\n\nA model file is missing: run install.bat again, or type "
+                     "“python -m whiteboard comfyui installer” to download it.")
     elif "invalid prompt" in bas or "does not exist" in bas or "node" in bas and "not found" in bas:
-        conseil = "\n\nVotre ComfyUI est peut-être trop ancien pour ce modèle : mettez-le à jour (update_comfyui.bat)."
-    return "ComfyUI refuse le workflow :\n\n" + texte + conseil
+        conseil = tr("\n\nYour ComfyUI may be too old for this model: update it (update_comfyui.bat).")
+    return tr("ComfyUI rejects the workflow:\n\n{details}{advice}", details=texte, advice=conseil)
 
 
 def _message_execution(statut: dict) -> str:
     for nom, info in statut.get("messages") or []:
         if nom == "execution_error" and isinstance(info, dict):
-            msg = f"{info.get('node_type', '')} : {info.get('exception_message', '')}".strip(" :")
+            msg = tr("{node}: {message}", node=info.get("node_type", ""),
+                     message=info.get("exception_message", "")).strip(" :")
             if "out of memory" in msg.lower() or "outofmemory" in msg.lower():
-                msg += ("\n\nMémoire vidéo insuffisante : fermez les autres logiciels qui l'utilisent (Ollama, "
-                        "Qwen3-TTS), réduisez la taille des images, ou ajoutez « --lowvram » aux options de ComfyUI.")
+                msg = tr("{message}\n\nNot enough VRAM: close the other programs that use it (Ollama, Qwen3-TTS), "
+                         "reduce the image size, or add “--lowvram” to the ComfyUI options.", message=msg)
             return msg
     return json.dumps(statut, ensure_ascii=False)[:1500]
 
@@ -588,10 +602,11 @@ def workflow_perso(chemin: str | Path, prompt: str, graine: int, largeur: int, h
     try:
         wf = json.loads(Path(chemin).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
-        raise ErreurForfait(f"Workflow illisible ({chemin}) : {e}", bloquante=True) from e
+        raise ErreurForfait(tr("Unreadable workflow ({path}): {error}", path=chemin, error=e),
+                            bloquante=True) from e
     if not isinstance(wf, dict) or "nodes" in wf or not all(isinstance(v, dict) and "class_type" in v
                                                             for v in wf.values()):
-        raise ErreurForfait("Ce workflow n'est pas au format API. Dans ComfyUI : menu Workflow › Export (API).",
+        raise ErreurForfait(tr("This workflow is not in API format. In ComfyUI: Workflow menu › Export (API)."),
                             bloquante=True)
     valeurs = {"{PROMPT}": prompt, "{LARGEUR}": largeur, "{HAUTEUR}": hauteur, "{GRAINE}": graine}
     repere = False
@@ -609,7 +624,7 @@ def workflow_perso(chemin: str | Path, prompt: str, graine: int, largeur: int, h
         encodeurs = [n for n in wf.values() if n["class_type"].startswith("CLIPTextEncode")
                      and isinstance(n.get("inputs", {}).get("text"), str)]
         if not encodeurs:
-            raise ErreurForfait("Workflow : placez « {PROMPT} » dans le champ de texte du prompt.", bloquante=True)
+            raise ErreurForfait(tr("Workflow: put “{PROMPT}” in the prompt text field."), bloquante=True)
         encodeurs[0]["inputs"]["text"] = prompt
     return wf
 
@@ -619,7 +634,8 @@ def construire_workflow(reglages: Reglages, prompt: str, graine: int) -> dict:
     etapes = int(reglages.comfyui_etapes or 0)
     if reglages.comfyui_modele == "perso":
         if not reglages.comfyui_workflow:
-            raise ErreurForfait("Aucun workflow personnalisé choisi (Réglages IA et voix › ComfyUI).", bloquante=True)
+            raise ErreurForfait(tr("No custom workflow selected (AI and voice settings › ComfyUI)."),
+                                bloquante=True)
         return workflow_perso(reglages.comfyui_workflow, prompt, graine, l, h)
     if reglages.comfyui_modele == "flux2-klein-4b":
         return workflow_flux2_klein(prompt, graine, l, h, etapes or 4)
@@ -629,35 +645,39 @@ def construire_workflow(reglages: Reglages, prompt: str, graine: int) -> dict:
 # ---------------------------------------------------------------------------
 # Prompts d'images
 # ---------------------------------------------------------------------------
-CONSIGNE_REDACTION = """Tu prépares les prompts d'un générateur d'images (modèle de diffusion) pour une vidéo explicative YouTube au style « tableau blanc » : chaque image sera redessinée trait par trait par une main, puis colorée, pendant que la voix off parle.
+def _consigne_redaction() -> str:
+    """Le modèle de la consigne faite au rédacteur (Claude, Ollama), dans la langue de l'interface ;
+    ses repères {SUJET}, {SCENES} et {EXEMPLE} sont remplacés par consigne_redaction()."""
+    return tr("""You prepare the prompts of an image generator (diffusion model) for a YouTube explainer video in the “whiteboard” style: each image will be redrawn stroke by stroke by a hand, then colored, while the voice-over speaks.
 
-Sujet de la vidéo : {SUJET}
+Subject of the video: {SUJET}
 
-Pour chaque scène ci-dessous, écris en anglais UNE description visuelle concrète (40 à 70 mots) de l'image qui illustre le mieux l'idée principale dite par la voix off : le sujet, les éléments visibles, leur disposition. Peu d'éléments, bien séparés, lisibles en petit. Reste fidèle aux faits (époque, lieu, matériel). Aucun texte, lettre ou chiffre dans l'image, pas de personnage, logo ni œuvre protégés. Quand une « idée imposée » est donnée, suis-la. Garde la même apparence à une personne ou un objet qui revient d'une scène à l'autre. N'écris PAS le style graphique : il est ajouté à part.
+For each scene below, write in English ONE concrete visual description (40 to 70 words) of the image that best illustrates the main idea spoken by the voice-over: the subject, the visible elements, their arrangement. Few elements, well separated, readable when small. Stay true to the facts (period, place, equipment). No text, letters or numbers in the image, no character, logo or copyrighted work. When an “imposed idea” is given, follow it. Keep the same appearance for a person or an object that recurs from one scene to the next. Do NOT write the graphic style: it is added separately.
 
 {SCENES}
 
-Réponds uniquement par un objet JSON, sans commentaire, dont les clés sont les noms des images, par exemple :
-{{"{EXEMPLE}": "A ..."}}"""
+Reply only with a JSON object, no commentary, whose keys are the image names, for example:
+{{"{EXEMPLE}": "A ..."}}""")
 
 
 def _contexte_scene(scene, demande_cle: str, idee: str) -> str:
     texte = " / ".join(l.strip() for l in re.sub(r"\[[^\]]*\]", "", scene.texte).split("\n") if l.strip())
     lignes = [f"### {demande_cle}"]
     if scene.titre.strip():
-        lignes.append(f"Titre : {scene.titre.strip()}")
+        lignes.append(tr("Title: {title}", title=scene.titre.strip()))
     if texte:
-        lignes.append(f"Texte écrit à l'écran : {texte}")
+        lignes.append(tr("Text written on screen: {text}", text=texte))
     if scene.narration.strip():
-        lignes.append(f"Voix off : {scene.narration.strip()}")
-    lignes.append(f"Idée imposée : {idee}" if idee else "Idée imposée : aucune")
+        lignes.append(tr("Voice-over: {text}", text=scene.narration.strip()))
+    lignes.append(tr("Imposed idea: {text}", text=idee) if idee else tr("Imposed idea: none"))
     return "\n".join(lignes)
 
 
 def consigne_redaction(projet, demandes, sujet: str = "") -> str:
     from .illustrations import sujet_par_defaut
     blocs = "\n\n".join(_contexte_scene(projet.scenes[d.index], d.cle, d.description) for d in demandes)
-    return (CONSIGNE_REDACTION.replace("{SUJET}", sujet.strip() or sujet_par_defaut(projet) or "(non précisé)")
+    return (_consigne_redaction()
+            .replace("{SUJET}", sujet.strip() or sujet_par_defaut(projet) or tr("(unspecified)"))
             .replace("{SCENES}", blocs).replace("{EXEMPLE}", demandes[0].cle if demandes else "illus_01"))
 
 
@@ -686,7 +706,7 @@ def description_simple(scene, idee: str) -> str:
     morceaux = [scene.titre.strip(), re.sub(r"\[[^\]]*\]", "", scene.texte).replace("\n", ", ").strip(),
                 scene.narration.strip()]
     texte = ". ".join(m for m in morceaux if m)
-    return "Illustration de l'idée suivante : " + (texte[:500] or "une idée simple")
+    return tr("Illustration of the following idea: {text}", text=texte[:500] or tr("a simple idea"))
 
 
 def prompt_final(description: str, style: str = "") -> str:
@@ -703,10 +723,16 @@ class PlanPrompts:
 
 
 def plan_prompts(projet, demandes, style: str = "", sujet: str = "") -> PlanPrompts:
-    """`demandes` : celles d'illustrations.preparer()."""
-    return PlanPrompts(consigne_redaction(projet, demandes, sujet) if demandes else "",
-                       [(d.cle, f"scène {d.index + 1}", description_simple(projet.scenes[d.index], d.description))
-                        for d in demandes], style)
+    """`demandes` : celles d'illustrations.preparer().
+
+    La consigne et les descriptions adressées à l'IA (Claude, Ollama, modèle d'images) suivent la langue du
+    projet, pas celle de l'interface ; le libellé « scène n », lui, s'affiche à l'écran : langue de l'interface.
+    """
+    with i18n.langue_contenu(getattr(projet, "langue", None) or i18n.langue_courante()):
+        consigne = consigne_redaction(projet, demandes, sujet) if demandes else ""
+        descriptions = [description_simple(projet.scenes[d.index], d.description) for d in demandes]
+    return PlanPrompts(consigne, [(d.cle, tr("scene {n}", n=d.index + 1), description)
+                                  for d, description in zip(demandes, descriptions)], style)
 
 
 def rediger(plan: PlanPrompts, reglages: Reglages, etat: Callable[[str], None] | None = None,
@@ -720,25 +746,27 @@ def rediger(plan: PlanPrompts, reglages: Reglages, etat: Callable[[str], None] |
             if redacteur == "claude":
                 from .forfait import generer_claude
                 reponse = generer_claude(plan.consigne, reglages,
-                                         lambda s: etat and etat(f"Claude écrit les prompts d'images… {int(s)} s"),
+                                         lambda s: etat and etat(tr("Claude is writing the image prompts… {n} s", n=int(s))),
                                          arret, delai=10 * 60)
             else:
                 from .ollama import generer
                 reponse = generer(plan.consigne, reglages,
-                                  lambda t, st: etat and etat("Ollama écrit les prompts d'images… "
-                                                              f"{st.caracteres} caractères"), arret)
+                                  lambda t, st: etat and etat(
+                                      tr("Ollama is writing the image prompts… {n} characters",
+                                         n=st.caracteres)), arret)
             descriptions = lire_descriptions(reponse)
             if not descriptions:
-                remarques.append(f"Réponse de {LIBELLES_REDACTEURS[redacteur]} illisible : descriptions tirées "
-                                 "des scènes.")
+                remarques.append(tr("Unreadable reply from {writer}: descriptions taken from the scenes.",
+                                    writer=tr(LIBELLES_REDACTEURS[redacteur])))
         except Exception as e:  # noqa: BLE001 — on dessine quand même, avec les descriptions simples
             if type(e).__name__ == "Arrete":
                 raise Arrete() from e
-            remarques.append(f"Prompts d'images non rédigés par {LIBELLES_REDACTEURS[redacteur]} ({e}) : "
-                             "descriptions tirées des scènes.")
+            remarques.append(tr("Image prompts not written by {writer} ({error}): descriptions taken "
+                                "from the scenes.", writer=tr(LIBELLES_REDACTEURS[redacteur]), error=e))
         manquantes = [cle for cle, _, _ in plan.images if cle not in descriptions]
         if descriptions and manquantes:
-            remarques.append("Sans description rédigée : " + ", ".join(manquantes) + " (tirée de la scène).")
+            remarques.append(tr("Without a written description: {keys} (taken from the scene).",
+                                keys=", ".join(manquantes)))
     style = plan.style or reglages.comfyui_style
     return [Demande(cle, libelle, prompt_final(descriptions.get(cle) or simple, style))
             for cle, libelle, simple in plan.images], remarques
@@ -759,9 +787,10 @@ def verifier_modele(serveur: Serveur, reglages: Reglages) -> None:
         if not any(Path(p.replace("\\", "/")).name == f.nom for p in presents):
             manquants.append(f"{f.dossier}/{f.nom}")
     if manquants:
-        raise ErreurForfait(f"Modèle {modele.libelle} incomplet dans ComfyUI, il manque : " + ", ".join(manquants)
-                            + ".\n\nTapez « python -m whiteboard comfyui installer » (ou relancez install.bat) "
-                              "pour le télécharger.", bloquante=True)
+        raise ErreurForfait(
+            tr("Model {model} is incomplete in ComfyUI; missing: {missing}.\n\nRun "
+               "“python -m whiteboard comfyui installer” (or run install.bat again) to download it.",
+               model=tr(modele.libelle), missing=", ".join(manquants)), bloquante=True)
 
 
 def generer_illustrations(plan: PlanPrompts | list[Demande], dossier: str | Path, reglages: Reglages,
@@ -790,7 +819,8 @@ def generer_illustrations(plan: PlanPrompts | list[Demande], dossier: str | Path
         for k, d in enumerate(demandes):
             def attente(s, k=k, d=d):
                 if etat:
-                    etat(f"Image {k + 1} sur {n} ({d.libelle}) : ComfyUI dessine… {int(s)} s")
+                    etat(tr("Image {k} of {n} ({label}): ComfyUI is drawing… {s} s",
+                            k=k + 1, n=n, label=d.libelle, s=int(s)))
             attente(0)
             try:
                 graine = random.randint(1, 2 ** 48)
@@ -798,19 +828,22 @@ def generer_illustrations(plan: PlanPrompts | list[Demande], dossier: str | Path
                 contenu = serveur.telecharger_image(sorties[0])
                 images.append(_enregistrer(contenu, dossier / f"{d.cle}.png"))
             except Arrete:
-                problemes.append(f"Génération arrêtée : {n - k} image(s) non dessinée(s).")
+                problemes.append(tr_n("Generation stopped: {n} image not drawn.",
+                                      "Generation stopped: {n} images not drawn.", n - k, n=n - k))
                 break
             except ErreurForfait as e:
-                problemes.append(f"{d.libelle} ({d.cle}) : {e}")
+                problemes.append(tr("{label} ({key}): {error}", label=d.libelle, key=d.cle, error=e))
                 if e.bloquante:
                     if n - k - 1:
-                        problemes.append(f"{n - k - 1} image(s) suivante(s) non tentée(s).")
+                        problemes.append(tr_n("{n} following image not attempted.",
+                                              "{n} following images not attempted.", n - k - 1, n=n - k - 1))
                     break
             except OSError as e:
-                problemes.append(f"{d.libelle} ({d.cle}) : ComfyUI ne répond plus ({e}).")
+                problemes.append(tr("{label} ({key}): ComfyUI no longer responds ({error}).",
+                                    label=d.libelle, key=d.cle, error=e))
                 break
     except Arrete:
-        problemes.append("Génération arrêtée.")
+        problemes.append(tr("Generation stopped."))
     except ErreurForfait as e:
         problemes.append(str(e))
     finally:
@@ -833,21 +866,24 @@ def verifier(reglages: Reglages) -> str:
     serveur = Serveur(reglages)
     lignes = []
     if serveur.repond():
-        lignes.append(f"ComfyUI répond à {serveur.url}.")
+        lignes.append(tr("ComfyUI responds at {url}.", url=serveur.url))
     if inst is None:
         if not lignes:
-            raise ErreurForfait("ComfyUI introuvable : indiquez son dossier ou lancez l'installation.",
+            raise ErreurForfait(tr("ComfyUI cannot be found: enter its folder or run the installation."),
                                 bloquante=True)
     else:
         python = choisir_python(inst, reglages.comfyui_python)
-        lignes.append(f"ComfyUI trouvé : {inst.comfy}" + (" (portable)" if inst.portable else ""))
-        lignes.append(f"  Python : {python}" if python else
-                      "  Python introuvable : indiquez le python.exe de ComfyUI dans le champ « Python de ComfyUI ».")
+        lignes.append(tr("ComfyUI found: {path}{mode}", path=inst.comfy,
+                         mode=tr(" (portable)") if inst.portable else ""))
+        lignes.append(tr("  Python: {python}", python=python) if python else
+                      tr("  Python not found: enter the ComfyUI python.exe in the “ComfyUI Python” field."))
         for cle, m in MODELES.items():
             manque = modeles_presents(inst, cle)
-            etat_m = "complet" if not manque else ("absent" if len(manque) == len(m.fichiers)
-                                                   else f"incomplet ({len(manque)} fichier(s) manquant(s))")
-            lignes.append(f"  • {m.libelle} : {etat_m}")
+            etat_m = (tr("complete") if not manque
+                      else tr("absent") if len(manque) == len(m.fichiers)
+                      else tr_n("incomplete ({n} file missing)", "incomplete ({n} files missing)",
+                                len(manque), n=len(manque)))
+            lignes.append(tr("  • {model}: {state}", model=tr(m.libelle), state=etat_m))
     return "\n".join(lignes)
 
 
@@ -855,7 +891,9 @@ def verifier(reglages: Reglages) -> str:
 # Installation : ComfyUI portable et téléchargement des modèles
 # ---------------------------------------------------------------------------
 def _taille(octets: float) -> str:
-    return f"{octets / 1e9:.1f} Go" if octets >= 1e9 else f"{octets / 1e6:.0f} Mo"
+    if octets >= 1e9:
+        return f"{octets / 1e9:.1f} {tr('GB')}"        # unité traduite : « Go » en français
+    return f"{octets / 1e6:.0f} {tr('MB')}"
 
 
 def telecharger(url: str, chemin: Path, jeton: str = "", afficher: Callable[[str], None] = print,
@@ -891,28 +929,32 @@ def telecharger(url: str, chemin: Path, jeton: str = "", afficher: Callable[[str
                             dernier = maintenant
                             vitesse = recu / max(0.1, maintenant - debut)
                             pct = f" ({(deja + recu) * 100 / total:4.1f} %)" if total else ""
-                            afficher(f"\r    {chemin.name[:46]:<46} {_taille(deja + recu)} / "
-                                     f"{_taille(total) if total else '?'}{pct}  {vitesse / 1e6:.0f} Mo/s   ")
+                            afficher(tr("\r    {name} {done} / {total}{pct}  {speed} MB/s   ",
+                                        name=f"{chemin.name[:46]:<46}", done=_taille(deja + recu),
+                                        total=_taille(total) if total else "?", pct=pct,
+                                        speed=f"{vitesse / 1e6:.0f}"))
             if total and partiel.stat().st_size < total:
-                raise OSError("téléchargement incomplet")
+                raise OSError(tr("incomplete download"))
             partiel.replace(chemin)
-            afficher(f"\r    {chemin.name[:46]:<46} {_taille(chemin.stat().st_size)} : terminé.{' ' * 30}\n")
+            afficher(tr("\r    {name} {size}: done.{pad}\n", name=f"{chemin.name[:46]:<46}",
+                        size=_taille(chemin.stat().st_size), pad=" " * 30))
             return chemin
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
                 raise ErreurForfait(
-                    "Accès refusé par Hugging Face. Ce modèle demande d'accepter sa licence sur sa page (bouton "
-                    "« Agree and access repository »), puis un jeton de lecture (huggingface.co › Settings › "
-                    "Access Tokens).", bloquante=True) from e
+                    tr("Access denied by Hugging Face. This model requires accepting its license on its page "
+                       "(“Agree and access repository” button), then a read token (huggingface.co › Settings › "
+                       "Access Tokens)."), bloquante=True) from e
             if e.code == 416 and partiel.exists():  # déjà complet
                 partiel.replace(chemin)
                 return chemin
             erreur = e
         except OSError as e:
             erreur = e
-        afficher(f"\n    Coupure ({erreur}) : nouvelle tentative {essai}/{essais}…\n")
+        afficher(tr("\n    Interrupted ({error}): retry {attempt}/{attempts}…\n",
+                        error=erreur, attempt=essai, attempts=essais))
         time.sleep(min(30, 3 * essai))
-    raise ErreurForfait(f"Téléchargement impossible de {chemin.name} : {erreur}")
+    raise ErreurForfait(tr("Cannot download {name}: {error}", name=chemin.name, error=erreur))
 
 
 def _sept_zip() -> str | None:
@@ -927,7 +969,7 @@ def _sept_zip() -> str | None:
 def extraire_7z(archive: Path, destination: Path, afficher: Callable[[str], None] = print) -> None:
     exe = _sept_zip()
     if exe is None and sys.platform == "win32" and shutil.which("winget"):
-        afficher("    7-Zip est nécessaire pour décompresser ComfyUI : installation avec winget…\n")
+        afficher(tr("    7-Zip is required to extract ComfyUI: installing with winget…\n"))
         subprocess.run(["winget", "install", "-e", "--id", "7zip.7zip", "--silent",
                         "--accept-package-agreements", "--accept-source-agreements"], check=False)
         exe = _sept_zip()
@@ -939,8 +981,8 @@ def extraire_7z(archive: Path, destination: Path, afficher: Callable[[str], None
     destination.mkdir(parents=True, exist_ok=True)
     r = subprocess.run(["tar", "-xf", str(archive), "-C", str(destination)])
     if r.returncode != 0:
-        raise ErreurForfait(f"Impossible de décompresser {archive.name}. Installez 7-Zip (https://7-zip.org) "
-                            "puis relancez l'installation.", bloquante=True)
+        raise ErreurForfait(tr("Cannot extract {name}. Install 7-Zip (https://7-zip.org) then run the "
+                               "installation again.", name=archive.name), bloquante=True)
 
 
 def installer_comfyui(parent: Path, afficher: Callable[[str], None] = print) -> Installation:
@@ -951,13 +993,13 @@ def installer_comfyui(parent: Path, afficher: Callable[[str], None] = print) -> 
         return deja
     parent.mkdir(parents=True, exist_ok=True)
     archive = parent / "ComfyUI_windows_portable_nvidia.7z"
-    afficher("  Téléchargement de ComfyUI portable (environ 2 Go)…\n")
+    afficher(tr("  Downloading ComfyUI portable (about 2 GB)…\n"))
     telecharger(URL_PORTABLE, archive, afficher=afficher)
-    afficher("  Décompression (quelques minutes)…\n")
+    afficher(tr("  Extracting (a few minutes)…\n"))
     extraire_7z(archive, parent, afficher)
     inst = installation(parent / "ComfyUI_windows_portable") or installation(parent)
     if inst is None:
-        raise ErreurForfait(f"ComfyUI décompressé, mais introuvable dans {parent}.", bloquante=True)
+        raise ErreurForfait(tr("ComfyUI extracted, but not found in {path}.", path=parent), bloquante=True)
     archive.unlink(missing_ok=True)
     return inst
 
@@ -966,7 +1008,7 @@ def telecharger_modele(inst: Installation, cle: str, jeton: str = "",
                        afficher: Callable[[str], None] = print) -> None:
     for f in MODELES[cle].fichiers:
         if _fichier_present(inst, f):
-            afficher(f"    {f.nom[:46]:<46} déjà présent.\n")
+            afficher(tr("    {name} already present.\n", name=f"{f.nom[:46]:<46}"))
             continue
         telecharger(f.url, inst.modeles / f.dossier / f.nom, jeton, afficher)
 
@@ -1008,8 +1050,19 @@ class Choix:
     mise_a_jour: bool = False
 
 
+# Réponses « oui » acceptées, par langue de l'interface — la même liste que l'initiale affichée ([O/n], [Y/n], [S/n]).
+OUI_PAR_LANGUE = {"fr": ("o", "oui", "y", "yes"), "en": ("y", "yes"), "es": ("s", "sí", "si", "y", "yes")}
+# Réponses « non » : les mêmes dans les trois langues ; de plus toute réponse commençant par « n » est un non,
+# comme à l'origine — une réponse méconnue est reposée, il ne doit jamais y avoir de boucle sans fin.
+NON_PAR_LANGUE = {"fr": ("n", "no", "non"), "en": ("n", "no"), "es": ("n", "no")}
+
+
 def _oui(question: str, defaut: bool = True) -> bool:
-    suffixe = "[O/n]" if defaut else "[o/N]"
+    """Une question de l'installateur : « Entrée » garde le défaut ; sinon un début de « oui » (oui, yes, sí) ou de
+    « non » dans la langue de l'interface, toute autre réponse est reposée."""
+    suffixe = tr("[Y/n]") if defaut else tr("[y/N]")
+    oui = OUI_PAR_LANGUE.get(i18n.langue_courante(), OUI_PAR_LANGUE["en"])
+    non = NON_PAR_LANGUE.get(i18n.langue_courante(), NON_PAR_LANGUE["en"])
     while True:
         try:
             r = input(f"{question} {suffixe} ").strip().lower()
@@ -1017,9 +1070,9 @@ def _oui(question: str, defaut: bool = True) -> bool:
             return defaut
         if not r:
             return defaut
-        if r[0] in "oy":
+        if any(mot.startswith(r) for mot in oui):
             return True
-        if r[0] == "n":
+        if r[0] == "n" or any(mot.startswith(r) for mot in non):
             return False
 
 
@@ -1028,93 +1081,99 @@ def installer_interactif(reglages: Reglages, choix: Choix | None = None, questio
     afficher = lambda m: (sys.stdout.write(m), sys.stdout.flush())  # noqa: E731
     choix = choix or Choix()
     gpu = _gpu()
-    print(f"  Carte graphique : {gpu}" if gpu else
-          "  Aucune carte NVIDIA détectée (nvidia-smi absent) : ComfyUI portable vise les cartes NVIDIA.")
+    print(tr("  Graphics card: {gpu}", gpu=gpu) if gpu else
+          tr("  No NVIDIA card detected (nvidia-smi missing): ComfyUI portable targets NVIDIA cards."))
 
     # 1. ComfyUI : existant ou à installer
     inst = installation(choix.dossier) if choix.dossier else None
     if inst is None and questions:
         for trouve in detecter(reglages):
-            if _oui(f"  ComfyUI trouvé dans {trouve.racine}. L'utiliser (modèles partagés) ?"):
+            if _oui(tr("  ComfyUI found in {path}. Use it (shared models)?", path=trouve.racine)):
                 inst = trouve
                 break
     if inst is None:
         parent = Path(choix.dossier) if choix.dossier else dossier_par_defaut().parent
         if questions and not choix.dossier:
-            print(f"\n  ComfyUI sera installé dans {parent / 'ComfyUI_windows_portable'}")
-            print(f"  (espace libre : {_taille(_libre(parent))} ; prévoir 25 Go pour les images, 65 Go avec la vidéo)")
+            cible = parent / "ComfyUI_windows_portable"
+            print(tr("\n  ComfyUI will be installed in {path}", path=cible))
+            print(tr("  (free disk space: {free}; plan for 25 GB for the images, 65 GB with the video)",
+                     free=_taille(_libre(parent))))
             try:
-                autre = input("  Entrée pour accepter, ou tapez un autre dossier : ").strip().strip('"')
+                autre = input(tr("  Enter to accept, or type another folder: ")).strip().strip('"')
             except EOFError:
                 autre = ""
             if autre:
                 parent = Path(autre)
-            if not _oui("  Installer ComfyUI maintenant ?"):
-                print("  ComfyUI non installé : les illustrations restent possibles avec ChatGPT.")
+            if not _oui(tr("  Install ComfyUI now?")):
+                print(tr("  ComfyUI not installed: illustrations remain possible with ChatGPT."))
                 return 10
         try:
             inst = installer_comfyui(parent, afficher)
         except ErreurForfait as e:
             print(f"\n  {e}")
             return 20
-        print(f"  ComfyUI installé : {inst.racine}")
+        print(tr("  ComfyUI installed: {path}", path=inst.racine))
     elif questions and inst.portable and (inst.racine / "update" / "update_comfyui.bat").is_file():
-        choix.mise_a_jour = _oui("  Mettre ComfyUI à jour (conseillé pour FLUX.2 Klein et LTX-2.5) ?", False)
+        choix.mise_a_jour = _oui(tr("  Update ComfyUI (recommended for FLUX.2 Klein and LTX-2.5)?"), False)
     if choix.mise_a_jour:
-        print("  Mise à jour de ComfyUI…")
+        print(tr("  Updating ComfyUI…"))
         mettre_a_jour(inst)
-    print("  Recherche du Python de ComfyUI (quelques secondes)…")
+    print(tr("  Looking for ComfyUI's Python (a few seconds)…"))
     python = choisir_python(inst, reglages.comfyui_python)
     if python is None and questions:
-        print("  Le Python qui fait tourner ce ComfyUI est introuvable (pas de python_embeded ni de venv à côté).")
+        print(tr("  The Python that runs this ComfyUI cannot be found (no python_embeded or venv next to it)."))
         try:
-            saisi = input("  Chemin de son python.exe (Entrée pour passer) : ").strip().strip('"')
+            saisi = input(tr("  Path of its python.exe (Enter to skip): ")).strip().strip('"')
         except EOFError:
             saisi = ""
         if saisi and Path(saisi).is_file():
             reglages.comfyui_python = saisi
             python = Path(saisi)
-    print(f"  Python de ComfyUI : {python}" if python else
-          "  Python de ComfyUI non trouvé : indiquez-le plus tard dans Réglages IA et voix › ComfyUI.")
+    print(tr("  ComfyUI Python: {path}", path=python) if python else
+          tr("  ComfyUI Python not found: enter it later in the AI and voice settings › ComfyUI."))
     reglages.comfyui_dossier = str(inst.racine)
     reglages.enregistrer()
 
     # 2. Les modèles
     if questions and not choix.modeles:
-        print("\n  Modèles à télécharger (les fichiers déjà présents sont gardés) :")
+        print(tr("\n  Models to download (files already present are kept):"))
         for cle, m in MODELES.items():
             manque = modeles_presents(inst, cle)
             if not manque:
-                print(f"    • {m.libelle} : déjà installé.")
+                print(tr("    • {name}: already installed.", name=tr(m.libelle)))
                 choix.modeles.append(cle)
                 continue
             taille = sum(f.go for f in manque)
-            print(f"\n    • {m.libelle} — {taille:.0f} Go\n      {m.description}")
+            print(tr("\n    • {name} — {size} GB\n      {description}", name=tr(m.libelle),
+                     size=f"{taille:.0f}", description=tr(m.description)))
             if m.restreint:
-                print(f"      Accès à accepter d'abord sur {m.page} (compte Hugging Face, jeton de lecture).")
-            if _oui("      Le télécharger ?", defaut=(cle == "z-image-turbo" or m.genre == "video")):
+                print(tr("      Access to request first on {page} (Hugging Face account, read token).",
+                         page=m.page))
+            if _oui(tr("      Download it?"), defaut=(cle == "z-image-turbo" or m.genre == "video")):
                 choix.modeles.append(cle)
     a_telecharger = [c for c in choix.modeles if c in MODELES and modeles_presents(inst, c)]
     besoin = sum(f.go for c in a_telecharger for f in modeles_presents(inst, c)) * 1e9
     if besoin and _libre(inst.modeles) < besoin + 2e9:
-        print(f"\n  Attention : {_taille(besoin)} à télécharger, seulement {_taille(_libre(inst.modeles))} libres.")
-        if questions and not _oui("  Continuer quand même ?", False):
+        print(tr("\n  Warning: {size} to download, only {free} free.", size=_taille(besoin),
+                 free=_taille(_libre(inst.modeles))))
+        if questions and not _oui(tr("  Continue anyway?"), False):
             return 20
     jeton = choix.jeton or os.environ.get("HF_TOKEN", "")
     code = 0
     for cle in a_telecharger:
         m = MODELES[cle]
         if m.restreint and not jeton and questions:
-            print(f"\n  {m.libelle} : acceptez la licence sur {m.page}, puis collez un jeton de lecture")
-            print("  (huggingface.co › Settings › Access Tokens). Entrée seule pour passer ce modèle.")
+            print(tr("\n  {name}: accept the license on {page}, then paste a read token",
+                     name=tr(m.libelle), page=m.page))
+            print(tr("  (huggingface.co › Settings › Access Tokens). Press Enter alone to skip this model."))
             try:
-                jeton = input("  Jeton Hugging Face : ").strip()
+                jeton = input(tr("  Hugging Face token: ")).strip()
             except EOFError:
                 jeton = ""
             if not jeton:
-                print(f"  {m.libelle} ignoré.")
+                print(tr("  {name} skipped.", name=tr(m.libelle)))
                 continue
-        print(f"\n  {m.libelle} :")
+        print(tr("\n  {name}:", name=tr(m.libelle)))
         try:
             telecharger_modele(inst, cle, jeton if m.restreint else "", afficher)
         except ErreurForfait as e:
@@ -1131,10 +1190,11 @@ def installer_interactif(reglages: Reglages, choix: Choix | None = None, questio
         if choix.moteur_par_defaut:  # seulement sur demande (option --par-defaut) : ChatGPT reste le défaut
             reglages.moteur_images = "comfyui"
         reglages.enregistrer()
-        nom = MODELES[reglages.comfyui_modele].libelle if reglages.comfyui_modele in MODELES else "workflow perso"
-        print(f"\n  ComfyUI est prêt ({nom}). Pour l'utiliser, cochez « Utiliser ComfyUI (local) » à côté du "
-              "bouton Dessiner.")
+        nom = (tr(MODELES[reglages.comfyui_modele].libelle) if reglages.comfyui_modele in MODELES
+               else tr("custom workflow"))
+        print(tr("\n  ComfyUI is ready ({name}). To use it, check “Use ComfyUI (local)” next to the Draw button.",
+                 name=nom))
     else:
-        print("\n  Aucun modèle d'images complet : relancez « python -m whiteboard comfyui installer » plus tard.")
+        print(tr("\n  No complete image model: run “python -m whiteboard comfyui installer” again later."))
         code = max(code, 10)
     return code

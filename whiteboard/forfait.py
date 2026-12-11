@@ -30,6 +30,7 @@ from typing import Callable
 from PIL import Image
 
 from .config import Reglages
+from .i18n import tr, tr_n
 
 # Variables qui feraient basculer les outils sur une facturation à l'usage (API)
 CLES_API_CLAUDE = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX")
@@ -40,12 +41,17 @@ DELAI_IMAGE = 10 * 60       # secondes, par illustration
 OPTIONS_CODEX_DEFAUT = "--sandbox workspace-write --skip-git-repo-check"
 EXTENSIONS_IMAGES = (".png", ".jpg", ".jpeg", ".webp")
 
-AIDE_CONNEXION_CLAUDE = ("Claude Code n'est pas connecté à votre abonnement. Ouvrez un terminal, tapez « claude », "
-                         "choisissez la connexion avec votre compte Claude (abonnement), puis tapez « /exit ». "
-                         "install.bat peut aussi le faire pour vous.")
-AIDE_CONNEXION_CODEX = ("Codex n'est pas connecté à votre compte ChatGPT. Ouvrez un terminal et tapez "
-                        "« codex login » (une page de connexion s'ouvre dans le navigateur). "
-                        "install.bat peut aussi le faire pour vous.")
+def _aide_connexion_claude() -> str:
+    """Aide quand Claude Code n'est pas connecté à l'abonnement."""
+    return tr("Claude Code is not logged in to your subscription. Open a terminal, type “claude”, choose the "
+              "sign-in with your Claude account (subscription), then type “/exit”. install.bat can also do it "
+              "for you.")
+
+
+def _aide_connexion_codex() -> str:
+    """Aide quand Codex n'est pas connecté au compte ChatGPT."""
+    return tr("Codex is not logged in to your ChatGPT account. Open a terminal and type “codex login” (a sign-in "
+              "page opens in the browser). install.bat can also do it for you.")
 
 
 class ErreurForfait(RuntimeError):
@@ -146,7 +152,8 @@ def executer(commande: list[str], entree: str | None = None, dossier: str | Path
                                 cwd=str(dossier) if dossier else None, env=env, text=True, encoding="utf-8",
                                 errors="replace", **options)
     except OSError as e:
-        raise ErreurForfait(f"Impossible de lancer « {Path(commande[0]).name} » : {e}", bloquante=True) from e
+        raise ErreurForfait(tr("Cannot start “{name}”: {error}", name=Path(commande[0]).name, error=e),
+                            bloquante=True) from e
     debut = time.monotonic()
     a_envoyer = entree if entree is not None else ""
     while True:
@@ -163,7 +170,9 @@ def executer(commande: list[str], entree: str | None = None, dossier: str | Path
             if ecoule > delai:
                 proc.kill()
                 proc.communicate()
-                raise ErreurForfait(f"Pas de réponse au bout de {int(delai // 60)} minutes : abandon.") from None
+                minutes = int(delai // 60)
+                raise ErreurForfait(tr_n("No answer after {n} minute: giving up.", "No answer after {n} minutes: "
+                                          "giving up.", minutes, n=minutes)) from None
             if attente:
                 attente(ecoule)
     return Sortie(proc.returncode, sortie or "", erreurs or "")
@@ -193,8 +202,8 @@ def _probleme_limite(texte: str) -> bool:
 def commande_claude(reglages: Reglages) -> list[str]:
     exe = trouver("claude", reglages.claude_commande)
     if not exe:
-        raise ErreurForfait("Claude Code est introuvable. Relancez install.bat (il propose de l'installer), "
-                            "ou indiquez le chemin de claude.exe dans Réglages IA et voix.", bloquante=True)
+        raise ErreurForfait(tr("Claude Code not found. Run install.bat again (it offers to install it), or enter the "
+                               "path of claude.exe in the AI and voice settings."), bloquante=True)
     cmd = [exe, "-p", "--output-format", "json"]
     if reglages.claude_modele.strip():
         cmd += ["--model", reglages.claude_modele.strip()]
@@ -218,16 +227,17 @@ def lire_reponse_claude(sortie: Sortie) -> str:
         texte = str(resultat.get("result") or "")
         if not resultat.get("is_error") and resultat.get("subtype", "success") == "success" and texte.strip():
             return texte
-        explication = texte or resultat.get("subtype") or "erreur inconnue"
+        explication = texte or resultat.get("subtype") or tr("unknown error")
         tout = f"{explication}\n{sortie.erreurs}"
     elif sortie.code == 0 and brut:
         return brut  # ancienne version sans JSON : la réponse brute
     if _probleme_connexion(tout):
-        raise ErreurForfait(AIDE_CONNEXION_CLAUDE, bloquante=True)
+        raise ErreurForfait(_aide_connexion_claude(), bloquante=True)
     if _probleme_limite(tout):
-        raise ErreurForfait("Limite d'utilisation de votre abonnement Claude atteinte pour le moment. "
-                            "Réessayez plus tard.\n\n" + _fin(tout, 4), bloquante=True)
-    raise ErreurForfait("Claude Code a renvoyé une erreur :\n\n" + (_fin(tout) or f"code {sortie.code}"))
+        raise ErreurForfait(tr("Your Claude subscription usage limit has been reached for now. Try again later.\n\n"
+                               "{tail}", tail=_fin(tout, 4)), bloquante=True)
+    raise ErreurForfait(tr("Claude Code returned an error:\n\n{detail}",
+                           detail=_fin(tout) or tr("code {code}", code=sortie.code)))
 
 
 def generer_claude(prompt: str, reglages: Reglages, attente: Callable[[float], None] | None = None,
@@ -246,8 +256,8 @@ def generer_claude(prompt: str, reglages: Reglages, attente: Callable[[float], N
 def commande_codex(reglages: Reglages, dossier: str | Path) -> list[str]:
     exe = trouver("codex", reglages.codex_commande)
     if not exe:
-        raise ErreurForfait("Codex (ChatGPT) est introuvable. Relancez install.bat (il propose de l'installer), "
-                            "ou indiquez le chemin de codex dans Réglages IA et voix.", bloquante=True)
+        raise ErreurForfait(tr("Codex (ChatGPT) not found. Run install.bat again (it offers to install it), or enter "
+                               "the path of codex in the AI and voice settings."), bloquante=True)
     options = shlex.split(reglages.codex_options or OPTIONS_CODEX_DEFAUT, posix=True)
     return [exe, "exec", *options, "-C", str(dossier), "-"]
 
@@ -309,16 +319,19 @@ def generer_image_codex(prompt: str, cle: str, dossier: str | Path, reglages: Re
     image = retrouver_image(cle, travail, tout, debut)
     if image is None:
         if _probleme_connexion(tout):
-            raise ErreurForfait(AIDE_CONNEXION_CODEX, bloquante=True)
+            raise ErreurForfait(_aide_connexion_codex(), bloquante=True)
         if _probleme_limite(tout):
-            raise ErreurForfait("Limite d'utilisation de votre abonnement ChatGPT atteinte pour le moment "
-                                "(la génération d'images la consomme vite). Réessayez plus tard, ou terminez "
-                                "avec le prompt à copier-coller.\n\n" + _fin(tout, 4), bloquante=True)
+            raise ErreurForfait(tr("Your ChatGPT subscription usage limit has been reached for now (image generation "
+                                   "uses it up quickly). Try again later, or finish with the prompt to "
+                                   "copy-paste.\n\n{tail}", tail=_fin(tout, 4)), bloquante=True)
         if "unexpected argument" in tout.lower() or "unrecognized" in tout.lower():
-            raise ErreurForfait("Codex refuse les options de lancement (version différente ?). Vérifiez « Options "
-                                "de Codex » dans Réglages IA et voix.\n\n" + _fin(tout, 6), bloquante=True)
-        raise ErreurForfait("Codex n'a produit aucune image." + (f"\n\nSa réponse :\n{_fin(tout)}" if tout.strip()
-                                                                  else f" (code {sortie.code})"))
+            raise ErreurForfait(tr("Codex rejects the launch options (different version?). Check “Codex options” in "
+                                   "the AI and voice settings.\n\n{tail}", tail=_fin(tout, 6)), bloquante=True)
+        if tout.strip():
+            message = tr("Codex produced no image.\n\nIts answer:\n{answer}", answer=_fin(tout))
+        else:
+            message = tr("Codex produced no image. (code {code})", code=sortie.code)
+        raise ErreurForfait(message)
     final = dossier / f"{cle}.png"
     with Image.open(image) as img:
         img.load()
@@ -350,19 +363,23 @@ def generer_illustrations(demandes: list[Demande], dossier: str | Path, reglages
     for k, d in enumerate(demandes):
         def attente(s, k=k, d=d):
             if etat:
-                etat(f"Image {k + 1} sur {n} ({d.libelle}) : ChatGPT dessine… {int(s)} s")
+                etat(tr("Image {i} of {n} ({label}): ChatGPT is drawing… {seconds} s",
+                        i=k + 1, n=n, label=d.libelle, seconds=int(s)))
         attente(0)
         try:
             images.append(generer_image_codex(d.prompt, d.cle, dossier, reglages, attente, arret))
         except Arrete:  # les images déjà dessinées sont gardées
-            problemes.append(f"Génération arrêtée : {n - k} image(s) non dessinée(s).")
+            restantes = n - k
+            problemes.append(tr_n("Generation stopped: {n} image not drawn.", "Generation stopped: {n} images not "
+                                  "drawn.", restantes, n=restantes))
             break
         except ErreurForfait as e:
-            problemes.append(f"{d.libelle} ({d.cle}) : {e}")
+            problemes.append(tr("{label} ({key}): {error}", label=d.libelle, key=d.cle, error=e))
             if e.bloquante:
                 restantes = n - k - 1
                 if restantes:
-                    problemes.append(f"{restantes} image(s) suivante(s) non tentée(s).")
+                    problemes.append(tr_n("{n} following image not attempted.", "{n} following images not attempted.",
+                                          restantes, n=restantes))
                 break
     shutil.rmtree(dossier / "_codex", ignore_errors=True)
     return images, problemes
@@ -375,31 +392,31 @@ def verifier_claude(reglages: Reglages, essai: bool = True) -> str:
     """Compte rendu en une phrase ; `essai` : envoie une toute petite question pour tester la connexion."""
     exe = trouver("claude", reglages.claude_commande)
     if not exe:
-        raise ErreurForfait("Claude Code n'est pas installé.", bloquante=True)
+        raise ErreurForfait(tr("Claude Code is not installed."), bloquante=True)
     version = executer([exe, "--version"], env=environnement(CLES_API_CLAUDE), delai=60)
     texte = (version.texte.strip() or version.erreurs.strip()).splitlines()
-    nom = texte[0] if texte else "version inconnue"
+    nom = texte[0] if texte else tr("unknown version")
     if not essai:
-        return f"Claude Code trouvé ({nom})."
+        return tr("Claude Code found ({version}).", version=nom)
     r = Reglages(**{**vars(reglages), "claude_modele": reglages.claude_modele or "haiku"})
-    reponse = generer_claude("Réponds uniquement par le mot OK.", r, delai=180)
-    return f"Claude Code {nom} : connecté, réponse reçue ({reponse.strip()[:20]})."
+    reponse = generer_claude(tr("Reply with only the word OK."), r, delai=180)
+    return tr("Claude Code {version}: connected, answer received ({answer}).",
+              version=nom, answer=reponse.strip()[:20])
 
 
 def verifier_codex(reglages: Reglages) -> str:
     exe = trouver("codex", reglages.codex_commande)
     if not exe:
-        raise ErreurForfait("Codex n'est pas installé.", bloquante=True)
+        raise ErreurForfait(tr("Codex is not installed."), bloquante=True)
     env = environnement(CLES_API_CODEX)
     version = executer([exe, "--version"], env=env, delai=60)
-    nom = (version.texte.strip() or version.erreurs.strip() or "version inconnue").splitlines()[0]
+    nom = (version.texte.strip() or version.erreurs.strip() or tr("unknown version")).splitlines()[0]
     statut = executer([exe, "login", "status"], env=env, delai=60)
     tout = f"{statut.texte}\n{statut.erreurs}".strip()
     bas = tout.lower()
     if statut.code != 0 or "not logged in" in bas:
-        raise ErreurForfait(AIDE_CONNEXION_CODEX, bloquante=True)
+        raise ErreurForfait(_aide_connexion_codex(), bloquante=True)
     if "api key" in bas and "chatgpt" not in bas:
-        raise ErreurForfait("Codex est connecté avec une clé API (facturée à l'usage), pas avec votre compte "
-                            "ChatGPT. Tapez « codex logout » puis « codex login » dans un terminal.",
-                            bloquante=True)
-    return f"{nom} : {_fin(tout, 1) or 'connecté'}."
+        raise ErreurForfait(tr("Codex is logged in with an API key (billed per use), not with your ChatGPT account. "
+                               "Type “codex logout” then “codex login” in a terminal."), bloquante=True)
+    return tr("{version}: {status}.", version=nom, status=_fin(tout, 1) or tr("connected"))

@@ -215,7 +215,7 @@ def test_modele_absent_et_refus(faux, tmp_path):
     faux.mode = "refus"
     images, problemes = C.generer_illustrations([Demande("a", "scène 1", "x"), Demande("b", "scène 2", "y")],
                                                 tmp_path, _reglages(faux))
-    assert "fichier de modèle manque" in problemes[0] and "1 image(s) suivante(s)" in problemes[1]
+    assert "fichier de modèle manque" in problemes[0] and "1 image suivante non tentée" in problemes[1]
 
 
 def test_echec_memoire_puis_suite(faux, tmp_path):
@@ -298,7 +298,7 @@ def test_cli_dessiner_avec_comfyui(faux, tmp_path, capsys):
     assert main(["dessiner", str(chemin), "--moteur", "comfyui"]) == 0
     p = Projet.charger(chemin)
     assert Path(p.scenes[0].image).name == "illus_01.png" and Path(p.scenes[0].image).is_file()
-    assert "2 illustration(s) sur 2" in capsys.readouterr().out
+    assert "2 illustrations sur 2" in capsys.readouterr().out
 
 
 SCENARIO = {"titre_video": "Le thé", "scenes": [

@@ -1,0 +1,6 @@
+{
+  "No Ollama model selected (AI and voice settings).": "Ningún modelo de Ollama elegido (Ajustes de IA y voz).",
+  "Ollama does not answer at {url} ({reason}). Is it running?": "Ollama no responde en {url} ({reason}). ¿Está en ejecución?",
+  "Ollama rejected the request: {detail}": "Ollama rechazó la solicitud: {detail}",
+  "Unexpected response from Ollama: {error}": "Respuesta inesperada de Ollama: {error}"
+}
