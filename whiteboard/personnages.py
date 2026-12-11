@@ -88,6 +88,45 @@ CHOIX_ACCESSOIRE = ["lunettes", "lunettes rondes", "lunettes de soleil", "masque
 CHOIX_PEAU = ["peau claire", "peau dorée", "peau mate", "peau brune", "peau foncée"]
 CHOIX_VETEMENT = ["rouge", "orange", "jaune", "vert", "turquoise", "bleu", "rose", "violet", "gris", "noir"]
 
+# Libellés anglais (clés de tr() dans l'interface) de chaque mot-clé français écrit dans le projet : la bibliothèque
+# les lit ici, mot à mot, sans dépendre de l'ordre des listes CHOIX_* (un mot-clé ajouté sans libellé s'affiche tel
+# quel, jamais le libellé d'un autre). S'y trouvent aussi les choix « non précisé » et le genre, les pastilles
+# (nom écrit après « + » dans « clipart:nom+etoile ») et les catégories de cliparts (les données les portent en
+# français). La traduction française de chaque libellé est le mot-clé lui-même.
+LIBELLES_EN: dict[str, str] = {
+    # genre et choix « non précisé »
+    "femme": "woman", "homme": "man", "au hasard": "random", "aucun": "none", "aucune": "no beard",
+    # CHOIX_EMOTION
+    "content": "happy", "heureux": "joyful", "rieur": "laughing", "calme": "calm", "pensif": "thoughtful",
+    "explique": "explaining", "concentré": "focused", "surpris": "surprised", "inquiet": "worried",
+    "triste": "sad", "effrayé": "scared", "en colère": "angry", "fatigué": "tired", "méfiant": "suspicious",
+    "amoureux": "in love", "débordé": "overwhelmed", "malicieux": "mischievous",
+    # CHOIX_COIFFURE
+    "cheveux courts": "short hair", "cheveux longs": "long hair", "mi-longs": "shoulder-length",
+    "carré": "bob cut", "bouclés": "curly", "afro": "afro", "chignon": "bun", "frange": "bangs",
+    "tresses": "braids", "dreadlocks": "dreadlocks", "chauve": "bald", "crâne rasé": "shaved head",
+    "cheveux gris": "gray hair", "cheveux blancs": "white hair", "bonnet": "beanie", "chapeau": "hat",
+    "hijab": "hijab", "turban": "turban", "iroquoise": "mohawk",
+    # CHOIX_PILOSITE
+    "barbe": "beard", "barbe courte": "short beard", "bouc": "goatee", "moustache": "mustache",
+    # CHOIX_ACCESSOIRE
+    "lunettes": "glasses", "lunettes rondes": "round glasses", "lunettes de soleil": "sunglasses",
+    "masque": "mask",
+    # CHOIX_PEAU
+    "peau claire": "light skin", "peau dorée": "tanned skin", "peau mate": "olive skin",
+    "peau brune": "brown skin", "peau foncée": "dark skin",
+    # CHOIX_VETEMENT
+    "rouge": "red", "orange": "orange", "jaune": "yellow", "vert": "green", "turquoise": "turquoise",
+    "bleu": "blue", "rose": "pink", "violet": "purple", "gris": "gray", "noir": "black",
+    # pastilles proposées (« » = sans pastille)
+    "": "No badge", "ok": "OK", "non": "No", "attention": "Warning", "question": "Question",
+    "plus": "Plus", "moins": "Minus", "etoile": "Star", "coeur": "Heart", "hausse": "Up", "baisse": "Down",
+    # catégories de cliparts
+    "Activités": "Activities", "Animaux et nature": "Animals and nature",
+    "Nourriture et boissons": "Food and drinks", "Objets": "Objects", "Personnes et corps": "People and body",
+    "Smileys et émotions": "Smileys and emotions", "Symboles": "Symbols", "Voyages et lieux": "Travel and places",
+}
+
 
 @lru_cache(maxsize=1)
 def donnees() -> dict:

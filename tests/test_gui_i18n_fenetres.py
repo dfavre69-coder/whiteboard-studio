@@ -1,8 +1,8 @@
 """i18n : fenêtres Réglages et Bibliothèque de visuels — tables d'affichage, listes déroulantes, choix de la langue.
 
 Deux parties :
-  · les tables de la bibliothèque (libellés anglais ↔ mots-clés français écrits dans le projet) et les catalogues,
-    vérifiées sans interface ;
+  · la table personnages.LIBELLES_EN (mots-clés français écrits dans le projet → libellés anglais affichés) et
+    les catalogues, vérifiées sans interface ;
   · la construction des deux fenêtres en anglais et en espagnol (Application(langue=code) fixe la langue),
     saute sans affichage.
 """
@@ -33,28 +33,57 @@ def _sans(lst, caracteres):
 
 
 @sans_tk
-def test_tables_bibliotheque_coherentes():
-    """Un libellé anglais par mot-clé de personnages.CHOIX_*, dans le même ordre : le mot-clé français de chaque
-    choix est la traduction française de son libellé."""
-    for libelles, mots in ((gui.P_EMOTIONS_EN, P.CHOIX_EMOTION), (gui.P_COIFFURES_EN, P.CHOIX_COIFFURE),
-                           (gui.P_PILOSITE_EN, P.CHOIX_PILOSITE), (gui.P_ACCESSOIRES_EN, P.CHOIX_ACCESSOIRE),
-                           (gui.P_PEAUX_EN, P.CHOIX_PEAU), (gui.P_VETEMENTS_EN, P.CHOIX_VETEMENT)):
-        assert len(libelles) == len(mots)
-        assert [i18n.tr(k, "fr") for k in libelles] == mots
-    # Champs : les libellés des choix couvrent les tables de personnages, les mots-clés français aussi.
+def test_table_des_libelles_couvre_tout():
+    """personnages.LIBELLES_EN donne un libellé anglais à chaque mot-clé proposé (CHOIX_*, choix « au hasard » et
+    genre, pastilles, catégories de cliparts) ; la traduction française du libellé est le mot-clé : rien ne dépend de
+    l'ordre des listes."""
+    mots = (set(P.CHOIX_EMOTION) | set(P.CHOIX_COIFFURE) | set(P.CHOIX_PILOSITE) | set(P.CHOIX_ACCESSOIRE)
+            | set(P.CHOIX_PEAU) | set(P.CHOIX_VETEMENT))
     champs = gui.choix_personnage(P)
     assert [nom for nom, _ in champs] == ["Gender", "Expression", "Hair", "Beard", "Accessory", "Skin", "Clothing"]
-    francais = {mot for _, choix in champs for _, mot in choix}
-    assert francais == {"au hasard", "femme", "homme", "aucun", "aucune"} | set(P.CHOIX_EMOTION) | set(P.CHOIX_COIFFURE) \
-        | set(P.CHOIX_PILOSITE) | set(P.CHOIX_ACCESSOIRE) | set(P.CHOIX_PEAU) | set(P.CHOIX_VETEMENT)
-    # Pastilles : les noms écrits sont ceux de vecteur.PASTILLES, les libellés français ceux d'origine.
-    assert {v for v in gui.PASTILLES_EN.values() if v} <= set(PASTILLES)
-    assert [i18n.tr(k, "fr") for k in gui.PASTILLES_EN] == ["sans pastille", "ok", "non", "attention", "question",
-                                                            "plus", "moins", "etoile", "coeur", "hausse", "baisse"]
-    # Catégories de cliparts : un libellé anglais pour chacune, dont la traduction française est la catégorie.
-    assert {i18n.tr(k, "fr") for k in gui.CATEGORIES_CLIPARTS_EN} == set(categories_cliparts())
-    for cle in list(gui.VISAGES_EN) + list(gui.PASTILLES_EN) + [k for _, c in champs for k, _ in c]:
+    proposes = {mot for _, choix in champs for _, mot in choix}
+    assert mots | {"au hasard", "femme", "homme", "aucun", "aucune"} == proposes
+    assert {v for v in gui.PASTILLES_PROPOSEES if v} <= set(PASTILLES)
+    pastilles = set(gui.PASTILLES_PROPOSEES)
+    assert P.LIBELLES_EN[""] == "No badge" and P.LIBELLES_EN["etoile"] == "Star"
+    assert [i18n.tr(P.LIBELLES_EN[n], "fr") for n in gui.PASTILLES_PROPOSEES] == [
+        "sans pastille", "ok", "non", "attention", "question", "plus", "moins", "etoile", "coeur", "hausse", "baisse"]
+    for mot in mots | proposes | pastilles | set(categories_cliparts()):
+        assert mot in P.LIBELLES_EN, mot                     # un mot-clé sans libellé : le défaut est visible ici
+        assert i18n.tr(P.LIBELLES_EN[mot], "fr") == (mot or "sans pastille"), mot   # … par le mot-clé
+    assert {i18n.tr(P.LIBELLES_EN[cat], "fr") for cat in categories_cliparts()} == set(categories_cliparts())
+    cles = [P.LIBELLES_EN[m] for m in mots | proposes | pastilles | set(categories_cliparts())]
+    cles += list(gui.VISAGES_EN)
+    assert len(cles) == len(set(cles)), "deux mots-clés ont le même libellé"
+    for cle in cles:
         assert cle in i18n.catalogue("fr") and cle in i18n.catalogue("es"), cle
+
+
+@sans_tk
+def test_libelles_independants_de_l_ordre_des_listes(monkeypatch):
+    """Un mot-clé ajouté en amont s'affiche par son nom (jamais une erreur, jamais le libellé d'un autre) ; une liste
+    permutée garde ses libellés (les tables par rang échangeaient « content » et « rieur » sans rien dire)."""
+    i18n.definir_langue("en")
+    reference = {mot: libelle for _, choix in gui.choix_personnage(P) for libelle, mot in choix}
+    originale = list(P.CHOIX_EMOTION)
+
+    def champ(nom):
+        return {mot: libelle for libelle, mot in
+                dict(next(choix for n, choix in gui.choix_personnage(P) if n == nom)).items()}
+
+    monkeypatch.setattr(P, "CHOIX_EMOTION", [*originale, "serein"])
+    expression = champ("Expression")
+    assert expression["serein"] == "serein" and expression["content"] == "happy"   # inconnu : affiché tel quel
+    monkeypatch.setattr(P, "CHOIX_EMOTION", originale[::-1])
+    assert champ("Expression") == {m: reference[m] for m in originale}
+    echange = originale[:]
+    echange[0], echange[1] = echange[1], echange[0]
+    monkeypatch.setattr(P, "CHOIX_EMOTION", echange)
+    assert "“happy”" in gui.resume_personnage(P, "personne:content")
+    assert "“laughing”" in gui.resume_personnage(P, "personne:rieur")
+    monkeypatch.setattr(P, "CHOIX_COIFFURE", [*P.CHOIX_COIFFURE, "banane"])
+    assert champ("Hair")["banane"] == "banane"
+    assert 'hair “banane”' in gui.resume_personnage(P, "personne:banane")
 
 
 @sans_tk
@@ -70,7 +99,7 @@ def test_resume_personnage_identique_en_francais():
 @pytest.mark.skipif(not AFFICHAGE, reason="sans affichage (pas de serveur Tk)")
 @pytest.mark.parametrize("code", ["en", "es"])
 def test_fenetres_en_es(code, monkeypatch):
-    from i18n_lint import CARACTERES_FRANCAIS_SEULS, CARACTERES_NON_ANGLAIS
+    from i18n_lint import CARACTERES_NON_ANGLAIS
     from whiteboard.config import Reglages
 
     reglages = Reglages()
@@ -92,7 +121,6 @@ def test_fenetres_en_es(code, monkeypatch):
                     yield enfant
                 yield from listes(enfant)
 
-        interdits = CARACTERES_NON_ANGLAIS if code == "en" else CARACTERES_FRANCAIS_SEULS
         trouvees = []
         for fen in (fenetre, biblio):
             for liste in listes(fen):
@@ -104,9 +132,9 @@ def test_fenetres_en_es(code, monkeypatch):
                 if code == "es":
                     # un libellé français uniquement ASCII (« sans pastille », « Annuler ») passerait le contrôle
                     # par caractères : un texte français qui n'est pas aussi espagnol est un défaut
-                    assert not [v for v in valeurs if v not in slugs and v in francais and v not in espagnol], valeurs
+                    assert not [v for v in valeurs if not (v in slugs or v not in francais or v in espagnol)], valeurs
                 else:
-                    assert not _sans([v for v in valeurs if v not in slugs], interdits), (code, valeurs)
+                    assert not _sans([v for v in valeurs if v not in slugs], CARACTERES_NON_ANGLAIS), (code, valeurs)
         assert len(trouvees) == 1 and str(trouvees[0].get()) == i18n.LANGUES[code]
     finally:
         for fen in app.winfo_children():
@@ -142,6 +170,51 @@ def test_bibliotheque_ecrit_les_mots_cles_francais(monkeypatch):
     finally:
         for fen in app.winfo_children():
             fen.destroy()
+        app.destroy()
+
+
+@pytest.mark.skipif(not AFFICHAGE, reason="sans affichage (pas de serveur Tk)")
+def test_categorie_affichee_envoyee_en_francais(monkeypatch):
+    """La liste des catégories affiche des libellés traduits ; la recherche reçoit la catégorie française des données
+    (jamais le libellé affiché), « Toutes les categories » → vide."""
+    from whiteboard.config import Reglages
+
+    reglages = Reglages()
+    reglages.langue = "en"
+    monkeypatch.setattr(Reglages, "charger", classmethod(lambda cls, chemin=None: reglages))
+    app = gui.Application(langue="en")
+    app.withdraw()
+    recues = []
+
+    def chercher(requete, categorie="", limite=0):
+        recues.append((requete, categorie, limite))
+        return []
+
+    try:
+        biblio = gui.SelecteurIcones(app, lambda source: None)
+        biblio.withdraw()
+        if biblio._job:
+            biblio.after_cancel(biblio._job)
+            biblio._job = None
+        biblio.GENRES = {**gui.SelecteurIcones.GENRES,                      # recherche remplacée par un enregistreur
+                         "clipart": ("Color cliparts", gui.PREFIXE_CLIPART, chercher, categories_cliparts,
+                                     gui.vignette_clipart)}
+        categories = categories_cliparts()
+        assert [str(v) for v in biblio.combo_cat["values"]] == [i18n.tr("All categories")] + [
+            i18n.tr(P.LIBELLES_EN[cat]) for cat in categories]
+        for cat in categories:
+            biblio.v_cat.set(i18n.tr(P.LIBELLES_EN[cat]))                    # ce que l'utilisateur choisit dans la liste
+            biblio.v_req.set("chat")
+            biblio._rechercher()
+            assert recues[-1] == ("chat", cat, biblio.MAX)
+        biblio.v_cat.set(i18n.tr("All categories"))
+        biblio._rechercher()
+        assert recues[-1][1] == ""
+        assert all(c in categories for _, c, _ in recues[:-1])              # des catégories françaises, jamais des libellés
+        if biblio._job:
+            biblio.after_cancel(biblio._job)                                   # la recherche différée ne tournera pas sur une fenêtre fermée
+    finally:
+        biblio.destroy()
         app.destroy()
 
 
