@@ -698,29 +698,29 @@ class Application(tk.Tk):
         try:
             self.projet.enregistrer(self.chemin)
         except Exception as e:  # noqa: BLE001
-            messagebox.showerror(TITRE_APP, f"Échec de l'enregistrement :\n{e}")
+            messagebox.showerror(TITRE_APP, tr("Could not save the project:\n{e}", e=e))
             return False
         self.modifie = False
         self._maj_titre()
-        self.label_etat.configure(text=f"Projet enregistré : {self.chemin}")
+        self.label_etat.configure(text=tr("Project saved: {path}", path=self.chemin))
         return True
 
     def enregistrer_sous(self) -> bool:
-        f = filedialog.asksaveasfilename(title="Enregistrer le projet", defaultextension=".json",
-                                         filetypes=TYPES_PROJET)
+        f = filedialog.asksaveasfilename(title=tr("Save the project"), defaultextension=".json",
+                                         filetypes=[(tr(libelle), motif) for libelle, motif in TYPES_PROJET])
         if not f:
             return False
         self.chemin = Path(f)
         return self.enregistrer()
 
     def importer_plan(self) -> None:
-        f = filedialog.askopenfilename(title="Plan texte (# Titre puis texte)",
-                                       filetypes=[("Texte", "*.txt *.md"), ("Tous les fichiers", "*.*")])
+        f = filedialog.askopenfilename(title=tr("Text plan (# Title, then text)"),
+                                       filetypes=[(tr("Text"), "*.txt *.md"), (tr("All files"), "*.*")])
         if not f:
             return
         scenes = depuis_plan_texte(Path(f).read_text(encoding="utf-8", errors="replace"))
         if not scenes:
-            messagebox.showinfo(TITRE_APP, "Aucune scène trouvée dans ce fichier.")
+            messagebox.showinfo(TITRE_APP, tr("No scene found in this file."))
             return
         vide = len(self.projet.scenes) == 1 and not (self.scene.titre or self.scene.texte or self.scene.image)
         if vide:
@@ -729,7 +729,9 @@ class Application(tk.Tk):
             self.projet.scenes.extend(scenes)
         self._marquer_modifie()
         self._rafraichir_tout()
-        self.label_etat.configure(text=f"{len(scenes)} scène(s) importée(s). Ajoutez-y images et voix off.")
+        self.label_etat.configure(text=tr_n("{n} scene imported. Add images and voice-over to it.",
+                                            "{n} scenes imported. Add images and voice-over to them.",
+                                            len(scenes), n=len(scenes)))
 
     # ----------------------------------------------------------- IA et voix off
     def assistant_ia(self) -> None:
@@ -741,8 +743,9 @@ class Application(tk.Tk):
         try:
             nouveau, remarques = projet_depuis_ia(reponse, self.projet, short=short)
         except ReponseIllisible as e:
-            messagebox.showerror(TITRE_APP, f"Impossible de lire la réponse de l'IA :\n\n{e}\n\n"
-                                 "Vérifiez que vous avez copié toute la réponse (elle doit contenir le JSON).")
+            messagebox.showerror(TITRE_APP, tr("Cannot read the AI response:\n\n{e}\n\n"
+                                               "Check that you copied the whole response (it must contain the JSON).",
+                                               e=e))
             return False
         self._integrer(nouveau, remplacer, short)
         if auto is not None:
@@ -785,16 +788,20 @@ class Application(tk.Tk):
     def _resume_creation(self, nouveau: Projet, short: bool, remarques: list[str]) -> str:
         from .ia import duree_totale
         duree = duree_totale(self.projet)
-        texte = (f"Scènes : {len(nouveau.scenes)}{' (Short)' if short else ''}, durée estimée "
-                 f"{int(duree // 60)} min {int(duree % 60):02d} s")
-        return texte + (f", {len(remarques)} correction(s) automatique(s)." if remarques else ".")
+        valeurs = {"n": len(nouveau.scenes), "format": tr(" (Short)") if short else "",
+                   "m": int(duree // 60), "s": f"{int(duree % 60):02d}"}
+        if remarques:  # « {format} » : « (Short) » ou rien — un libellé entre parenthèses, jamais un morceau de phrase
+            return tr_n("Scenes: {n}{format}, estimated duration {m} min {s} s, {r} automatic correction.",
+                        "Scenes: {n}{format}, estimated duration {m} min {s} s, {r} automatic corrections.",
+                        len(remarques), **valeurs, r=len(remarques))
+        return tr("Scenes: {n}{format}, estimated duration {m} min {s} s.", **valeurs)
 
     # ------------------------------------------------------------ pilote automatique
     def lancer_auto(self, etapes: list[str], premiere_note: str = "") -> None:
         """Enchaîne, sans aucune question, les étapes « illustrations », « voix » et « video »."""
         from . import automatique
         if self._auto is not None or self._arret is not None:
-            messagebox.showinfo(TITRE_APP, "Une tâche est déjà en cours : attendez sa fin.")
+            messagebox.showinfo(TITRE_APP, tr("A task is already running: wait for it to finish."))
             return
         self._auto, self._auto_bilan, self._auto_debut = [e for e in automatique.ETAPES if e in etapes], [], time.time()
         if premiere_note:
@@ -804,7 +811,7 @@ class Application(tk.Tk):
         if not self.enregistrer():
             self._auto = None
             return
-        self._auto_bilan.append(f"Projet : {self.chemin}")
+        self._auto_bilan.append(tr("Project: {path}", path=self.chemin))
         self._auto_suivante()
 
     def _auto_suivante(self, note: str | None = None) -> None:
@@ -820,18 +827,18 @@ class Application(tk.Tk):
             from . import automatique
             indices = automatique.scenes_a_illustrer(self.projet)
             if not indices:
-                self.after(10, self._auto_suivante, "Illustrations : aucune scène à illustrer.")
+                self.after(10, self._auto_suivante, tr("Illustrations: no scene to illustrate."))
                 return
             self._occupe(True)
 
             def etat(t):
-                self.label_etat.configure(text=f"Automatique · illustrations · {t}")
+                self.label_etat.configure(text=tr("Autopilot · illustrations · {text}", text=t))
 
             def fin(t):
                 self._arret_illus = None
                 self._occupe(False)
                 if self._auto is not None:
-                    self.after(10, self._auto_suivante, "Illustrations : " + t)
+                    self.after(10, self._auto_suivante, tr("Illustrations: {report}", report=t))
 
             self._arret_illus = self.dessiner_illustrations(self, etat, fin, indices, silencieux=True)
             if self._arret_illus is None and self._auto is not None and self._arret is None:
@@ -839,10 +846,10 @@ class Application(tk.Tk):
         elif etape == "voix":
             raison = self.generer_voix(auto=True)
             if raison:
-                self.after(10, self._auto_suivante, f"Voix off : {raison}")
+                self.after(10, self._auto_suivante, tr("Voice-over: {reason}", reason=raison))
         elif etape == "video":
             sortie = self.chemin.with_suffix(".mp4")
-            self.label_etat.configure(text="Automatique · fabrication de la vidéo…")
+            self.label_etat.configure(text=tr("Autopilot · building the video…"))
             self._demarrer_rendu(str(sortie), echelle=1.0, indices=None, ouvrir=False, auto=True)
 
     def _auto_arreter(self, note: str) -> None:
@@ -857,13 +864,16 @@ class Application(tk.Tk):
             self.enregistrer()
         ecoule = time.time() - self._auto_debut
         video = self.chemin.with_suffix(".mp4") if self.chemin else None
+        # Les notes « Vidéo : … » du bilan sont écrites par _lire_file : le préfixe cherché passe par tr(), lui aussi
         prete = video is not None and video.exists() and not interrompu and \
-            any(l.startswith("Vidéo :") for l in self._auto_bilan)
-        texte = ("Pilote automatique interrompu." if interrompu else "Pilote automatique terminé") + \
-            f" en {int(ecoule // 60)} min {int(ecoule % 60):02d} s.\n\n• " + "\n• ".join(self._auto_bilan)
-        self.label_etat.configure(text=f"Vidéo prête : {video}" if prete else "Pilote automatique terminé.")
+            any(l.startswith(tr("Video: {path}", path="")) for l in self._auto_bilan)
+        valeurs = {"m": int(ecoule // 60), "s": f"{int(ecoule % 60):02d}"}
+        texte = (tr("Autopilot interrupted in {m} min {s} s.", **valeurs) if interrompu
+                 else tr("Autopilot finished in {m} min {s} s.", **valeurs))
+        texte += "\n\n• " + "\n• ".join(self._auto_bilan)
+        self.label_etat.configure(text=tr("Video ready: {path}", path=video) if prete else tr("Autopilot finished."))
         if prete:
-            if messagebox.askyesno(TITRE_APP, texte + "\n\nOuvrir la vidéo maintenant ?"):
+            if messagebox.askyesno(TITRE_APP, texte + "\n\n" + tr("Open the video now?")):
                 ouvrir_fichier(str(video))
         else:
             messagebox.showinfo(TITRE_APP, texte)
@@ -881,34 +891,42 @@ class Application(tk.Tk):
                 voix_pretes = str(e)
             else:
                 if self._arret is not None:
-                    voix_pretes = "Un rendu est en cours : lancez les voix off une fois qu'il sera terminé."
+                    voix_pretes = tr("A render is in progress: start the voice-over once it is finished.")
         lancer_voix = voix and not voix_pretes
         duree = duree_totale(self.projet)
-        msg = (f"{len(nouveau.scenes)} scène(s) créée(s){' au format Short (1080 × 1920)' if short else ''}. "
-               f"Durée estimée : {int(duree // 60)} min {int(duree % 60):02d} s.")
+        valeurs = {"m": int(duree // 60), "s": f"{int(duree % 60):02d}"}
+        if short:  # format vertical pour tout le projet
+            msg = tr_n("{n} scene created in Short format (1080 × 1920). Estimated duration: {m} min {s} s.",
+                       "{n} scenes created in Short format (1080 × 1920). Estimated duration: {m} min {s} s.",
+                       len(nouveau.scenes), n=len(nouveau.scenes), **valeurs)
+        else:
+            msg = tr_n("{n} scene created. Estimated duration: {m} min {s} s.",
+                       "{n} scenes created. Estimated duration: {m} min {s} s.",
+                       len(nouveau.scenes), n=len(nouveau.scenes), **valeurs)
         if short and duree > 60:
-            msg += ("\n\nAttention : c'est plus d'une minute. YouTube accepte les Shorts jusqu'à 3 minutes, "
-                    "mais moins d'une minute reste le plus efficace : raccourcissez quelques narrations "
-                    "ou supprimez une scène.")
+            msg += "\n\n" + tr("Warning: that is more than one minute. YouTube accepts Shorts up to 3 minutes, "
+                                  "but under one minute remains the most effective: shorten a few narrations "
+                                  "or delete a scene.")
         if remarques:
-            msg += "\n\nCorrections automatiques :\n• " + "\n• ".join(remarques[:15])
+            msg += "\n\n" + tr("Automatic corrections:") + "\n• " + "\n• ".join(remarques[:15])
             if len(remarques) > 15:
-                msg += f"\n… et {len(remarques) - 15} autre(s)."
+                msg += "\n" + tr_n("… and {n} other.", "… and {n} others.", len(remarques) - 15, n=len(remarques) - 15)
         if lancer_voix:
-            msg += ("\n\nLes voix off vont maintenant être générées avec Qwen3-TTS (avancement en bas de la "
-                    "fenêtre principale). Vous pouvez continuer à travailler pendant ce temps.")
+            msg += "\n\n" + tr("The voice-over will now be generated with Qwen3-TTS (progress at the bottom of the "
+                                  "main window). You can keep working in the meantime.")
         elif voix:
-            msg += (f"\n\nVoix off non lancées : {voix_pretes}\nUne fois réglé, cliquez sur « Générer les voix "
-                    "off (Qwen3-TTS) ».")
+            msg += ("\n\n" + tr("Voice-over not started: {reason}", reason=voix_pretes) + "\n"
+                    + tr("Once this is fixed, click on “Generate voice-over (Qwen3-TTS)”."))
         else:
-            msg += ("\n\nÉtape suivante : « Générer les voix off (Qwen3-TTS) », ou « Exporter les "
-                    "narrations » pour un autre outil de synthèse vocale.")
+            msg += "\n\n" + tr("Next step: “Generate voice-over (Qwen3-TTS)”, or “Export narrations” for another "
+                                  "speech synthesis tool.")
         if defilant:
-            msg += ("\n\nChaque scène affiche son passage du texte, qui défile pendant que la voix off le lit. "
-                    "Le texte est découpé en passages d'environ 30 secondes, sans jamais couper une phrase.")
+            msg += "\n\n" + tr("Each scene displays its passage of the text, which scrolls while the voice-over reads "
+                                  "it. The text is cut into passages of about 30 seconds, never splitting a sentence.")
         else:
-            msg += ("\n\nFacultatif : « Illustrations sur mesure » fait dessiner une image pour chaque scène, "
-                    "automatiquement (ChatGPT par l'abonnement, ou ComfyUI en local) ou par copier-coller.")
+            msg += "\n\n" + tr("Optional: “Custom illustrations” has an image drawn for each scene, "
+                                  "automatically (ChatGPT through the subscription, or ComfyUI locally) or by "
+                                  "copy-paste.")
         messagebox.showinfo(TITRE_APP, msg)
         if lancer_voix:
             self.generer_voix()
@@ -916,8 +934,8 @@ class Application(tk.Tk):
     def illustrations_ia(self) -> None:
         from .illustrations import illustrable
         if not any(illustrable(s) for s in self.projet.scenes):
-            messagebox.showinfo(TITRE_APP, "Aucune scène ne peut recevoir d'illustration : il faut des scènes "
-                                "de modèle « Image et texte », « Titre de chapitre », « Liste » ou « Chiffre clé ».")
+            messagebox.showinfo(TITRE_APP, tr("No scene can receive an illustration: scenes must use the "
+                                              "“Image and text”, “Chapter title”, “List” or “Key figure” model."))
             return
         FenetreIllustrations(self)
 
@@ -959,7 +977,7 @@ class Application(tk.Tk):
         from . import forfait
         from . import illustrations as I
         if self.chemin is None:
-            messagebox.showinfo(TITRE_APP, "Enregistrez d'abord le projet : les images seront rangées à côté.",
+            messagebox.showinfo(TITRE_APP, tr("Save the project first: the images will be stored next to it."),
                                 parent=parent)
             if not self.enregistrer_sous():
                 return None
@@ -968,7 +986,7 @@ class Application(tk.Tk):
         if seulement_manquantes:
             demandes = [d for d in demandes if I.manque_image(self.projet, d, dossier)]
         if not demandes:
-            fin("Rien à dessiner : les scènes choisies ont déjà leur illustration.")
+            fin(tr("Nothing to draw: the selected scenes already have their illustration."))
             return None
         moteur = moteur or self.reglages.moteur_images
         reglages = deepcopy(self.reglages)
@@ -976,18 +994,20 @@ class Application(tk.Tk):
         if moteur == "comfyui":
             from . import comfyui
             if comfyui.installation(reglages.comfyui_dossier) is None and not comfyui.Serveur(reglages).repond():
-                if not silencieux and messagebox.askyesno(TITRE_APP, "ComfyUI n'est pas encore installé (ou son dossier n'est pas "
-                                       "indiqué).\n\nOuvrir les réglages de ComfyUI ? L'installation avec les "
-                                       "modèles se fait par install.bat.", parent=parent):
+                if not silencieux and messagebox.askyesno(TITRE_APP, tr("ComfyUI is not installed yet (or its folder "
+                                                                       "is not indicated).\n\nOpen the ComfyUI "
+                                                                       "settings? Installation with the models "
+                                                                       "is done by install.bat."),
+                                                          parent=parent):
                     self.ouvrir_reglages(2)
-                fin("ComfyUI introuvable : rien n'a été dessiné.")
+                fin(tr("ComfyUI not found: nothing was drawn."))
                 return None
             # Le style du champ « Style commun » est celui de ChatGPT, en français : ComfyUI garde le sien
             a_faire = comfyui.plan_prompts(self.projet, demandes, reglages.comfyui_style, sujet)
             total = len(demandes)
             generer = comfyui.generer_illustrations
         else:
-            a_faire = [forfait.Demande(d.cle, f"scène {d.index + 1}", I.prompt_image(self.projet, d, style, sujet))
+            a_faire = [forfait.Demande(d.cle, tr("scene {n}", n=d.index + 1), I.prompt_image(self.projet, d, style, sujet))
                        for d in demandes]
             total = len(a_faire)
             generer = forfait.generer_illustrations
