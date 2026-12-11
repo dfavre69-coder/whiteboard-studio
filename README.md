@@ -1,5 +1,7 @@
 # Whiteboard Studio
 
+[English](README_en.md) | **Français** | [Español](README_es.md)
+
 Créez des vidéos explicatives « main qui dessine » (*whiteboard animation*) pour YouTube : une main tient un feutre, dessine vos illustrations trait par trait, écrit vos titres à la main, puis les couleurs apparaissent. Voix off et musique de fond comprises, export MP4 prêt à mettre en ligne.
 
 ![Aperçu d'une vidéo](docs/apercu.gif)
