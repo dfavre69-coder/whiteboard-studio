@@ -30,7 +30,7 @@ MODULES_COUVERTS: list[tuple[str, int, int]] = [
 ]
 # Littéraux non anglais légitimes dans le code, un commentaire « # <module> : pourquoi » par entrée — les tâches suivantes le remplissent.
 AUTORISES: set[str] = {
-    # ia.py : prompt du scénario — construire_prompt(), liste_icones_prompt(), liste_cliparts_prompt()
+    # ia.py : tables de contenu du prompt, par langue (construire_prompt) — texte français ou espagnol par conception
 """
 ## Format Short (vidéo verticale, option activée)
 
@@ -42,40 +42,33 @@ Cette vidéo est un Short YouTube : écran vertical 9:16, regardé sur télépho
 - Une seule idée forte par scène, dite simplement ; pas de transition du type « voyons maintenant ».
 - La dernière scène reste "fin" mais très courte : titre = une seule question qui pousse à commenter (8 mots au plus), texte = "" ; narration de 10 mots au plus. Pas de « abonnez-vous, likez, commentez » à rallonge : le Short rejoue en boucle, la fin doit relancer le début.
 - Dans "publication", propose en plus "variantes_accroche" : deux autres phrases choc pour la scène 1, afin de tester plusieurs versions du Short.
-""",  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    'idées et réflexion',  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    'données et progrès',  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    'santé et vie quotidienne',  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    'science et école',  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    "(La bibliothèque en contient environ 4 800 autres, nommées en anglais comme ci-dessus : tu peux en utiliser d'autres si tu es sûr du nom.)",  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    'personnes et métiers',  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    'émotions',  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    'nature et météo',  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    'activités',  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    '(La bibliothèque contient ',  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    " cliparts nommés en français comme ci-dessus : tu peux en utiliser d'autres, le logiciel trouvera le plus proche.)",  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    'environ {DUREE} minute(s)',  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    'grand public curieux, ton clair, chaleureux et pédagogique',  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
+""",  # ia.py : SECTIONS_SHORT["fr"] — section Short du prompt, par langue
+    'grand public curieux, ton clair, chaleureux et pédagogique',  # ia.py : TONS_PAR_DEFAUT["fr"] — ton par défaut du prompt, par langue
+    'público general curioso, tono claro, cálido y didáctico',  # ia.py : TONS_PAR_DEFAUT["es"]
+    'français',  # ia.py : NOMS_LANGUE_PROMPT — nom français de la langue visée, dans le prompt français
+    'francés',  # ia.py : NOMS_LANGUE["es"] — noms des langues cibles, dans le prompt espagnol
+    'inglés',  # ia.py : NOMS_LANGUE["es"]
+    'español',  # ia.py : NOMS_LANGUE["es"]
+    """
+## Formato Short (vídeo vertical, opción activada)
+
+Este vídeo es un Short de YouTube: pantalla vertical 9:16, visto en el teléfono, en menos de un minuto (objetivo: {SECONDES} segundos). Estas reglas sustituyen a las reglas contrarias de arriba.
+- De 5 a 8 escenas, ritmo rápido. La narración de cada escena tiene de 8 a 25 palabras; el total de la narración no supera las {MOTS} palabras.
+- La primera escena es el gancho: debe retener el pulgar desde el primer segundo. Usa el modelo "accroche" (titre = la frase de impacto, 8 palabras como máximo, legible de un vistazo; image = un elemento visual fuerte; texte = precisión facultativa) o, si el texto fuente se presta mejor a ello, "chiffre" (una cifra sorprendente) o "personnage" (una pregunta directa al espectador). Fórmulas que funcionan: una promesa cifrada (« 3 errores que… »), un contrapié (« No, X no… »), un secreto (« Nadie le dice que… »), una pregunta con « usted ». La narración de esta escena empieza directamente con el gancho, sin « Hola » ni presentación.
+- Bucle abierto: la escena 1 plantea una pregunta o una promesa cuya respuesta no llega hasta la penúltima escena; hacia la mitad, relanza la atención una vez (« y lo peor es que… », « pero hay una trampa »).
+- La pantalla es estrecha: títulos de 25 caracteres como máximo, 3 líneas como máximo en "liste" y "etapes", 2 columnas como máximo en "comparaison", 4 barras como máximo en "graphique", 4 fechas como máximo en "chronologie".
+- Una sola idea fuerte por escena, dicha con sencillez; sin transiciones del tipo « veamos ahora ».
+- La última escena sigue siendo "fin" pero muy corta: titre = una sola pregunta que invita a comentar (8 palabras como máximo), texte = "" ; narración de 10 palabras como máximo. Nada de « suscríbete, dale like, comenta » interminable: el Short se reproduce en bucle, el final debe relanzar el principio.
+- En "publication", propón además "variantes_accroche": otras dos frases de impacto para la escena 1, para probar varias versiones del Short.
+""",  # ia.py : SECTIONS_SHORT["es"] — section Short du prompt, par langue
     'scènes',  # ia.py : clé « scènes » acceptée en entrée de la réponse de l'IA (donnée lue, jamais affichée)
-    # illustrations.py : prompt des images — _bloc_scene(), prompts(), prompt_image()
-    'liste à puces',  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    'chiffre clé',  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
+    'liste à puces',  # illustrations.py : LIBELLES_MODELES, que gui.py affiche dans la fenêtre Illustrations
+    'chiffre clé',  # illustrations.py : LIBELLES_MODELES, que gui.py affiche dans la fenêtre Illustrations
+    # illustrations.py : textes que la fenêtre Illustrations (gui.py) affiche ou compare tels quels — prompt lui-même traduit par tr()
     ("Illustration au style « vectoriel plat » pour une vidéo explicative de type tableau blanc : "
      "contours noirs nets et assez épais, couleurs franches en aplats (sans dégradés ni textures), "
      "formes simples et lisibles, sujet unique centré, fond entièrement blanc, aucune ombre portée, "
-     "aucun texte, aucune lettre ni chiffre dans l'image, format carré 1024 × 1024"),  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    ' — fichier « ',  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    '.png »',  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    'Scène : ',  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    ', titre « ',  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    ' »',  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    "Texte écrit à l'écran : ",  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    'Idée imposée : ',  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    "Idée imposée : aucune, choisis toi-même l'image la plus parlante pour cette scène.",  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-    '(non précisé)',  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
-"""## Livraison
-
-Génère cette image avec ton outil de génération d'images ($imagegen), puis enregistre-la dans le dossier de travail courant sous le nom exact « {FICHIER} ». Ne crée aucun autre fichier et ne modifie rien d'autre. Quand le fichier est enregistré, réponds simplement « FAIT ».""",  # ia.py/illustrations.py : contenu du prompt, traité par les tâches 13–14
+     "aucun texte, aucune lettre ni chiffre dans l'image, format carré 1024 × 1024"),  # illustrations.py : STYLE_PAR_DEFAUT, que gui.py affiche et compare (fenêtre Illustrations)
 }
 MODULES_COUVERTS += [("cli.py", 1, 10**9)]       # toute la CLI : aide, messages, option --lang
 

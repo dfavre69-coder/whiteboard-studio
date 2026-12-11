@@ -6,7 +6,8 @@ Ta mission : transformer le texte source ci-dessous en un projet de vidéo pour 
 
 - Durée visée : environ {DUREE} minute(s), soit à peu près {NB_SCENES} scènes.
 - Public et ton : {TON}
-- Langue de la vidéo : français.
+- Langue de la vidéo : {LANGUE}.
+- Les noms des visuels (`clipart:…`, `icone:…`, `personne:…`) restent en français ; seuls les titres, textes et narrations sont écrits dans la langue demandée.
 
 ## Ce que tu dois produire
 
