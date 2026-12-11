@@ -175,7 +175,9 @@ def traiter(t, ident=None):
 
 
 def serveur():
-    signaler(etat="serveur", message=i18n.tr("Qwen3-TTS ready to receive jobs."))
+    """Les travaux arrivent ligne par ligne. Le salut part avec le premier travail, dans sa langue : avant lui,
+    la langue de l'interface n'est pas encore connue (rien ne l'affiche : c'est un repère de démarrage)."""
+    salue = False
     for ligne in sys.stdin:
         ligne = ligne.strip()
         if not ligne:
@@ -188,6 +190,10 @@ def serveur():
             break
         ident = t.get("id")
         try:
+            _langue_du_travail(t)
+            if not salue:
+                signaler(etat="serveur", message=i18n.tr("Qwen3-TTS ready to receive jobs."))
+                salue = True
             traiter(t, ident)
         except ErreurTravail as e:
             signaler(etat="erreur", id=ident, message=str(e))

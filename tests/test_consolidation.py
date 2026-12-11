@@ -276,6 +276,21 @@ def test_langue_interface_du_travail_fait_la_langue_des_messages_du_script(tmp_p
     assert "Chargement du modèle" not in messages and "Loading the model" not in messages
 
 
+def test_salut_du_serveur_tts_dans_la_langue_du_premier_travail(tmp_path, monkeypatch):
+    r, _ = _faux_qwen(tmp_path, monkeypatch)
+    travaux = []
+    for code in ("es", "en"):
+        i18n.definir_langue(code)
+        travaux.append(tts._travail([tts.Phrase("Una frase.", str(tmp_path / code / "01.wav"), 0)], r,
+                                    Projet(scenes=[Scene(narration="Una frase.")], langue="es")))
+    entree = "".join(json.dumps(t) + "\n" for t in travaux) + json.dumps({"commande": "quitter"}) + "\n"
+    res = subprocess.run([sys.executable, str(tts.SCRIPT_TRAVAIL), "--serveur"], input=entree, capture_output=True,
+                         text=True, encoding="utf-8", errors="replace")
+    saluts = [json.loads(l)["message"] for l in res.stdout.splitlines() if l.startswith("{") and '"serveur"' in l]
+    assert saluts == ["Qwen3-TTS listo para recibir trabajos."]     # un seul salut, dans la langue du premier travail
+    assert res.returncode == 0 and sum('"termine"' in l for l in res.stdout.splitlines()) == 2
+
+
 # --- A : style et modèles d'illustration sont des sources anglaises traduites ------------------------
 def test_style_et_modeles_illustration_traduits():
     assert I.style_par_defaut("fr").startswith("Illustration au style « vectoriel plat »")   # texte d'origine, octet pour octet
