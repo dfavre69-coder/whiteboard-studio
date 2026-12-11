@@ -4,7 +4,7 @@
 
 Create “hand that draws” explainer videos (*whiteboard animation*) for YouTube: a hand holds a marker, draws your illustrations stroke by stroke, writes your titles by hand, then the colors appear. Voice-over and background music included; the MP4 export is ready to upload.
 
-![Preview of a video](docs/apercu.gif)
+![Preview of a video](docs/apercu_en.gif)
 
 ## Features
 
@@ -35,7 +35,7 @@ Create “hand that draws” explainer videos (*whiteboard animation*) for YouTu
 - **English, French or Spanish**: the interface starts in the language of your system, and the videos follow the language of each project.
 - 100% local: nothing is sent over the Internet.
 
-![Interface](docs/interface.png)
+![Interface](docs/interface_en.png)
 
 ## Installation (Windows, one click)
 
@@ -100,7 +100,7 @@ The project is saved as `.json`. Image and sound paths are stored relative to th
    - **Copy the prompt** and paste it into another AI (ChatGPT, Mistral…), then copy its whole answer and click **Paste**.
 3. **Create the scenes**. If the **voice-over** check box, next to “then, all by itself:”, is ticked (by default; the choice is remembered), the voice-overs start right away, without another click; if Qwen3-TTS is not set up yet, the app says so and starts nothing.
 
-![AI assistant](docs/assistant.png)
+![AI assistant](docs/assistant_en.png)
 
 Tick **Short (vertical, < 1 min)** for a YouTube Short: the target length becomes 45 seconds, the prompt adds rules specific to the format (a hook from the very first second with the “Hook” model, an open loop resolved at the end of the video, 5 to 8 scenes, narrations of 8 to 25 words, few elements per scene for the narrow screen, a lightning ending on a question that pushes viewers to comment), and the project receives the Short settings (below). After creation, the app displays the estimated duration and warns if it exceeds one minute.
 
@@ -165,7 +165,7 @@ Everything happens in the **AI assistant**, step 4, once the scenes are created.
 
 **Choose the scenes…** (or **Custom illustrations (ChatGPT, ComfyUI…)** in the main window) opens the detailed version: tick other scenes (lists, key figures), impose an image idea for a scene, change the subject or the style, see the prompt before copying it, **Draw** the ticked scenes with ChatGPT or ComfyUI (only those still without an image, or all of them to redo them), and **Go back to the original visuals**.
 
-![Illustrations](docs/illustrations.png)
+![Illustrations](docs/illustrations_en.png)
 
 #### Voice-over with Qwen3-TTS
 
@@ -242,7 +242,7 @@ The **Insert a visual…** button writes this code for you on the line of the cu
 
 ### Characters
 
-![Characters](docs/personnages.png)
+![Characters](docs/personnages_en.png)
 
 **Characters** tab of the Library: choose gender, expression, hair, beard, accessory, skin and top color, or type `personne:` followed by French keywords, in any order (the lists display their labels in the interface language, but write the French keyword into the project):
 
@@ -260,7 +260,7 @@ A `+` adds a second element in a corner of the first one: another visual in smal
 
 ### Cliparts, icons and vector images
 
-![Visual library](docs/icones.png)
+![Visual library](docs/icones_en.png)
 
 **Library…**, next to the “Visual” field, opens two collections:
 

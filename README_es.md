@@ -4,7 +4,7 @@
 
 Cree vídeos explicativos de “mano que dibuja” (*whiteboard animation*) para YouTube: una mano sostiene un marcador, dibuja sus ilustraciones trazo a trazo, escribe sus títulos a mano y luego aparecen los colores. Voz en off y música de fondo incluidas; el MP4 exportado está listo para subir.
 
-![Vista previa de un vídeo](docs/apercu.gif)
+![Vista previa de un vídeo](docs/apercu_es.gif)
 
 ## Características
 
@@ -35,7 +35,7 @@ Cree vídeos explicativos de “mano que dibuja” (*whiteboard animation*) para
 - **Inglés, francés o español**: la interfaz se inicia en el idioma de su sistema y los vídeos siguen el idioma de cada proyecto.
 - 100 % local: nada se envía por Internet.
 
-![Interfaz](docs/interface.png)
+![Interfaz](docs/interface_es.png)
 
 ## Instalación (Windows, un clic)
 
@@ -100,7 +100,7 @@ El proyecto se guarda como `.json`. Las rutas de las imágenes y de los sonidos 
    - **Copiar el prompt** y pegarlo en otra IA (ChatGPT, Mistral…), luego copiar su respuesta completa y hacer clic en **Pegar**.
 3. **Crear las escenas**. Si la casilla **voz en off**, junto a “luego, todo solo:”, está marcada (por defecto; la elección se recuerda), las voces en off empiezan enseguida, sin otro clic; si Qwen3-TTS aún no está configurado, la aplicación lo indica y no inicia nada.
 
-![Asistente IA](docs/assistant.png)
+![Asistente IA](docs/assistant_es.png)
 
 Marque **Short (vertical, < 1 min)** para un Short de YouTube: la duración objetivo pasa a 45 segundos, el prompt añade reglas propias del formato (un gancho desde el primer segundo con el modelo “Gancho”, un bucle abierto que se resuelve al final del vídeo, de 5 a 8 escenas, narraciones de 8 a 25 palabras, pocos elementos por escena para la pantalla estrecha, un final relámpago con una pregunta que invita a comentar), y el proyecto recibe los ajustes del Short (más abajo). Tras la creación, la aplicación muestra la duración estimada y avisa si supera el minuto.
 
@@ -165,7 +165,7 @@ Todo ocurre en el **Asistente IA**, paso 4, una vez creadas las escenas.
 
 **Elegir las escenas…** (o **Ilustraciones a medida (ChatGPT, ComfyUI)…** en la ventana principal) abre la versión detallada: marque otras escenas (listas, cifras clave), imponga una idea de imagen para una escena, cambie el tema o el estilo, vea el prompt antes de copiarlo, **Dibujar** las escenas marcadas con ChatGPT o ComfyUI (solo las que aún no tienen imagen, o todas para rehacerlas) y **Volver a los visuales originales**.
 
-![Ilustraciones](docs/illustrations.png)
+![Ilustraciones](docs/illustrations_es.png)
 
 #### Voz en off con Qwen3-TTS
 
@@ -242,7 +242,7 @@ El botón **Insertar un elemento visual…** escribe este código por usted en l
 
 ### Personajes
 
-![Personajes](docs/personnages.png)
+![Personajes](docs/personnages_es.png)
 
 Pestaña **Personajes** de la Biblioteca: elija género, expresión, peinado, barba, accesorio, piel y color del torso, o escriba `personne:` seguido de palabras clave en francés, en cualquier orden (las listas muestran sus etiquetas en el idioma de la interfaz, pero escriben la palabra clave francesa en el proyecto):
 
@@ -260,7 +260,7 @@ Un `+` añade un segundo elemento en una esquina del primero: otro elemento visu
 
 ### Cliparts, iconos e imágenes vectoriales
 
-![Biblioteca de visuales](docs/icones.png)
+![Biblioteca de visuales](docs/icones_es.png)
 
 **Biblioteca…**, junto al campo “Elemento visual”, abre dos colecciones:
 

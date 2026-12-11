@@ -22,6 +22,7 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent.parent
 DOCS = RACINE / "docs"
 PAUSE = 1.2                                   # secondes : laisse le gestionnaire de fenêtres peindre la fenêtre
+DECALAGE = (240, 140)                          # position de la fenêtre à l'écran, hors du coin
 # nom du fichier README (sans suffixe) → fonction qui ouvre la fenêtre, ou None pour la fenêtre principale
 FENETRES = ("interface", "assistant", "illustrations", "icones", "personnages")
 
@@ -38,13 +39,31 @@ def capturer(fenetre, chemin: Path) -> bool:
     fenetre.deiconify()
     fenetre.lift()
     fenetre.update()
+    for _ in range(100):                                # la fenêtre est affichée avant la capture (5 s au plus)
+        if fenetre.winfo_viewable():
+            break
+        time.sleep(0.05)
+        fenetre.update()
     time.sleep(PAUSE)
+    # loin du coin de l'écran (indications d'autres applications), mais toujours entièrement visible
+    l, h = fenetre.winfo_width(), fenetre.winfo_height()
+    ecran_l, ecran_h = fenetre.winfo_screenwidth(), fenetre.winfo_screenheight()
+    fenetre.geometry(f"+{max(0, min(DECALAGE[0], ecran_l - l - 8))}+{max(0, min(DECALAGE[1], ecran_h - h - 40))}")
+    fenetre.update()
+    time.sleep(PAUSE)                                 # la fenêtre se repeine après son déplacement
     fenetre.update()
     x, y = fenetre.winfo_rootx(), fenetre.winfo_rooty()
     l, h = fenetre.winfo_width(), fenetre.winfo_height()
     chemin.parent.mkdir(parents=True, exist_ok=True)
     try:
         image = ImageGrab.grab(bbox=(x, y, x + l, y + h))
+        for _ in range(4):                            # fenêtre pas encore peinte (image presque uniforme) : on retente
+            gris = image.convert("L")
+            if max(gris.getextrema()) - min(gris.getextrema()) > 100:
+                break
+            time.sleep(1.0)
+            fenetre.update()
+            image = ImageGrab.grab(bbox=(x, y, x + l, y + h))
     except Exception as e:  # noqa: BLE001
         sys.exit(f"Capture d'écran impossible ({e.__class__.__name__}). Sous macOS, accordez le droit "
                  f"« Enregistrement de l'écran » à l'application qui lance cette commande (Terminal, iTerm…), "
@@ -99,25 +118,22 @@ def main() -> int:
         reglages.langue = code
         Reglages.charger = classmethod(lambda cls, chemin=None, r=reglages: r)   # réglages vierges, jamais le fichier réel
         app = gui.Application(langue=code)
-        ouverts: list = []
         print(code)
         try:
             capturer(app, DOCS / f"interface_{code}.png")
             assistant = gui.AssistantIA(app)
-            ouverts.append(assistant)
             capturer(assistant, DOCS / f"assistant_{code}.png")
+            assistant.destroy()                                   # une seule fenêtre au-dessus à la fois
             illustrations = gui.FenetreIllustrations(app)
-            ouverts.append(illustrations)
             capturer(illustrations, DOCS / f"illustrations_{code}.png")
-            biblio = gui.SelecteurIcones(app, lambda source: None)
-            ouverts.append(biblio)
+            illustrations.destroy()
+            biblio = gui.SelecteurIcones(app, lambda source: None, genre="clipart")   # onglet demandé, pas le dernier vu
             capturer(biblio, DOCS / f"icones_{code}.png")
             biblio.v_genre.set("personne")
             biblio._changer_genre()
             capturer(biblio, DOCS / f"personnages_{code}.png")
+            biblio.destroy()
         finally:
-            for fenetre in ouverts:
-                fenetre.destroy()
             app.destroy()
         demo_animee(code)
     for code in codes:
