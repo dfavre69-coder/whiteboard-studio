@@ -16,7 +16,7 @@ RACINE = Path(__file__).resolve().parent.parent
 
 # Plages converties (fichier de whiteboard/, première ligne, dernière ligne ; fin = 10**9 pour tout le module) — les tâches suivantes l'allongent.
 MODULES_COUVERTS: list[tuple[str, int, int]] = [
-    ("gui.py", 1, 1534),   # gui.py parties A–C (jusqu'à la fin de la classe Application)
+    ("gui.py", 1, 2252),   # gui.py parties A–D (jusqu'à class FenetreReglages)
     ("forfait.py", 1, 10**9),
     ("rendu.py", 1, 10**9),
     ("video.py", 1, 10**9),

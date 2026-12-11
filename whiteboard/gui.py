@@ -1538,7 +1538,7 @@ class AssistantIA(tk.Toplevel):
     def __init__(self, app: Application):
         super().__init__(app)
         self.app = app
-        self.title("Assistant IA : du texte à la vidéo")
+        self.title(tr("AI Assistant: from text to video"))
         self.transient(app)
         self.geometry("880x900")
         self.minsize(700, 600)
@@ -1546,74 +1546,74 @@ class AssistantIA(tk.Toplevel):
         cadre.pack(fill="both", expand=True)
         cadre.columnconfigure(0, weight=1)
 
-        ttk.Label(cadre, text="1. Votre texte (article, script, notes…)", style="Titre.TLabel").grid(
+        ttk.Label(cadre, text=tr("1. Your text (article, script, notes…)"), style="Titre.TLabel").grid(
             row=0, column=0, sticky="w")
-        ttk.Button(cadre, text="Ouvrir un fichier texte…", command=self._ouvrir).grid(row=0, column=1, sticky="e")
+        ttk.Button(cadre, text=tr("Open a text file…"), command=self._ouvrir).grid(row=0, column=1, sticky="e")
         self.t_source = tk.Text(cadre, height=10, wrap="word", font=("Segoe UI", 10), undo=True)
         self.t_source.grid(row=1, column=0, columnspan=2, sticky="nsew", pady=4)
         zone_opts = ttk.Frame(cadre)
         zone_opts.grid(row=2, column=0, columnspan=2, sticky="ew")
         opts = ttk.Frame(zone_opts)
         opts.pack(fill="x")
-        ttk.Label(opts, text="Durée visée (min)").pack(side="left")
+        ttk.Label(opts, text=tr("Target length (min)")).pack(side="left")
         self.v_duree = tk.DoubleVar(value=3)
         self.spin_duree = ttk.Spinbox(opts, from_=0.25, to=30, increment=0.25, width=5, textvariable=self.v_duree)
         self.spin_duree.pack(side="left", padx=6)
         self.v_short = tk.BooleanVar(value=app.projet.hauteur > app.projet.largeur)
-        ttk.Checkbutton(opts, text="Short (vertical, < 1 min)", variable=self.v_short,
+        ttk.Checkbutton(opts, text=tr("Short (vertical, < 1 min)"), variable=self.v_short,
                         command=self._basculer_short).pack(side="left", padx=(6, 0))
         self._duree_normale = 3.0
         if self.v_short.get():
             self.v_duree.set(0.75)
         self.v_defil = tk.BooleanVar(value=False)
-        ttk.Checkbutton(opts, text="Texte défilant (sans IA)", variable=self.v_defil,
+        ttk.Checkbutton(opts, text=tr("Scrolling text (no AI)"), variable=self.v_defil,
                         command=self._basculer_defil).pack(side="left", padx=(10, 0))
-        ttk.Label(opts, text="Public et ton").pack(side="left", padx=(12, 0))
-        self.v_ton = tk.StringVar(value="grand public curieux, ton clair et chaleureux")
+        ttk.Label(opts, text=tr("Audience and tone")).pack(side="left", padx=(12, 0))
+        self.v_ton = tk.StringVar(value=tr("curious general audience, clear and warm tone"))
         ttk.Entry(opts, textvariable=self.v_ton).pack(side="left", fill="x", expand=True, padx=6)
 
-        ttk.Label(cadre, text="2. Donnez le prompt à une IA", style="Titre.TLabel").grid(
+        ttk.Label(cadre, text=tr("2. Give the prompt to an AI"), style="Titre.TLabel").grid(
             row=3, column=0, sticky="w", pady=(14, 0))
         etape2 = ttk.Frame(cadre)
         etape2.grid(row=4, column=0, columnspan=2, sticky="ew", pady=4)
-        ttk.Button(etape2, text="Copier le prompt", command=self._copier).pack(side="left")
-        ttk.Button(etape2, text="Enregistrer le prompt…", command=self._enregistrer).pack(side="left", padx=6)
-        self.lbl_copie = ttk.Label(etape2, text="Collez-le dans Claude, ChatGPT, Mistral ou votre modèle local.",
+        ttk.Button(etape2, text=tr("Copy the prompt"), command=self._copier).pack(side="left")
+        ttk.Button(etape2, text=tr("Save the prompt…"), command=self._enregistrer).pack(side="left", padx=6)
+        self.lbl_copie = ttk.Label(etape2, text=tr("Paste it into Claude, ChatGPT, Mistral or your local model."),
                                    foreground="#555")
         self.lbl_copie.pack(side="left", padx=6)
 
         ollama = ttk.Frame(cadre)
         ollama.grid(row=5, column=0, columnspan=2, sticky="ew", pady=(2, 0))
-        ttk.Label(ollama, text="… ou directement :").pack(side="left")
-        self.b_claude = ttk.Button(ollama, text="Générer avec Claude (abonnement)", command=self._claude)
+        ttk.Label(ollama, text=tr("… or directly:")).pack(side="left")
+        self.b_claude = ttk.Button(ollama, text=tr("Generate with Claude (subscription)"), command=self._claude)
         self.b_claude.pack(side="left", padx=6)
-        ttk.Label(ollama, text="ou Ollama").pack(side="left", padx=(6, 0))
+        ttk.Label(ollama, text=tr("or Ollama")).pack(side="left", padx=(6, 0))
         self.v_modele = tk.StringVar(value=app.reglages.ollama_modele)
         self.combo_modele = ttk.Combobox(ollama, textvariable=self.v_modele, width=26)
         self.combo_modele.pack(side="left", padx=6)
-        self.b_ollama = ttk.Button(ollama, text="Générer", command=self._ollama)
+        self.b_ollama = ttk.Button(ollama, text=tr("Generate"), command=self._ollama)
         self.b_ollama.pack(side="left")
-        self.b_stop = ttk.Button(ollama, text="Arrêter", command=self._arreter, state="disabled")
+        self.b_stop = ttk.Button(ollama, text=tr("Stop"), command=self._arreter, state="disabled")
         self.b_stop.pack(side="left", padx=4)
-        self.b_auto = ttk.Button(ollama, text="▶ Tout automatiser", style="Grand.TButton", command=self._tout_auto)
+        self.b_auto = ttk.Button(ollama, text=tr("▶ Automate everything"), style="Grand.TButton", command=self._tout_auto)
         self.b_auto.pack(side="right")
-        self.lbl_ollama = ttk.Label(cadre, text="Claude, via Claude Code connecté à votre abonnement, donne en "
-                                    "général le meilleur découpage, sans copier-coller ni clé API.",
+        self.lbl_ollama = ttk.Label(cadre, text=tr("Claude, via Claude Code connected to your subscription, "
+                                    "generally gives the best breakdown, with no copy-paste and no API key."),
                                     foreground="#555")
         self.lbl_ollama.grid(row=6, column=0, columnspan=2, sticky="w")
         self.lbl_defil = ttk.Label(zone_opts, foreground="#1a5fb4", wraplength=820, justify="left",
-                                   text="Texte défilant : pas besoin d'IA ni des étapes 2 et 3. Le texte, de "
-                                        "n'importe quelle longueur, est découpé en passages d'environ 30 secondes "
-                                        "(sans couper les phrases) ; chacun s'affiche en grand et défile pendant "
-                                        "que la voix off le lit. Cliquez directement sur « Créer les scènes ».")
+                                   text=tr("Scrolling text: no need for the AI or for steps 2 and 3. The text, of "
+                                        "any length, is cut into passages of about 30 seconds (without cutting sentences); "
+                                        "each one is displayed large and scrolls while the voice-over reads it. "
+                                        "Click directly on « Create the scenes »."))
         self._arret_ollama: threading.Event | None = None
         self._file_ollama: queue.Queue = queue.Queue()
         threading.Thread(target=self._charger_modeles, daemon=True).start()
         self.after(150, self._lire_ollama)
 
-        ttk.Label(cadre, text="3. Collez ici la réponse de l'IA", style="Titre.TLabel").grid(
+        ttk.Label(cadre, text=tr("3. Paste the AI's answer here"), style="Titre.TLabel").grid(
             row=7, column=0, sticky="w", pady=(14, 0))
-        ttk.Button(cadre, text="Coller", command=self._coller).grid(row=7, column=1, sticky="e", pady=(14, 0))
+        ttk.Button(cadre, text=tr("Paste"), command=self._coller).grid(row=7, column=1, sticky="e", pady=(14, 0))
         self.t_reponse = tk.Text(cadre, height=10, wrap="word", font=("Consolas", 9), undo=True)
         self.t_reponse.grid(row=8, column=0, columnspan=2, sticky="nsew", pady=4)
         cadre.rowconfigure(1, weight=1)
@@ -1622,46 +1622,46 @@ class AssistantIA(tk.Toplevel):
         bas = ttk.Frame(cadre)
         bas.grid(row=9, column=0, columnspan=2, sticky="ew", pady=(6, 0))
         self.v_remplacer = tk.BooleanVar(value=True)
-        ttk.Radiobutton(bas, text="Remplacer les scènes actuelles", variable=self.v_remplacer, value=True).pack(side="left")
-        ttk.Radiobutton(bas, text="Ajouter à la suite", variable=self.v_remplacer, value=False).pack(side="left", padx=10)
-        ttk.Button(bas, text="Créer les scènes", style="Grand.TButton", command=self._creer).pack(side="right", padx=6)
+        ttk.Radiobutton(bas, text=tr("Replace the current scenes"), variable=self.v_remplacer, value=True).pack(side="left")
+        ttk.Radiobutton(bas, text=tr("Add at the end"), variable=self.v_remplacer, value=False).pack(side="left", padx=10)
+        ttk.Button(bas, text=tr("Create the scenes"), style="Grand.TButton", command=self._creer).pack(side="right", padx=6)
         self.v_auto_video = tk.BooleanVar(value=app.reglages.auto_video)
         self.v_voix_auto = tk.BooleanVar(value=app.reglages.voix_auto)
         self.v_auto_illus = tk.BooleanVar(value=app.reglages.auto_illustrations)
-        for texte, var in (("vidéo", self.v_auto_video), ("voix off", self.v_voix_auto),
-                           ("illustrations", self.v_auto_illus)):
+        for texte, var in ((tr("video"), self.v_auto_video), (tr("voice-over"), self.v_voix_auto),
+                           (tr("illustrations"), self.v_auto_illus)):
             ttk.Checkbutton(bas, text=texte, variable=var, command=self._memoriser_voix_auto).pack(side="right")
-        ttk.Label(bas, text="puis, tout seul :").pack(side="right", padx=(0, 4))
+        ttk.Label(bas, text=tr("then, all by itself:")).pack(side="right", padx=(0, 4))
         self._auto_apres = False
 
         # --- 4. Illustrations sur mesure (facultatif) ---------------------------
-        ttk.Label(cadre, text="4. Illustrations sur mesure (facultatif) : second prompt, pour une IA d'images",
+        ttk.Label(cadre, text=tr("4. Custom illustrations (optional): a second prompt, for an image AI"),
                   style="Titre.TLabel").grid(row=10, column=0, columnspan=2, sticky="w", pady=(14, 0))
         illus = ttk.Frame(cadre)
         illus.grid(row=11, column=0, columnspan=2, sticky="ew", pady=4)
-        self.b_illus = ttk.Button(illus, text="Copier le prompt des illustrations", command=self._copier_illus,
+        self.b_illus = ttk.Button(illus, text=tr("Copy the illustrations prompt"), command=self._copier_illus,
                                   state="disabled")
         self.b_illus.pack(side="left")
         self.v_lot_illus = tk.StringVar()
         self.combo_illus = ttk.Combobox(illus, textvariable=self.v_lot_illus, state="disabled", width=22)
         self.combo_illus.pack(side="left", padx=6)
         self.combo_illus.bind("<<ComboboxSelected>>", lambda e: self._copier_illus(nouveau=False))
-        self.b_zip = ttk.Button(illus, text="Charger les zip…", command=self._charger_illus, state="disabled")
+        self.b_zip = ttk.Button(illus, text=tr("Load the zip files…"), command=self._charger_illus, state="disabled")
         self.b_zip.pack(side="left")
         self.b_dessin = ttk.Button(illus, text=libelle_dessin(app.reglages.moteur_images), command=self._dessiner,
                                    state="disabled")
         self.b_dessin.pack(side="left", padx=(6, 0))
         choix_moteur(illus, app, lambda m: self._arret_dessin is None and self.b_dessin.configure(
             text=libelle_dessin(m))).pack(side="left", padx=(4, 0))
-        self.b_choisir = ttk.Button(illus, text="Choisir les scènes…", command=self.app.illustrations_ia,
+        self.b_choisir = ttk.Button(illus, text=tr("Choose the scenes…"), command=self.app.illustrations_ia,
                                     state="disabled")
         self.b_choisir.pack(side="left", padx=6)
-        ttk.Button(illus, text="Fermer", command=self._fermer).pack(side="right")
+        ttk.Button(illus, text=tr("Close"), command=self._fermer).pack(side="right")
         self.lbl_illus = ttk.Label(cadre, foreground="#555", wraplength=820, justify="left",
-                                   text="Disponible une fois les scènes créées. « Dessiner » génère et rattache "
-                                        "les images tout seul : ChatGPT (Codex, votre abonnement) ou ComfyUI (en "
-                                        "local, sur la carte graphique) ; sinon, copiez le prompt lot par lot "
-                                        "dans ChatGPT et chargez le zip renvoyé.")
+                                   text=tr("Available once the scenes are created. « Draw » generates and attaches "
+                                        "the images all by itself: ChatGPT (Codex, your subscription) or ComfyUI "
+                                        "(locally, on your graphics card); otherwise, copy the prompt batch by batch "
+                                        "into ChatGPT and load the zip file returned."))
         self.lbl_illus.grid(row=12, column=0, columnspan=2, sticky="w")
         self._prompts_illus: list[str] = []
         self._arret_dessin: threading.Event | None = None
@@ -1686,7 +1686,7 @@ class AssistantIA(tk.Toplevel):
             return
         modele = self.v_modele.get().strip()
         if not modele:
-            messagebox.showinfo(TITRE_APP, "Choisissez un modèle Ollama dans la liste.", parent=self)
+            messagebox.showinfo(TITRE_APP, tr("Choose an Ollama model from the list."), parent=self)
             return
         if modele != self.app.reglages.ollama_modele:
             self.app.reglages.ollama_modele = modele
@@ -1699,8 +1699,8 @@ class AssistantIA(tk.Toplevel):
         self.b_ollama.configure(state="disabled")
         self.b_stop.configure(state="normal")
         self.t_reponse.delete("1.0", "end")
-        self.lbl_ollama.configure(text=f"Envoi du prompt à {modele}… (le chargement du modèle peut prendre "
-                                       "un moment)")
+        self.lbl_ollama.configure(text=tr("Sending the prompt to {model}… (loading the model may take a "
+                                       "while)", model=modele))
 
         def progression(texte, stats):
             self._file_ollama.put(("partiel", texte, stats))
@@ -1713,7 +1713,7 @@ class AssistantIA(tk.Toplevel):
             except ErreurOllama as e:
                 self._file_ollama.put(("erreur", str(e)))
             except Exception as e:  # noqa: BLE001
-                self._file_ollama.put(("erreur", f"{type(e).__name__} : {e}"))
+                self._file_ollama.put(("erreur", tr("{type}: {message}", type=type(e).__name__, message=e)))
 
         threading.Thread(target=travail, daemon=True).start()
 
@@ -1728,11 +1728,11 @@ class AssistantIA(tk.Toplevel):
         self.b_claude.configure(state="disabled")
         self.b_stop.configure(state="normal")
         self.t_reponse.delete("1.0", "end")
-        self.lbl_ollama.configure(text="Envoi du prompt à Claude Code…")
+        self.lbl_ollama.configure(text=tr("Sending the prompt to Claude Code…"))
 
         def attente(secondes):
-            self._file_ollama.put(("attente", f"Claude rédige le scénario… {int(secondes)} s (une à trois "
-                                              "minutes en général)"))
+            self._file_ollama.put(("attente", tr("Claude is writing the script… {sec} s (usually one to three "
+                                              "minutes in general)", sec=int(secondes))))
 
         def travail():
             try:
@@ -1742,7 +1742,7 @@ class AssistantIA(tk.Toplevel):
             except ErreurForfait as e:
                 self._file_ollama.put(("erreur", str(e)))
             except Exception as e:  # noqa: BLE001
-                self._file_ollama.put(("erreur", f"{type(e).__name__} : {e}"))
+                self._file_ollama.put(("erreur", tr("{type}: {message}", type=type(e).__name__, message=e)))
 
         threading.Thread(target=travail, daemon=True).start()
 
@@ -1770,7 +1770,7 @@ class AssistantIA(tk.Toplevel):
                         self.v_modele.set(msg[1][0])
                 elif msg[0] == "indisponible":
                     if self._arret_ollama is None:
-                        self.lbl_ollama.configure(text=f"Ollama indisponible : {msg[1]}")
+                        self.lbl_ollama.configure(text=tr("Ollama unavailable: {message}", message=msg[1]))
                 elif msg[0] == "attente":
                     if self._arret_ollama is not None:
                         self.lbl_ollama.configure(text=msg[1])
@@ -1783,13 +1783,13 @@ class AssistantIA(tk.Toplevel):
                     if msg[0] == "fini":
                         self.t_reponse.delete("1.0", "end")
                         self.t_reponse.insert("1.0", msg[1])
-                        self.lbl_ollama.configure(text="Réponse reçue : vérifiez-la si besoin, puis « Créer les scènes ».")
+                        self.lbl_ollama.configure(text=tr("Answer received: check it if needed, then « Create the scenes »."))
                         if auto:
                             self.after(50, self._creer)
                     elif msg[0] == "arrete":
-                        self.lbl_ollama.configure(text="Génération arrêtée.")
+                        self.lbl_ollama.configure(text=tr("Generation stopped."))
                     else:
-                        self.lbl_ollama.configure(text="Erreur : rien n'a été généré.")
+                        self.lbl_ollama.configure(text=tr("Error: nothing was generated."))
                         messagebox.showerror(TITRE_APP, msg[1], parent=self)
         except queue.Empty:
             pass
@@ -1799,18 +1799,18 @@ class AssistantIA(tk.Toplevel):
             self.t_reponse.insert("1.0", texte)
             self.t_reponse.see("end")
             if stats.reflexion and not texte:
-                etat = "le modèle réfléchit…"
+                etat = tr("the model is thinking…")
             else:
-                etat = f"{stats.caracteres} caractères reçus"
-            vitesse = f" · {stats.jetons_par_seconde:.1f} jetons/s" if stats.secondes > 1 else ""
-            self.lbl_ollama.configure(text=f"Génération en cours : {etat}{vitesse}")
+                etat = tr_n("{n} character received", "{n} characters received", stats.caracteres, n=stats.caracteres)
+            vitesse = tr(" · {rate} tokens/s", rate=f"{stats.jetons_par_seconde:.1f}") if stats.secondes > 1 else ""
+            self.lbl_ollama.configure(text=tr("Generating: {state}{speed}", state=etat, speed=vitesse))
         self.after(200, self._lire_ollama)
 
     def _prompt(self) -> str | None:
         from .ia import construire_prompt
         texte = self.t_source.get("1.0", "end-1c").strip()
         if not texte:
-            messagebox.showinfo(TITRE_APP, "Collez d'abord votre texte dans la zone 1.", parent=self)
+            messagebox.showinfo(TITRE_APP, tr("Paste your text in area 1 first."), parent=self)
             return None
         try:
             duree = float(self.v_duree.get())
@@ -1838,8 +1838,8 @@ class AssistantIA(tk.Toplevel):
             self.v_duree.set(self._duree_normale if self._duree_normale > 1 else 3.0)
 
     def _ouvrir(self):
-        f = filedialog.askopenfilename(parent=self, title="Texte source",
-                                       filetypes=[("Texte", "*.txt *.md"), ("Tous les fichiers", "*.*")])
+        f = filedialog.askopenfilename(parent=self, title=tr("Source text"),
+                                       filetypes=[(tr("Text"), "*.txt *.md"), (tr("All files"), "*.*")])
         if f:
             self.t_source.delete("1.0", "end")
             self.t_source.insert("1.0", Path(f).read_text(encoding="utf-8", errors="replace"))
@@ -1849,17 +1849,19 @@ class AssistantIA(tk.Toplevel):
         if prompt:
             self.clipboard_clear()
             self.clipboard_append(prompt)
-            self.lbl_copie.configure(text=f"Prompt copié ({len(prompt):,} caractères). Collez-le dans l'IA.".replace(",", " "))
+            self.lbl_copie.configure(text=tr_n("Prompt copied ({n} character). Paste it into the AI.",
+                                                           "Prompt copied ({n} characters). Paste it into the AI.",
+                                                           len(prompt), n=f"{len(prompt):,}".replace(",", " ")))
 
     def _enregistrer(self):
         prompt = self._prompt()
         if not prompt:
             return
-        f = filedialog.asksaveasfilename(parent=self, title="Enregistrer le prompt", defaultextension=".txt",
-                                         initialfile="prompt_video.txt", filetypes=[("Texte", "*.txt *.md")])
+        f = filedialog.asksaveasfilename(parent=self, title=tr("Save the prompt"), defaultextension=".txt",
+                                         initialfile="prompt_video.txt", filetypes=[(tr("Text"), "*.txt *.md")])
         if f:
             Path(f).write_text(prompt, encoding="utf-8")
-            self.lbl_copie.configure(text=f"Prompt enregistré : {Path(f).name}")
+            self.lbl_copie.configure(text=tr("Prompt saved: {name}", name=Path(f).name))
 
     def _coller(self):
         try:
@@ -1873,7 +1875,7 @@ class AssistantIA(tk.Toplevel):
         if self.v_defil.get():
             texte = self.t_source.get("1.0", "end-1c").strip()
             if not texte:
-                messagebox.showinfo(TITRE_APP, "Collez d'abord votre texte dans la zone 1.", parent=self)
+                messagebox.showinfo(TITRE_APP, tr("Paste your text in area 1 first."), parent=self)
                 return
             etapes = [e for e in self._etapes() if e != "illustrations"]  # pas d'images en texte défilant
             if self.app.appliquer_texte_defilant(texte, bool(self.v_remplacer.get()), short=bool(self.v_short.get()),
@@ -1882,7 +1884,7 @@ class AssistantIA(tk.Toplevel):
             return
         reponse = self.t_reponse.get("1.0", "end-1c").strip()
         if not reponse:
-            messagebox.showinfo(TITRE_APP, "Collez la réponse de l'IA dans la zone 3.", parent=self)
+            messagebox.showinfo(TITRE_APP, tr("Paste the AI's answer in area 3."), parent=self)
             return
         etapes = self._etapes()
         if etapes:  # la suite s'enchaîne toute seule dans la fenêtre principale
@@ -1893,9 +1895,9 @@ class AssistantIA(tk.Toplevel):
         if self.app.appliquer_ia(reponse, bool(self.v_remplacer.get()), short=bool(self.v_short.get())):
             self._prompts_illus = []
             self._activer_illus()
-            self.lbl_illus.configure(text="Scènes créées. Pour des images sur mesure : « Dessiner » (ChatGPT ou ComfyUI), "
-                                          "ou bien « Copier le prompt des illustrations », collez-le dans ChatGPT, "
-                                          "puis « Charger les zip ». Sinon, fermez simplement cette fenêtre.")
+            self.lbl_illus.configure(text=tr("Scenes created. For custom images: « Draw » (ChatGPT or ComfyUI), or "
+                                          "else « Copy the illustrations prompt », paste it into ChatGPT, then "
+                                          "« Load the zip files ». Otherwise, simply close this window."))
             self.lift()
 
     def _memoriser_voix_auto(self):
@@ -1914,7 +1916,7 @@ class AssistantIA(tk.Toplevel):
         if self._arret_ollama is not None:
             return
         if not self.t_source.get("1.0", "end-1c").strip():
-            messagebox.showinfo(TITRE_APP, "Collez d'abord votre texte dans la zone 1.", parent=self)
+            messagebox.showinfo(TITRE_APP, tr("Paste your text in area 1 first."), parent=self)
             return
         if not self._etapes():  # « Tout automatiser » : toutes les étapes, même décochées
             for v in (self.v_auto_illus, self.v_voix_auto, self.v_auto_video):
@@ -1933,11 +1935,11 @@ class AssistantIA(tk.Toplevel):
             return
         else:
             self._auto_apres = False
-            messagebox.showinfo(TITRE_APP, "Pour tout automatiser, il faut Claude Code (relancez install.bat) "
-                                "ou un modèle Ollama choisi dans la liste.", parent=self)
+            messagebox.showinfo(TITRE_APP, tr("To automate everything, Claude Code is required (rerun install.bat) or "
+                                "an Ollama model chosen from the list."), parent=self)
             return
-        self.lbl_ollama.configure(text="Pilote automatique : le scénario est en cours d'écriture, la suite "
-                                       "s'enchaînera toute seule.")
+        self.lbl_ollama.configure(text=tr("Autopilot: the script is being written, the rest will follow "
+                                       "on its own."))
 
     # --- illustrations ------------------------------------------------------
     def _activer_illus(self):
@@ -1949,11 +1951,11 @@ class AssistantIA(tk.Toplevel):
         if self._arret_dessin is not None:  # second clic : arrêter
             self._arret_dessin.set()
             self.b_dessin.configure(state="disabled")
-            self.lbl_illus.configure(text="Arrêt demandé : fin de l'image en cours…")
+            self.lbl_illus.configure(text=tr("Stop requested: finishing the current image…"))
             return
         if not any(illustrable(s) for s in self.app.projet.scenes):
-            messagebox.showinfo(TITRE_APP, "Aucune scène ne peut recevoir d'illustration (il faut des scènes "
-                                "« Image et texte », « Titre », « Liste » ou « Chiffre clé »).", parent=self)
+            messagebox.showinfo(TITRE_APP, tr("No scene can receive an illustration (scenes must be "
+                                "« Image and text », « Title », « List » or « Key figure »)."), parent=self)
             return
 
         def etat(texte):
@@ -1970,30 +1972,42 @@ class AssistantIA(tk.Toplevel):
 
         self._arret_dessin = self.app.dessiner_illustrations(self, etat, fin)
         if self._arret_dessin is not None:
-            self.b_dessin.configure(text="Arrêter le dessin")
+            self.b_dessin.configure(text=tr("Stop drawing"))
 
     def _copier_illus(self, nouveau: bool = True):
         from .illustrations import illustrable
         if nouveau or not self._prompts_illus:
             if not any(illustrable(s) for s in self.app.projet.scenes):
-                messagebox.showinfo(TITRE_APP, "Aucune scène ne peut recevoir d'illustration (il faut des scènes "
-                                    "« Image et texte », « Titre », « Liste » ou « Chiffre clé »).", parent=self)
+                messagebox.showinfo(TITRE_APP, tr("No scene can receive an illustration (scenes must be "
+                                    "« Image and text », « Title », « List » or « Key figure »)."), parent=self)
                 return
             self._prompts_illus = self.app.preparer_illustrations()
             if not self._prompts_illus:
-                self.lbl_illus.configure(text="Aucune scène proposée d'office : utilisez « Choisir les scènes… ».")
+                self.lbl_illus.configure(text=tr("No scene suggested automatically: use « Choose the scenes… »."))
                 return
             n = len(self._prompts_illus)
-            self.combo_illus.configure(values=[f"Lot {k + 1} sur {n}" for k in range(n)], state="readonly")
+            self.combo_illus.configure(values=[tr("Batch {k} of {n}", k=k + 1, n=n) for k in range(n)], state="readonly")
             self.combo_illus.current(0)
         k = max(0, self.combo_illus.current())
         self.clipboard_clear()
         self.clipboard_append(self._prompts_illus[k])
         nb = sum(1 for s in self.app.projet.scenes if s.illustration_cle)
-        suite = f" Choisissez ensuite le lot suivant dans la liste." if len(self._prompts_illus) > 1 else ""
-        self.lbl_illus.configure(text=f"Prompt des illustrations copié (lot {k + 1} sur {len(self._prompts_illus)}, "
-                                      f"{nb} image(s) au total) : collez-le dans ChatGPT.{suite} "
-                                      "« Choisir les scènes… » permet d'en ajouter ou d'en retirer.")
+        total = len(self._prompts_illus)
+        if total > 1:
+            texte = tr_n(
+                "Illustrations prompt copied (batch {k} of {n}, {nb} image in total): paste it into ChatGPT. "
+                "Then choose the next batch from the list. « Choose the scenes… » adds or removes some.",
+                "Illustrations prompt copied (batch {k} of {n}, {nb} images in total): paste it into ChatGPT. "
+                "Then choose the next batch from the list. « Choose the scenes… » adds or removes some.",
+                nb, k=k + 1, n=total, nb=nb)
+        else:
+            texte = tr_n(
+                "Illustrations prompt copied (batch {k} of {n}, {nb} image in total): paste it into ChatGPT. "
+                "« Choose the scenes… » adds or removes some.",
+                "Illustrations prompt copied (batch {k} of {n}, {nb} images in total): paste it into ChatGPT. "
+                "« Choose the scenes… » adds or removes some.",
+                nb, k=k + 1, n=total, nb=nb)
+        self.lbl_illus.configure(text=texte)
 
     def _charger_illus(self):
         texte = self.app.charger_illustrations(self)
@@ -2008,7 +2022,7 @@ class FenetreIllustrations(tk.Toplevel):
         from . import illustrations as I
         super().__init__(app)
         self.app, self.I = app, I
-        self.title("Illustrations sur mesure (ChatGPT, ComfyUI…)")
+        self.title(tr("Custom illustrations (ChatGPT, ComfyUI…)"))
         self.transient(app)
         self.geometry("940x920")
         self.minsize(780, 680)
@@ -2016,11 +2030,12 @@ class FenetreIllustrations(tk.Toplevel):
         cadre.pack(fill="both", expand=True)
         cadre.columnconfigure(0, weight=1)
 
-        ttk.Label(cadre, text="1. Scènes à illustrer", style="Titre.TLabel").grid(row=0, column=0, sticky="w")
+        ttk.Label(cadre, text=tr("1. Scenes to illustrate"), style="Titre.TLabel").grid(row=0, column=0, sticky="w")
         ttk.Label(cadre, foreground="#555", wraplength=900, justify="left",
-                  text="Cochez les scènes qui méritent une image sur mesure. L'idée est facultative : vide, "
-                       "l'IA d'images imagine elle-même l'illustration à partir du texte et de la voix off "
-                       "de la scène, qui figurent dans le prompt.").grid(row=1, column=0, sticky="w")
+                  text=tr("Tick the scenes that deserve a custom image. The idea is optional: when "
+                       "empty, the image AI imagines the illustration itself from the text and from "
+                       "the voice-over of the scene, both of which are in the prompt.")
+                 ).grid(row=1, column=0, sticky="w")
         zone = ttk.Frame(cadre)
         zone.grid(row=2, column=0, sticky="nsew", pady=4)
         cadre.rowconfigure(2, weight=1)
@@ -2034,8 +2049,8 @@ class FenetreIllustrations(tk.Toplevel):
         canvas.pack(side="left", fill="both", expand=True)
         defil.pack(side="right", fill="y")
         self.liste.columnconfigure(3, weight=1)
-        ttk.Label(self.liste, text="Scène", foreground="#555").grid(row=0, column=1, sticky="w")
-        ttk.Label(self.liste, text="Idée imposée (facultatif)", foreground="#555").grid(row=0, column=3, sticky="w",
+        ttk.Label(self.liste, text=tr("Scene"), foreground="#555").grid(row=0, column=1, sticky="w")
+        ttk.Label(self.liste, text=tr("Imposed idea (optional)"), foreground="#555").grid(row=0, column=3, sticky="w",
                                                                                          padx=4)
         self.lignes: dict[int, tuple[tk.BooleanVar, tk.StringVar]] = {}
         r = 1
@@ -2044,55 +2059,55 @@ class FenetreIllustrations(tk.Toplevel):
                 continue
             v_coche = tk.BooleanVar(value=I.coche_par_defaut(sc))
             v_desc = tk.StringVar(value=sc.illustration)
-            nom = sc.titre or sc.texte.split("\n")[0] or "(sans titre)"
+            nom = sc.titre or sc.texte.split("\n")[0] or tr("(untitled)")
             ttk.Checkbutton(self.liste, variable=v_coche).grid(row=r, column=0, sticky="nw", pady=2)
-            ttk.Label(self.liste, text=f"{i + 1}. {nom[:26]}").grid(row=r, column=1, sticky="nw", pady=2)
+            ttk.Label(self.liste, text=tr("{n}. {name}", n=i + 1, name=nom[:26])).grid(row=r, column=1, sticky="nw", pady=2)
             ttk.Label(self.liste, text=I.LIBELLES_MODELES.get(sc.modele, ""), foreground="#888").grid(
                 row=r, column=2, sticky="nw", padx=6, pady=2)
             ttk.Entry(self.liste, textvariable=v_desc).grid(row=r, column=3, sticky="ew", pady=2, padx=(4, 6))
             charge = sc.illustration_cle and Path(sc.image).stem == sc.illustration_cle
-            ttk.Label(self.liste, text="✓ image chargée" if charge else "", foreground="#2e7d32").grid(
+            ttk.Label(self.liste, text=tr("✓ image loaded") if charge else "", foreground="#2e7d32").grid(
                 row=r, column=4, sticky="nw")
             self.lignes[i] = (v_coche, v_desc)
             r += 1
         boutons = ttk.Frame(cadre)
         boutons.grid(row=3, column=0, sticky="w")
-        ttk.Button(boutons, text="Tout cocher", command=lambda: self._cocher(True)).pack(side="left")
-        ttk.Button(boutons, text="Tout décocher", command=lambda: self._cocher(False)).pack(side="left", padx=4)
+        ttk.Button(boutons, text=tr("Tick all"), command=lambda: self._cocher(True)).pack(side="left")
+        ttk.Button(boutons, text=tr("Untick all"), command=lambda: self._cocher(False)).pack(side="left", padx=4)
 
         reglages = ttk.Frame(cadre)
         reglages.grid(row=4, column=0, sticky="ew", pady=(10, 0))
         reglages.columnconfigure(1, weight=1)
-        ttk.Label(reglages, text="Sujet de la vidéo").grid(row=0, column=0, sticky="w", padx=(0, 8))
+        ttk.Label(reglages, text=tr("Video subject")).grid(row=0, column=0, sticky="w", padx=(0, 8))
         self.v_sujet = tk.StringVar(value=I.sujet_par_defaut(app.projet))
         ttk.Entry(reglages, textvariable=self.v_sujet).grid(row=0, column=1, sticky="ew")
-        ttk.Label(reglages, text="Style commun").grid(row=1, column=0, sticky="nw", padx=(0, 8), pady=(6, 0))
+        ttk.Label(reglages, text=tr("Shared style")).grid(row=1, column=0, sticky="nw", padx=(0, 8), pady=(6, 0))
         self.t_style = tk.Text(reglages, height=3, wrap="word", font=("Segoe UI", 9))
         self.t_style.insert("1.0", app.reglages.style_illustrations or I.STYLE_PAR_DEFAUT)
         self.t_style.grid(row=1, column=1, sticky="ew", pady=(6, 0))
 
-        ttk.Label(cadre, text="2. Le prompt des illustrations (un lot de 10 images au plus)",
+        ttk.Label(cadre, text=tr("2. The illustrations prompt (one batch of 10 images at most)"),
                   style="Titre.TLabel").grid(row=5, column=0, sticky="w", pady=(10, 0))
         etape2 = ttk.Frame(cadre)
         etape2.grid(row=6, column=0, sticky="ew", pady=4)
-        ttk.Button(etape2, text="Préparer le prompt", command=self._preparer).pack(side="left")
+        ttk.Button(etape2, text=tr("Prepare the prompt"), command=self._preparer).pack(side="left")
         self.v_lot = tk.StringVar()
         self.combo_lot = ttk.Combobox(etape2, textvariable=self.v_lot, state="readonly", width=24)
         self.combo_lot.pack(side="left", padx=6)
         self.combo_lot.bind("<<ComboboxSelected>>", lambda e: self._afficher_lot())
-        self.b_copier = ttk.Button(etape2, text="Copier ce lot", command=self._copier, state="disabled")
+        self.b_copier = ttk.Button(etape2, text=tr("Copy this batch"), command=self._copier, state="disabled")
         self.b_copier.pack(side="left")
-        self.b_enreg = ttk.Button(etape2, text="Enregistrer…", command=self._enregistrer, state="disabled")
+        self.b_enreg = ttk.Button(etape2, text=tr("Save…"), command=self._enregistrer, state="disabled")
         self.b_enreg.pack(side="left", padx=6)
         auto = ttk.Frame(cadre)
         auto.grid(row=12, column=0, sticky="ew", pady=(10, 0))
-        ttk.Label(auto, text="Sans copier-coller :", style="Titre.TLabel").pack(side="left")
+        ttk.Label(auto, text=tr("Without copy-pasting:"), style="Titre.TLabel").pack(side="left")
         self.b_dessin = ttk.Button(auto, text=libelle_dessin(app.reglages.moteur_images), style="Grand.TButton",
                                    command=self._dessiner)
         self.b_dessin.pack(side="left", padx=8)
         choix_moteur(auto, app, self._moteur_change).pack(side="left", padx=(0, 8))
         self.v_manquantes = tk.BooleanVar(value=True)
-        ttk.Checkbutton(auto, text="Seulement les scènes cochées encore sans image",
+        ttk.Checkbutton(auto, text=tr("Only the ticked scenes still without an image"),
                         variable=self.v_manquantes).pack(side="left")
         self.lbl_dessin = ttk.Label(cadre, foreground="#555", wraplength=900, justify="left",
                                     text=self._aide_moteur(app.reglages.moteur_images))
@@ -2102,18 +2117,18 @@ class FenetreIllustrations(tk.Toplevel):
                                 background="#f7f7f7")
         self.t_apercu.grid(row=7, column=0, sticky="nsew", pady=4)
         cadre.rowconfigure(7, weight=1)
-        self.lbl2 = ttk.Label(cadre, text="Collez chaque lot dans une conversation ChatGPT qui génère des images, "
-                                          "puis téléchargez le zip qu'il propose.", foreground="#555")
+        self.lbl2 = ttk.Label(cadre, text=tr("Paste each batch into a ChatGPT conversation that generates images, "
+                                          "then download the zip file it offers."), foreground="#555")
         self.lbl2.grid(row=8, column=0, sticky="w")
 
-        ttk.Label(cadre, text="3. Chargez le ou les zip renvoyés", style="Titre.TLabel").grid(
+        ttk.Label(cadre, text=tr("3. Load the returned zip files"), style="Titre.TLabel").grid(
             row=9, column=0, sticky="w", pady=(10, 0))
         etape3 = ttk.Frame(cadre)
         etape3.grid(row=10, column=0, sticky="ew", pady=4)
-        ttk.Button(etape3, text="Charger les zip (ou des images)…", style="Grand.TButton",
+        ttk.Button(etape3, text=tr("Load the zip files (or images)…"), style="Grand.TButton",
                    command=self._charger).pack(side="left")
-        ttk.Button(etape3, text="Revenir aux visuels d'origine", command=self._revenir).pack(side="left", padx=8)
-        ttk.Button(etape3, text="Fermer", command=self._fermer).pack(side="right")
+        ttk.Button(etape3, text=tr("Go back to the original visuals"), command=self._revenir).pack(side="left", padx=8)
+        ttk.Button(etape3, text=tr("Close"), command=self._fermer).pack(side="right")
         self.lbl3 = ttk.Label(cadre, text="", foreground="#555", wraplength=900, justify="left")
         self.lbl3.grid(row=11, column=0, sticky="w")
         self._prompts: list[str] = []
@@ -2126,12 +2141,12 @@ class FenetreIllustrations(tk.Toplevel):
     @staticmethod
     def _aide_moteur(moteur: str) -> str:
         if moteur == "comfyui":
-            return ("ComfyUI dessine les scènes cochées en local, sur votre carte graphique (quelques secondes par "
-                    "image une fois le modèle chargé), puis les rattache au projet. Il démarre et s'arrête tout "
-                    "seul. Ses prompts sont rédigés par l'IA choisie dans Réglages IA et voix › ComfyUI, avec son "
-                    "propre style (le « Style commun » ci-dessus sert à ChatGPT).")
-        return ("Codex, connecté à votre abonnement ChatGPT, dessine les scènes cochées une à une puis les "
-                "rattache au projet (environ une minute par image). Aucune clé API.")
+            return tr("ComfyUI draws the ticked scenes locally, on your graphics card (a few seconds per "
+                    "image once the model is loaded), then attaches them to the project. It starts and stops "
+                    "on its own. Its prompts are written by the AI chosen in AI and voice Settings › ComfyUI, with "
+                    "its own style (the « Shared style » above is for ChatGPT).")
+        return tr("Codex, connected to your ChatGPT subscription, draws the ticked scenes one by one "
+                "then attaches them to the project (about one minute per image). No API key.")
 
     def _moteur_change(self, moteur: str):
         if self._arret_dessin is None:
@@ -2142,11 +2157,11 @@ class FenetreIllustrations(tk.Toplevel):
         if self._arret_dessin is not None:  # second clic : arrêter
             self._arret_dessin.set()
             self.b_dessin.configure(state="disabled")
-            self.lbl_dessin.configure(text="Arrêt demandé : fin de l'image en cours…")
+            self.lbl_dessin.configure(text=tr("Stop requested: finishing the current image…"))
             return
         choisies = [i for i, (c, _) in self.lignes.items() if c.get()]
         if not choisies:
-            messagebox.showinfo(TITRE_APP, "Cochez au moins une scène.", parent=self)
+            messagebox.showinfo(TITRE_APP, tr("Tick at least one scene."), parent=self)
             return
 
         def etat(texte):
@@ -2165,7 +2180,7 @@ class FenetreIllustrations(tk.Toplevel):
             self, etat, fin, choisies, {i: self.lignes[i][1].get() for i in choisies}, self._style(),
             self.v_sujet.get(), seulement_manquantes=bool(self.v_manquantes.get()))
         if self._arret_dessin is not None:
-            self.b_dessin.configure(text="Arrêter le dessin")
+            self.b_dessin.configure(text=tr("Stop drawing"))
 
     def _cocher(self, oui: bool):
         for v_coche, _ in self.lignes.values():
@@ -2177,19 +2192,24 @@ class FenetreIllustrations(tk.Toplevel):
     def _preparer(self):
         choisies = [i for i, (c, _) in self.lignes.items() if c.get()]
         if not choisies:
-            messagebox.showinfo(TITRE_APP, "Cochez au moins une scène.", parent=self)
+            messagebox.showinfo(TITRE_APP, tr("Tick at least one scene."), parent=self)
             return
         self._prompts = self.app.preparer_illustrations(choisies, {i: self.lignes[i][1].get() for i in choisies},
                                                         self._style(), self.v_sujet.get())
         n = len(self._prompts)
         self.combo_lot.configure(values=[
-            f"Lot {k + 1} : images {k * 10 + 1} à {min((k + 1) * 10, len(choisies))}" for k in range(n)])
+            tr("Batch {k}: images {first} to {last}", k=k + 1, first=k * 10 + 1,
+                              last=min((k + 1) * 10, len(choisies))) for k in range(n)])
         self.combo_lot.current(0)
         self.b_copier.configure(state="normal")
         self.b_enreg.configure(state="normal")
         self._afficher_lot()
-        self.lbl2.configure(text=f"{len(choisies)} image(s) en {n} lot(s). Collez chaque lot dans une conversation "
-                                 "ChatGPT qui génère des images, puis téléchargez le zip qu'il propose.")
+        self.lbl2.configure(text=tr_n(
+                        "{n} image in {batches}. Paste each batch into a ChatGPT conversation "
+                        "that generates images, then download the zip file it offers.",
+                        "{n} images in {batches}. Paste each batch into a ChatGPT conversation "
+                        "that generates images, then download the zip file it offers.",
+                        len(choisies), n=len(choisies), batches=tr_n("{m} batch", "{m} batches", n, m=n)))
 
     def _afficher_lot(self):
         k = max(0, self.combo_lot.current())
@@ -2204,17 +2224,17 @@ class FenetreIllustrations(tk.Toplevel):
         k = max(0, self.combo_lot.current())
         self.clipboard_clear()
         self.clipboard_append(self._prompts[k])
-        self.lbl2.configure(text=f"Lot {k + 1} copié : collez-le dans ChatGPT.")
+        self.lbl2.configure(text=tr("Batch {k} copied: paste it into ChatGPT.", k=k + 1))
 
     def _enregistrer(self):
-        f = filedialog.asksaveasfilename(parent=self, title="Enregistrer le prompt des illustrations",
+        f = filedialog.asksaveasfilename(parent=self, title=tr("Save the illustrations prompt"),
                                          defaultextension=".txt", initialfile="prompt_illustrations.txt",
-                                         filetypes=[("Texte", "*.txt")])
+                                         filetypes=[(tr("Text"), "*.txt")])
         if f:
             separateur = "\n\n" + "=" * 60 + "\n\n"
             Path(f).write_text(separateur.join(f"LOT {k + 1}\n\n{p}" for k, p in enumerate(self._prompts)),
                                encoding="utf-8")
-            self.lbl2.configure(text=f"Prompt enregistré : {Path(f).name}")
+            self.lbl2.configure(text=tr("Prompt saved: {name}", name=Path(f).name))
 
     def _charger(self):
         texte = self.app.charger_illustrations(self)
@@ -2226,7 +2246,8 @@ class FenetreIllustrations(tk.Toplevel):
         if n:
             self.app._marquer_modifie()
             self.app._rafraichir_tout()
-        self.lbl3.configure(text=f"{n} scène(s) revenue(s) à leur visuel d'origine.")
+        self.lbl3.configure(text=tr_n("{n} scene returned to its original visual.",
+                                     "{n} scenes returned to their original visuals.", n, n=n))
 
 
 class FenetreReglages(tk.Toplevel):
