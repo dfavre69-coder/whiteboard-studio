@@ -1,66 +1,67 @@
 # Whiteboard Studio
 
-[English](README_en.md) | **Français** | [Español](README_es.md)
+![English](https://img.shields.io/badge/README-English-lightgrey?style=for-the-badge) [![Français](https://img.shields.io/badge/README-Fran%C3%A7ais-4C8BF5?style=for-the-badge)](README_fr.md) [![Español](https://img.shields.io/badge/README-Espa%C3%B1ol-4C8BF5?style=for-the-badge)](README_es.md)
 
-Créez des vidéos explicatives « main qui dessine » (*whiteboard animation*) pour YouTube : une main tient un feutre, dessine vos illustrations trait par trait, écrit vos titres à la main, puis les couleurs apparaissent. Voix off et musique de fond comprises, export MP4 prêt à mettre en ligne.
+Create “hand that draws” explainer videos (*whiteboard animation*) for YouTube: a hand holds a marker, draws your illustrations stroke by stroke, writes your titles by hand, then the colors appear. Voice-over and background music included; the MP4 export is ready to upload.
 
-![Aperçu d'une vidéo](docs/apercu.gif)
+![Preview of a video](docs/apercu.gif)
 
-## Fonctionnalités
+## Features
 
-- **Assistant IA** : collez un texte, l'appli le fait rédiger directement par **Claude** (votre abonnement, sans clé API) ou par un modèle local **Ollama**, ou prépare le prompt à copier-coller dans n'importe quelle IA ; la réponse devient un projet complet (scènes, icônes, narration de chaque scène).
-- **Shorts YouTube** : une case dans l'Assistant IA produit une vidéo verticale de moins d'une minute, avec un scénario taillé pour ce format (accroche immédiate, rythme rapide) et des réglages dédiés : rythme « short » sans temps mort, coupes franches, modèle **Accroche** (le texte choc surgit d'un coup puis est surligné), mise en page dans la zone que l'interface de YouTube ne recouvre pas.
-- **Sous-titres incrustés** : la narration s'affiche par groupes de mots, au choix en « karaoké » (le mot prononcé passe en couleur) ; un fichier `.srt` est écrit à côté de la vidéo.
-- **Bande-son soignée** : musique atténuée sous la voix, niveau normalisé à −14 LUFS (la référence YouTube).
-- **Prêt à publier** : miniature en un clic (PNG, 1280 × 720 ou 1080 × 1920) et fiche de publication écrite à côté du MP4 : titres proposés par l'IA, description, chapitres horodatés, hashtags, commentaire à épingler, accroches alternatives à tester.
-- **Illustrations sur mesure** (facultatif) : **une image dessinée pour chaque scène et rattachée toute seule**, au choix par **ChatGPT** (votre abonnement, sans clé API) ou par **ComfyUI en local** (Z-Image Turbo ou FLUX.2 Klein, sur votre carte graphique, sans abonnement) ; ou bien un prompt à copier-coller dans ChatGPT, par lots de 10, dont le zip se charge ensuite.
-- **Voix off Qwen3-TTS intégrée** : les narrations sont lues par votre voix clonée (ou une voix prédéfinie), puis rattachées aux scènes automatiquement.
-- **Scènes prédéfinies** : titre de chapitre, liste à puces, étapes reliées par des flèches, comparaison, chiffre clé, citation, fin de vidéo. Il suffit de remplir le texte.
-- **Images vectorielles (SVG)** : la main suit exactement chaque tracé du fichier, puis les couleurs (aplats et dégradés simplifiés) apparaissent.
-- **Personnages modulaires** ([Open Peeps](https://openpeeps.com), domaine public) : expression, coiffure, barbe, lunettes, peau, vêtement se décrivent en français (« personne:femme,pensive,lunettes »). Un même personnage garde son apparence d'une scène à l'autre, seule son expression change.
-- **Compositions** : `clipart:maison+piece`, `clipart:telephone-portable+non`… un visuel plus un autre, ou plus une pastille (ok, non, attention, question, hausse, baisse…).
-- **Schémas à partir de vrais chiffres** : graphique en barres, proportion en pictogrammes (« 1 sur 4 »), frise chronologique.
-- **Plus de 1 200 cliparts en couleur** (animaux, objets, aliments, lieux, métiers, émotions…) : la main dessine leurs contours, puis les couleurs apparaissent.
-- **4 800 icônes au trait** en complément, pour les idées abstraites. Recherche en français dans les deux bibliothèques.
-- **Images classiques** : n'importe quelle image (PNG, JPG…) est transformée en tracés, dessinés dans un ordre naturel, puis colorisée si vous le souhaitez.
-- **Texte défilant** : dans l'Assistant IA, la case « Texte défilant (sans IA) » transforme un texte de n'importe quelle longueur en scènes qui l'affichent en grand et le font défiler pendant que la voix off le lit (passages d'environ 30 secondes, sans couper les phrases). La même case existe pour chaque scène.
-- **Texte écrit à la main** : titres et légendes s'écrivent de gauche à droite avec une police manuscrite (fournie, libre de droits) ou la vôtre.
-- **Voix off par scène** : la durée du dessin se cale automatiquement sur la voix. Idéal avec des voix générées par synthèse vocale.
-- **Musique de fond** en boucle, volume réglable, avec fondu d'entrée et de sortie.
-- **Formats** : 1080p, 720p, 4K, Shorts vertical (1080 × 1920) et carré.
-- **Transitions** entre scènes : glisser, fondu ou coupe.
-- **Main droite, main gauche ou votre propre main** (PNG détouré).
-- **Import d'un plan texte** : tout le script de la vidéo devient des scènes en un clic.
-- **Aperçu** fixe instantané et aperçu animé rapide de chaque scène.
-- 100 % local : rien n'est envoyé sur Internet.
+- **AI assistant**: paste a text, and the app has it written directly by **Claude** (your subscription, no API key) or by a local **Ollama** model, or prepares the prompt to copy-paste into any AI; the answer becomes a complete project (scenes, icons, narration for each scene).
+- **YouTube Shorts**: one check box in the AI assistant produces a vertical video under one minute, with a script cut for the format (immediate hook, fast pace) and dedicated settings: a “short” pace with no dead time, straight cuts, the **Hook** model (the punchline pops up at once, then gets highlighted), and a layout kept inside the area the YouTube interface does not cover.
+- **Burned-in subtitles**: the narration is displayed in word groups, optionally “karaoke” style (the spoken word changes color); a `.srt` file is written next to the video.
+- **Careful sound mix**: music ducked under the voice, level normalized to −14 LUFS (the YouTube reference).
+- **Ready to publish**: one-click thumbnail (PNG, 1280 × 720 or 1080 × 1920) and a publication sheet written next to the MP4: AI-suggested titles, description, timestamped chapters, hashtags, a comment to pin, alternative hooks to test.
+- **Custom illustrations** (optional): **one image drawn for each scene and attached on its own**, by **ChatGPT** (your subscription, no API key) or by **ComfyUI locally** (Z-Image Turbo or FLUX.2 Klein, on your graphics card, no subscription); or a prompt to copy-paste into ChatGPT, in batches of 10, whose zip is then loaded.
+- **Built-in Qwen3-TTS voice-over**: the narrations are read by your cloned voice (or a preset voice), then attached to the scenes automatically.
+- **Preset scenes**: chapter title, list, steps linked by arrows, comparison, key figure, quote, end of video. Just fill in the text.
+- **Vector images (SVG)**: the hand follows every path in the file exactly, then the colors (flat fills and simplified gradients) appear.
+- **Modular characters** ([Open Peeps](https://openpeeps.com), public domain): expression, hair, beard, glasses, skin, clothing are described with French keywords (`personne:femme,pensive,lunettes`) — these keywords keep their French spelling in every interface language. The same character keeps their look from one scene to the next; only the expression changes.
+- **Compositions**: `clipart:maison+piece`, `clipart:telephone-portable+non`… one visual plus another, or plus a badge (ok, no, warning, question, up, down…).
+- **Diagrams from real numbers**: bar chart, proportion in pictograms (“1 out of 4”), timeline.
+- **More than 1,200 color cliparts** (animals, objects, food, places, jobs, emotions…): the hand draws their outlines, then the colors appear.
+- **4,800 line icons** on top of that, for abstract ideas. Search works in English or French in both libraries.
+- **Regular images**: any image (PNG, JPG…) is turned into strokes, drawn in a natural order, then colored if you wish.
+- **Scrolling text**: in the AI assistant, the **Scrolling text (no AI)** check box turns a text of any length into scenes that display it large and scroll it while the voice-over reads it (passages of about 30 seconds, never cutting a sentence). The same check box exists for each scene.
+- **Handwritten text**: titles and captions are written left to right with a handwritten font (supplied, royalty-free) or your own.
+- **Voice-over per scene**: the drawing duration adjusts automatically to the voice. Ideal with voices generated by speech synthesis.
+- **Background music** in a loop, adjustable volume, with fade in and out.
+- **Formats**: 1080p, 720p, 4K, vertical Shorts (1080 × 1920) and square.
+- **Transitions** between scenes: slide, crossfade or cut.
+- **Right hand, left hand or your own hand** (cut-out PNG).
+- **Text outline import**: the whole script of the video becomes scenes in one click.
+- Instant fixed **preview** and a quick animated preview of each scene.
+- **English, French or Spanish**: the interface starts in the language of your system, and the videos follow the language of each project.
+- 100% local: nothing is sent over the Internet.
 
 ![Interface](docs/interface.png)
 
-## Installation (Windows, un clic)
+## Installation (Windows, one click)
 
-1. Téléchargez le projet (bouton vert **Code → Download ZIP**) et décompressez-le, ou clonez-le.
-2. Double-cliquez sur **`install.bat`**.
+1. Download the project (green **Code → Download ZIP** button) and unzip it, or clone it.
+2. Double-click **`install.bat`** (the Windows scripts keep their French names and messages).
 
-Le script installe Python 3.12 s'il est absent (via `winget`), crée un environnement isolé `.venv`, installe les dépendances (ffmpeg compris) et place un raccourci **Whiteboard Studio** sur le Bureau et dans le menu Démarrer.
+The script installs Python 3.12 if it is missing (via `winget`), creates an isolated `.venv` environment, installs the dependencies (ffmpeg included) and places a **Whiteboard Studio** shortcut on the Desktop and in the Start menu.
 
-Il vérifie enfin, si vous le souhaitez, les deux outils qui permettent d'utiliser **vos abonnements Claude et ChatGPT sans clé API** (étape 5, facultative) :
+Lastly, if you agree, it checks the two tools that let you use **your Claude and ChatGPT subscriptions without an API key** (step 5, optional):
 
-| Outil | Sert à | Si absent | Si non connecté |
+| Tool | Used for | If missing | If not logged in |
 |---|---|---|---|
-| **Claude Code** | rédiger le scénario | propose de l'installer (installateur officiel) | l'ouvre pour que vous choisissiez la connexion avec votre compte Claude, puis `/exit` |
-| **Codex** (ChatGPT) | dessiner les illustrations | propose de l'installer (`npm`, et Node.js via `winget` si besoin) | lance `codex login` (connexion ChatGPT dans le navigateur) |
+| **Claude Code** | writing the script | offers to install it (official installer) | opens it so that you choose the connection with your Claude account, then `/exit` |
+| **Codex** (ChatGPT) | drawing the illustrations | offers to install it (`npm`, and Node.js via `winget` if needed) | runs `codex login` (ChatGPT login in the browser) |
 
-Chaque vérification se relance à tout moment : relancez `install.bat`, ou **Réglages IA et voix… → Claude et ChatGPT → Vérifier**.
+Each check can be run again at any time: rerun `install.bat`, or **AI and voice settings… → Claude and ChatGPT (subscription) → Check**.
 
-L'étape 6, facultative elle aussi, prépare **ComfyUI** pour dessiner les illustrations en local :
+Step 6, optional as well, prepares **ComfyUI** to draw the illustrations locally:
 
-- un ComfyUI déjà présent (celui de Film Studio, par exemple) est détecté et proposé : ses modèles sont partagés et rien n'est téléchargé deux fois ; sinon, la version portable officielle pour cartes NVIDIA est téléchargée et décompressée (7-Zip est installé par `winget` au besoin) ;
-- les modèles sont proposés un par un, avec leur taille : **Z-Image Turbo** (images, 21 Go, conseillé), **FLUX.2 Klein 4B** (images, 8 Go de plus, encodeur de texte partagé) et **LTX-2.5** (vidéo avec son, 40 Go, pour une future fonction vidéo) ; LTX-2.5 demande d'accepter sa licence sur Hugging Face et un jeton de lecture ;
-- les téléchargements interrompus **reprennent** là où ils s'étaient arrêtés : relancez simplement `install.bat`, ou `.venv\Scripts\python -m whiteboard comfyui installer`.
+- a ComfyUI already present (Film Studio's, for example) is detected and offered: its models are shared and nothing is downloaded twice; otherwise, the official portable version for NVIDIA cards is downloaded and unzipped (7-Zip is installed by `winget` if needed);
+- the models are offered one by one, with their size: **Z-Image Turbo** (images, 21 GB, recommended), **FLUX.2 Klein 4B** (images, 8 GB more, shared text encoder) and **LTX-2.5** (video with sound, 40 GB, for a future video feature); LTX-2.5 requires accepting its license on Hugging Face and a read token;
+- interrupted downloads **resume** where they stopped: simply rerun `install.bat`, or `.venv\Scripts\python -m whiteboard comfyui install`.
 
-Ensuite, lancez l'application avec le raccourci ou **`lancer.bat`**.
+Then start the application with the shortcut or **`lancer.bat`**.
 
-> Pas de droits administrateur nécessaires. Pour désinstaller, supprimez le dossier et les raccourcis.
+> No administrator rights required. To uninstall, delete the folder and the shortcuts.
 
 ### macOS / Linux
 
@@ -70,345 +71,372 @@ python3 -m venv .venv
 .venv/bin/python -m whiteboard
 ```
 
-Sous Linux, Tkinter s'installe à part si besoin (`sudo apt install python3-tk`).
+With [uv](https://docs.astral.sh/uv/), there is no environment to manage: `uv run python -m whiteboard` creates it and installs the dependencies on the first run.
 
-## Utilisation
+On Linux, Tkinter is installed separately if needed (`sudo apt install python3-tk`).
 
-1. Cliquez sur **Démo** pour voir un exemple complet, ou partez d'un projet vide.
-2. **+ Ajouter ▾** propose les scènes prédéfinies, déjà remplies d'un exemple. Le **Modèle** d'une scène existante peut aussi être changé à tout moment.
-3. Pour chaque scène : un titre, un visuel (fichier ou icône), un texte, éventuellement une voix off.
-4. **Aperçu animé de la scène** génère un extrait basse définition en quelques secondes.
-5. **Exporter la vidéo…** produit le MP4 final.
+## Usage
 
-Un projet d'introduction prêt à rendre, qui présente l'application elle-même, est fourni dans `examples/` en français, anglais et espagnol : `uv run python -m whiteboard rendu examples/intro_fr.json`.
+**Interface language.** Whiteboard Studio is available in English, French and Spanish. The interface starts in the language of your system; to choose another one, open **AI and voice settings… → Language** (the new language is used the next time the app starts). On the command line, every subcommand accepts `--lang en`, `fr` or `es`.
 
-Le projet s'enregistre en `.json`. Les chemins des images et sons sont stockés relativement au projet : rangez tout dans un même dossier pour le déplacer facilement.
+1. Click **Demo** to see a complete example, or start from an empty project.
+2. **+ Add ▾** offers the preset scenes, already filled with a sample. The **Model** of an existing scene can also be changed at any time.
+3. For each scene: a title, a visual (file or icon), a text, optionally a voice-over.
+4. **Animated preview** produces a low-definition clip in a few seconds.
+5. **Export the video…** produces the final MP4.
 
-### Du texte à la vidéo avec une IA
+A ready-to-render introduction project that presents the application itself is provided in `examples/` in English, French and Spanish: `uv run python -m whiteboard render examples/intro_en.json`.
 
-1. **Assistant IA…** : collez votre texte (article, script, notes), indiquez la durée visée et le ton.
-2. Trois possibilités :
-   - **Générer avec Claude (abonnement)** : Claude Code, connecté à votre abonnement Claude, rédige la réponse directement (une à trois minutes). C'est en général le meilleur découpage, sans copier-coller ni clé API ;
-   - **Ollama → Générer** : votre modèle local rédige la réponse, en continu dans la fenêtre (rien ne sort de votre ordinateur) ;
-   - **Copier le prompt** et le coller dans une autre IA (ChatGPT, Mistral…), puis copier toute sa réponse et cliquer sur **Coller**.
-3. **Créer les scènes**. Si la case **puis générer les voix off (Qwen3-TTS)** est cochée (par défaut, choix mémorisé), les voix off sont lancées aussitôt, sans autre clic ; si Qwen3-TTS n'est pas encore réglé, l'appli le signale et ne lance rien.
+The project is saved as `.json`. Image and sound paths are stored relative to the project: keep everything in one folder to move it easily.
 
-![Assistant IA](docs/assistant.png)
+**Project language: the videos follow it.** The texts the app writes into a video — preset scene samples, end card, publication sheet, AI prompts, and by default the voice-over — follow the *project's* language, not the interface language. A new project takes the interface language; an existing project keeps its own (French for the projects created before), and `--lang` never changes how an existing project renders: an English interface can therefore open, edit and preview a French project without changing a word of the video. To change it, use the **Project language** list, next to *Pace* in the main window. Numbers follow the same language: `1 200` and `3,5` in a French project, `1,200` and `3.5` in an English one, `1.200` and `3,5` in a Spanish one.
 
-Cochez **Short (vertical, < 1 min)** pour un Short YouTube : la durée visée passe à 45 secondes, le prompt ajoute des règles propres au format (une accroche dès la première seconde avec le modèle « accroche », une boucle ouverte résolue en fin de vidéo, 5 à 8 scènes, narrations de 8 à 25 mots, peu d'éléments par scène pour l'écran étroit, fin éclair sur une question qui pousse à commenter), et le projet reçoit les réglages Short (ci-dessous). Après création, l'appli affiche la durée estimée et prévient si elle dépasse une minute.
+### From text to video with an AI
 
-L'IA renvoie aussi un bloc **publication** (titres YouTube, description, hashtags, texte de miniature, commentaire à épingler, variantes d'accroche) conservé dans le projet : voir « Publier ».
+1. **AI assistant…**: paste your text (article, script, notes), give the target length and the tone.
+2. Three possibilities:
+   - **Generate with Claude (subscription)**: Claude Code, connected to your Claude subscription, writes the answer directly (one to three minutes). It is generally the best breakdown, with no copy-paste and no API key;
+   - **Ollama → Generate**: your local model writes the answer, streaming in the window (nothing leaves your computer);
+   - **Copy the prompt** and paste it into another AI (ChatGPT, Mistral…), then copy its whole answer and click **Paste**.
+3. **Create the scenes**. If the **voice-over** check box, next to “then, all by itself:”, is ticked (by default; the choice is remembered), the voice-overs start right away, without another click; if Qwen3-TTS is not set up yet, the app says so and starts nothing.
 
-### Tout automatique, du texte à la vidéo
+![AI assistant](docs/assistant.png)
 
-Dans l'**Assistant IA**, collez votre texte puis cliquez sur **▶ Tout automatiser** : Claude (ou, à défaut, le modèle Ollama choisi) écrit le scénario, les scènes sont créées, puis s'enchaînent sans aucune question les étapes cochées en bas de la fenêtre, **puis, tout seul : illustrations, voix off, vidéo**. Les illustrations sont dessinées par ChatGPT, ou par ComfyUI si la case **Utiliser ComfyUI (local)** est cochée ; la vidéo est exportée avec sa miniature, ses sous-titres et sa fiche de publication.
+Tick **Short (vertical, < 1 min)** for a YouTube Short: the target length becomes 45 seconds, the prompt adds rules specific to the format (a hook from the very first second with the “Hook” model, an open loop resolved at the end of the video, 5 to 8 scenes, narrations of 8 to 25 words, few elements per scene for the narrow screen, a lightning ending on a question that pushes viewers to comment), and the project receives the Short settings (below). After creation, the app displays the estimated duration and warns if it exceeds one minute.
 
-Un projet encore jamais enregistré est rangé tout seul dans `Documents\Whiteboard Studio\<date>-<titre>\`. L'avancement s'affiche en bas de la fenêtre principale ; **Annuler** arrête après l'étape en cours. Une étape impossible (voix off non réglées, ComfyUI absent…) est sautée et signalée dans le bilan final, qui propose d'ouvrir la vidéo. Les mêmes cases servent au bouton **Créer les scènes** quand vous collez vous-même la réponse d'une IA.
+The prompt is written in the language of the project the scenes will be added to (the open project, or the interface language for a new one). The AI also returns a **publication** block (YouTube titles, description, hashtags, thumbnail text, comment to pin, hook variants) kept in the project: see “Publish”.
 
-En ligne de commande : `.venv\Scripts\python -m whiteboard auto article.txt` (options `--short`, `--duree`, `--redacteur ollama`, `--moteur comfyui`, `--sans illustrations,video`).
+### Everything automatic, from text to video
 
-### Des Shorts qui retiennent le pouce
+In the **AI assistant**, paste your text then click **▶ Automate everything**: Claude (or, failing that, the chosen Ollama model) writes the script, the scenes are created, then the steps ticked at the bottom of the window follow one another without any question, **then, all by itself: illustrations, voice-over, video**. The illustrations are drawn by ChatGPT, or by ComfyUI if the **Use ComfyUI (local)** check box is ticked; the video is exported with its thumbnail, its subtitles and its publication sheet.
 
-Sur téléphone, chaque seconde sans nouveauté à l'écran fait décrocher. Les réglages d'un Short (bouton **Régler pour un Short** dans la fenêtre principale, automatiques depuis l'Assistant IA, ou `python -m whiteboard short projet.json`) :
+A project that has never been saved is stored on its own in `Documents\Whiteboard Studio\<date>-<title>\`. Progress is displayed at the bottom of the main window; **Cancel** stops after the current step. An impossible step (voice-over not set up, ComfyUI missing…) is skipped and reported in the final summary, which offers to open the video. The same check boxes serve the **Create the scenes** button when you paste an AI's answer yourself.
 
-- **Rythme « short »** (liste *Rythme*) : la main arrive sur le premier trait en 0,1 s, ne sort pas de l'écran entre deux scènes (elle file au trait suivant), les couleurs apparaissent en 0,3 s, le tracé est rapide au début (le visuel se reconnaît tout de suite), la pause finale ne dépasse jamais une seconde et un zoom lent évite l'image figée. Sur un Short de 7 scènes, c'est une quinzaine de secondes de temps mort en moins.
-- **Coupes franches** : toute transition est du temps mort sur un écran étroit.
-- **Modèle « Accroche (Short) »** : la phrase choc est lisible dès la première image (effet tampon), puis la main passe un coup de surligneur dessous et dessine le visuel. Un titre dessiné lettre à lettre n'est lisible qu'après deux ou trois secondes : trop tard.
-- **Zone sûre 9:16** : l'interface de YouTube recouvre le bas de l'écran (titre, chaîne, description) et une colonne à droite (j'aime, commentaires, partage). En vertical, toutes les mises en page se tiennent dans la zone visible, et une bande est réservée aux sous-titres juste au-dessus de l'interface.
-- **Fin éclair** : en rythme short, la scène « Fin » sans actions affiche une seule invitation à commenter. Le Short rejoue en boucle : une fin courte relance le début.
+On the command line: `.venv\Scripts\python -m whiteboard auto article.txt` (options `--short`, `--duration`, `--writer ollama` to have Ollama write the script, `--engine comfyui`, `--skip illustrations,video`).
 
-### Sous-titres incrustés
+### Shorts that stop the thumb
 
-Beaucoup de Shorts sont regardés sans le son. Liste **Sous-titres** : *Simple* (le groupe de mots en cours) ou *Karaoké* (groupes de trois mots, le mot prononcé en couleur). Les sous-titres suivent la voix off de la scène : avec une voix générée par Qwen3-TTS, le minutage mot à mot (proportionnel à la longueur des mots, avec une respiration après la ponctuation) colle à la diction. Sans voix off, ils occupent la durée de la scène. À l'export complet, un fichier **`.srt`** est écrit à côté du MP4 (YouTube l'indexe aussi).
+On a phone, every second without something new on screen makes viewers swipe away. The settings of a Short (**Set up for a Short** button in the main window, automatic from the AI assistant, or `python -m whiteboard short project.json`):
 
-### Bande-son
+- **“Short” pace** (*Pace* list): the hand reaches the first stroke in 0.1 s, does not leave the screen between two scenes (it darts to the next stroke), the colors appear in 0.3 s, the drawing is fast at the beginning (the visual is recognizable right away), the final pause never exceeds one second and a slow zoom avoids a frozen image. On a 7-scene Short, that is about fifteen seconds of dead time less.
+- **Straight cuts**: any transition is dead time on a narrow screen.
+- **“Hook (Short)” model**: the punchline is readable from the very first frame (stamp effect), then the hand passes a highlighter stroke under it and draws the visual. A title drawn letter by letter is only readable after two or three seconds: too late.
+- **9:16 safe area**: the YouTube interface covers the bottom of the screen (title, channel, description) and a column on the right (like, comments, share). In vertical format, every layout stays inside the visible area, and a band is reserved for the subtitles just above the interface.
+- **Lightning ending**: in short pace, the “End of video” scene without actions displays a single invitation to comment. The Short plays in a loop: a short ending relaunches the beginning.
 
-Deux cases à côté du volume de la musique :
+### Burned-in subtitles
 
-- **Musique atténuée sous la voix** (*ducking*) : la musique baisse dès que la voix parle et remonte ensuite. On peut donc la monter à 25-30 % sans gêner.
-- **Niveau normalisé (−14 LUFS)** : le niveau auquel YouTube ramène les vidéos ; sans cela, un Short sort souvent plus bas que ses voisins du flux.
+Many Shorts are watched without the sound. **Subtitles** list: *Simple (word groups)* or *Karaoke (colored word)*. The subtitles follow the scene's voice-over: with a voice generated by Qwen3-TTS, the word-by-word timing (proportional to the length of the words, with a breath after the punctuation) fits the delivery. Without voice-over, they fill the scene's duration. At the full export, a **`.srt`** file is written next to the MP4 (YouTube indexes it too).
 
-La vidéo est encodée en deux temps (images, puis mixage audio sans réencoder) : ces options ne ralentissent pas le rendu.
+### Sound mix
 
-### Publier
+Two check boxes next to the music volume:
 
-- **Exporter la miniature (PNG)…** : la scène la plus parlante (un chiffre, un personnage, l'accroche…) ou la scène sélectionnée, avec un texte très court sur bandeaux jaunes, en 1280 × 720 (ou 1080 × 1920 pour un Short). Le texte proposé est celui de l'IA (`texte_miniature`).
-- **Fiche de publication** : titres, description, hashtags, commentaire à épingler, accroches alternatives. À chaque export complet, la fiche `nom-de-la-video_publication.txt` est écrite à côté du MP4, avec les **chapitres horodatés** (scènes « Titre de chapitre ») à coller dans la description.
-- Pour tester plusieurs accroches, `rendu --scenes 1` rend la première scène seule : changez son titre avec une des variantes et comparez.
+- **Music ducked under the voice** (*ducking*): the music goes down as soon as the voice speaks and comes back up afterwards. You can therefore raise it to 25-30% without disturbance.
+- **Normalized level (−14 LUFS)**: the level YouTube brings videos back to; without it, a Short often comes out quieter than its neighbors in the feed.
 
-L'IA découpe le texte en scènes et joue le rôle de **metteur en scène** : le prompt lui apprend à choisir le bon modèle (graphique dès qu'il y a des chiffres comparables, frise pour les dates, personnage pour poser une question ou montrer une émotion…), à composer des visuels et à garder les mêmes personnages d'une scène à l'autre. Elle écrit aussi la **narration** de chaque scène (le texte de la voix off, distinct des mots clés affichés). L'import est tolérant : bloc ```` ```json ````, virgule en trop, modèle mal orthographié ou icône inexistante sont corrigés automatiquement, et la liste des corrections s'affiche. Sans voix off, la durée de chaque scène est estimée d'après la longueur de sa narration.
+The video is encoded in two passes (frames, then the audio mix without re-encoding): these options do not slow down the render.
 
-#### Illustrations sur mesure avec une IA d'images (facultatif)
+### Publish
 
-Les cliparts couvrent l'essentiel, mais une scène précise (« la salle des Taureaux de Lascaux ») gagne parfois à avoir son image. ChatGPT, par exemple, sait générer une série d'images et les rendre dans un zip. Pour cela, l'appli utilise **deux prompts distincts** : le premier écrit le scénario, le second (`whiteboard/assets/prompt_illustrations.md`, modifiable) fait de l'IA d'images l'illustratrice de la vidéo.
+- **Export the thumbnail (PNG)…**: the most telling scene (a figure, a character, the hook…) or the selected scene, with a very short text on yellow banners, in 1280 × 720 (or 1080 × 1920 for a Short). The suggested text is the AI's (`texte_miniature`).
+- **Publication sheet**: titles, description, hashtags, comment to pin, alternative hooks. At each full export, the `<video-name>_publication.txt` sheet is written next to the MP4, with the **timestamped chapters** (“Chapter title” scenes) to paste into the description. Its headings follow the project's language.
+- To test several hooks, `render --scenes 1` renders the first scene alone: change its title with one of the variants and compare.
 
-Tout se fait depuis l'**Assistant IA**, étape 4, une fois les scènes créées.
+The AI splits the text into scenes and acts as the **director**: the prompt teaches it to choose the right model (a chart as soon as there are comparable numbers, a timeline for dates, a character to ask a question or show an emotion…), to compose visuals and to keep the same characters from one scene to the next. It also writes the **narration** of each scene (the voice-over text, distinct from the displayed keywords). In every language, the prompt tells it that visual names (`clipart:…`, `icone:…`, `personne:…`) stay in French; only the titles, texts and narrations are written in the project's language. The import is tolerant: a ```` ```json ```` block, an extra comma, a misspelled model or a nonexistent icon are corrected automatically, and the list of corrections is displayed. Without voice-over, the duration of each scene is estimated from the length of its narration.
 
-**Automatiquement, avec votre abonnement ChatGPT** : cliquez sur **Dessiner avec ChatGPT (abonnement)**. Pour chaque scène « Image et texte » ou « Titre de chapitre » encore sans illustration, l'appli confie à Codex un prompt d'une image (même contenu et même style que ci-dessous) ; Codex la dessine avec ChatGPT Images et l'enregistre, puis l'appli la range et la rattache à sa scène. Comptez environ une minute par image ; le bouton devient **Arrêter le dessin** (les images déjà faites sont gardées). Si une image échoue, les suivantes sont quand même tentées ; si Codex n'est pas connecté ou que la limite de l'abonnement est atteinte, l'appli s'arrête et le dit. La génération d'images consomme vite le quota de Codex : pour une longue vidéo, faites-la en plusieurs fois, ou terminez par copier-coller.
+#### Custom illustrations with an image AI (optional)
 
-**En local, avec ComfyUI** : cochez **Utiliser ComfyUI (local)** à côté du bouton, qui devient **Dessiner avec ComfyUI (local)** (décochée, c'est ChatGPT, comme avant ; le choix est retenu). L'appli démarre ComfyUI (s'il ne tourne pas déjà), lui envoie un workflow par image, récupère les images et les rattache, puis arrête ComfyUI pour rendre la carte graphique à Qwen3-TTS. Avant de démarrer ComfyUI, une seule demande à **Claude** (abonnement) ou à **Ollama** rédige, en anglais, la description de la meilleure image pour chaque scène (à partir du texte, de la voix off et de l'idée imposée) ; le style tableau blanc est ajouté à chaque prompt. Sans rédacteur, ou s'il échoue, le prompt reprend l'idée imposée, sinon le titre et la voix off. Une fois le modèle chargé, comptez quelques secondes par image avec Z-Image Turbo.
+The cliparts cover most needs, but a specific scene (“the Hall of the Bulls at Lascaux”) sometimes deserves its own image. ChatGPT, for instance, can generate a series of images and return them in a zip. For this, the app uses **two distinct prompts**: the first one writes the script, the second (`whiteboard/assets/prompt_illustrations.md`, editable) turns the image AI into the video's illustrator.
 
-**Réglages IA et voix… → ComfyUI (images locales)** : la même case, le dossier de ComfyUI (boutons **Détecter** et **Vérifier**), son Python (vide = recherche automatique : `python_embeded`, environnements `venv`/`.venv` à côté de lui, Python désigné par un `.bat` de lancement, ou environnement d'une appli voisine qui contient ComfyUI), modèle (Z-Image Turbo, FLUX.2 Klein, ou **votre propre workflow** exporté par *Workflow › Export (API)*, avec `{PROMPT}` dans le champ du prompt et, si besoin, `{LARGEUR}`, `{HAUTEUR}`, `{GRAINE}`), qui rédige les prompts, taille des images, nombre d'étapes, style (en anglais), options de lancement (`--lowvram`…) et arrêt de ComfyUI après les images. Le journal de ComfyUI est dans `%APPDATA%\WhiteboardStudio\comfyui.log`.
+Everything happens in the **AI assistant**, step 4, once the scenes are created.
 
-**Par copier-coller** :
+**Automatically, with your ChatGPT subscription**: click **Draw with ChatGPT (subscription)**. For each “Image and text” or “Chapter title” scene still without an illustration, the app hands Codex a one-image prompt (same content and style as below); Codex draws it with ChatGPT Images and saves it, then the app stores it and attaches it to its scene. Expect about one minute per image; the button becomes **Stop drawing** (the images already made are kept). If one image fails, the following ones are still attempted; if Codex is not logged in or the subscription limit is reached, the app stops and says so. Image generation quickly uses up the Codex quota: for a long video, do it in several goes, or finish by copy-paste.
 
-1. **Copier le prompt des illustrations** : l'appli prépare un prompt par lot de 10 images au plus, pour les scènes « Image et texte » et « Titre de chapitre ». Pour chaque image, il donne le sujet de la vidéo, le texte à l'écran et la voix off de la scène, un style commun adapté au tableau blanc (traits noirs nets, couleurs en aplats, fond blanc, sans texte) et un nom de fichier imposé (`illus_01.png`…). S'il y a plusieurs lots, choisissez le suivant dans la liste.
-2. Collez-le dans ChatGPT, qui conçoit et génère les images puis propose un zip.
-3. **Charger les zip** (plusieurs à la fois si besoin) : les images sont rangées dans `nom-du-projet_illustrations/` et rattachées à leur scène, même si vous avez réordonné les scènes entre-temps. Une image au nom imprévu est rattachée dans l'ordre et signalée ; des images isolées sont aussi acceptées.
+**Locally, with ComfyUI**: tick **Use ComfyUI (local)** next to the button, which becomes **Draw with ComfyUI (local)** (unticked, it is ChatGPT, as before; the choice is remembered). The app starts ComfyUI (if it is not already running), sends it one workflow per image, retrieves the images and attaches them, then stops ComfyUI to give the graphics card back to Qwen3-TTS. Before starting ComfyUI, a single request to **Claude** (subscription) or **Ollama** writes, in English, the description of the best image for each scene (from the text, the voice-over and the imposed idea); the whiteboard style is added to every prompt. Without a writer, or if it fails, the prompt falls back to the imposed idea, otherwise to the title and the voice-over. Once the model is loaded, expect a few seconds per image with Z-Image Turbo.
 
-**Choisir les scènes…** (ou **Illustrations sur mesure** dans la fenêtre principale) ouvre la version détaillée : cocher d'autres scènes (listes, chiffres clés), imposer une idée d'image pour une scène, modifier le sujet ou le style, voir le prompt avant de le copier, **Dessiner** les scènes cochées avec ChatGPT ou ComfyUI (seulement celles encore sans image, ou toutes pour les refaire), et **Revenir aux visuels d'origine**.
+**AI and voice settings… → ComfyUI (local images)**: the same check box, the ComfyUI folder (**Detect** and **Check** buttons), its Python (empty = automatic search: `python_embeded`, `venv`/`.venv` environments next to it, the Python designated by a `.bat` launcher, or the environment of a neighboring app that contains ComfyUI), the model (Z-Image Turbo, FLUX.2 Klein, or **your own workflow** exported via *Workflow › Export (API)*, with `{PROMPT}` in the prompt field and, if needed, `{LARGEUR}`, `{HAUTEUR}`, `{GRAINE}`), who writes the prompts, the image size, the number of steps, the style (in English), the launch options (`--lowvram`…) and stopping ComfyUI after the images. The ComfyUI log is in `%APPDATA%\WhiteboardStudio\comfyui.log`.
+
+**By copy-paste**:
+
+1. **Copy the illustrations prompt**: the app prepares one prompt per batch of 10 images at most, for the “Image and text” and “Chapter title” scenes. For each image, it gives the subject of the video, the on-screen text and the voice-over of the scene, a common style suited to the whiteboard (clean black strokes, flat colors, white background, no text) and an imposed file name (`illus_01.png`…). If there are several batches, choose the next one from the list.
+2. Paste it into ChatGPT, which designs and generates the images then offers a zip.
+3. **Load the zip files…** (several at once if needed): the images are stored in `<project-name>_illustrations/` and attached to their scene, even if you reordered the scenes in the meantime. An image with an unexpected name is attached in order and reported; loose images are accepted too.
+
+**Choose the scenes…** (or **Custom illustrations (ChatGPT, ComfyUI…)** in the main window) opens the detailed version: tick other scenes (lists, key figures), impose an image idea for a scene, change the subject or the style, see the prompt before copying it, **Draw** the ticked scenes with ChatGPT or ComfyUI (only those still without an image, or all of them to redo them), and **Go back to the original visuals**.
 
 ![Illustrations](docs/illustrations.png)
 
-#### Voix off avec Qwen3-TTS
+#### Voice-over with Qwen3-TTS
 
-Whiteboard Studio pilote [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) installé dans **son propre environnement Python** (PyTorch, CUDA…) : rien de lourd n'est ajouté à l'application.
+Whiteboard Studio drives [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) installed in **its own Python environment** (PyTorch, CUDA…): nothing heavy is added to the application.
 
-1. **Réglages IA et voix… → Qwen3-TTS** : indiquez le `python.exe` de cet environnement (par exemple `D:\ai\qwen3-tts\qwen_env\Scripts\python.exe`), puis **Vérifier**.
-2. Choisissez le modèle. Avec un modèle **Base** (clonage), donnez un extrait de 10 à 20 secondes de la voix à cloner et, idéalement, sa transcription exacte. Avec un modèle **CustomVoice**, choisissez un locuteur prédéfini.
-3. **Essayer la voix**, puis dans la fenêtre principale **Générer les voix off (Qwen3-TTS)** pour tout le projet, ou **Générer** pour la scène sélectionnée (▶ pour écouter).
+1. **AI and voice settings… → Qwen3-TTS (voice-over)**: give the `python.exe` of that environment (for example `D:\ai\qwen3-tts\qwen_env\Scripts\python.exe`), then **Check**.
+2. Choose the model. With a **Base** model (cloning), give a 10 to 20 second excerpt of the voice to clone and, ideally, its exact transcription. With a **CustomVoice** model, choose a preset speaker.
+3. **Try the voice**, then in the main window **Generate voice-overs (Qwen3-TTS)** for the whole project, or **Generate** for the selected scene (▶ to listen).
 
-Les fichiers sont rangés dans `nom-du-projet_voix/01.wav`, `02.wav`… et rattachés aux scènes ; la durée du dessin suit alors la voix.
+The voice-over language follows the project's language by default; the *Language* list of these settings starts with **Project language**, and choosing a language there forces it for every project. The app warns you, in the settings, when the voice-over language differs from that of the open project.
 
-Pour aller vite :
-- **plusieurs phrases à la fois** : la carte graphique génère les narrations par lots (4 par défaut, réglable), en regroupant les phrases de longueur voisine ; si la mémoire vidéo manque, les lots se réduisent tout seuls ;
-- **modèle gardé chargé** : Qwen3-TTS reste ouvert entre deux générations (5 minutes par défaut, réglable ; **Libérer maintenant** le ferme), donc regénérer une scène est quasi immédiat ;
-- **seules les voix à refaire** : chaque voix garde une empreinte de sa narration et des réglages de voix ; **Générer les voix off** ne traite que les scènes nouvelles ou modifiées. Le bouton **Générer** d'une scène la refait toujours ;
-- la barre d'état indique la vitesse obtenue (« ×12 le temps réel ») ;
-- le modèle 0.6B est environ deux fois plus rapide que le 1.7B, pour une voix un peu moins naturelle. Avec l'option **Libérer la mémoire vidéo** (Ollama), le modèle de rédaction est déchargé dès sa réponse reçue, pour laisser la carte graphique à la synthèse vocale.
+The files are stored in `<project-name>_voix/01.wav`, `02.wav`… and attached to the scenes; the drawing duration then follows the voice.
 
-#### Claude et ChatGPT avec votre abonnement (sans clé API)
+To go fast:
 
-Whiteboard Studio ne parle pas directement aux serveurs de Claude ou d'OpenAI : il lance les **outils officiels en ligne de commande**, connectés à votre compte, exactement comme si vous les utilisiez dans un terminal.
+- **several sentences at once**: the graphics card generates the narrations in batches (4 by default, adjustable), grouping sentences of similar length; if the video memory runs short, the batches shrink on their own;
+- **model kept loaded**: Qwen3-TTS stays open between two generations (5 minutes by default, adjustable; **Free now** closes it), so regenerating a scene is almost immediate;
+- **only the voices to redo**: each voice keeps a fingerprint of its narration and of the voice settings; **Generate voice-overs** only processes new or modified scenes. The **Generate** button of a scene always redoes it;
+- the status bar shows the speed obtained (“×12 real time”);
+- the 0.6B model is about twice as fast as the 1.7B, for a slightly less natural voice. With the **Free the video memory after the answer** option (Ollama), the writing model is unloaded as soon as its answer is received, to leave the graphics card to speech synthesis.
 
-- **Claude Code** (`claude -p`) reçoit le prompt du scénario dans un dossier vide et renvoie la réponse. Cet usage est couvert par votre abonnement Claude (crédit mensuel « Agent SDK » inclus, selon les conditions en vigueur d'Anthropic), sans facturation à l'usage.
-- **Codex** (`codex exec`, avec l'outil `$imagegen`) dessine chaque illustration dans un dossier de travail temporaire. Cet usage compte dans les limites de Codex de votre abonnement ChatGPT.
+#### Claude and ChatGPT with your subscription (no API key)
 
-Les variables `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` et `CODEX_API_KEY` sont **retirées** de l'environnement de ces deux outils : même si une clé API traîne sur votre PC, c'est bien l'abonnement qui sert. (Si Codex lui-même a été connecté avec une clé API, la vérification le signale : `codex logout` puis `codex login`.)
+Whiteboard Studio does not talk directly to Claude's or OpenAI's servers: it launches the **official command-line tools**, connected to your account, exactly as if you were using them in a terminal.
 
-**Réglages IA et voix… → Claude et ChatGPT (abonnement)** : chemins des programmes (vides = recherche automatique, y compris dans `%USERPROFILE%\.local\bin` et `%APPDATA%\npm`), modèle Claude (`sonnet`, `opus`, `haiku` ; vide = celui de Claude Code), options de `codex exec` (avancé), et un bouton **Vérifier** pour chacun.
+- **Claude Code** (`claude -p`) receives the script prompt in an empty folder and returns the answer. This usage is covered by your Claude subscription (monthly “Agent SDK” credit included, according to Anthropic's current terms), with no per-use billing.
+- **Codex** (`codex exec`, with the `$imagegen` tool) draws each illustration in a temporary working folder. This usage counts towards the Codex limits of your ChatGPT subscription.
 
-Chaque utilisateur du dépôt se connecte avec son propre compte : rien n'est partagé.
+The `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and `CODEX_API_KEY` variables are **removed** from the environment of these two tools: even if an API key is lying around on your PC, it is the subscription that is used. (If Codex itself was logged in with an API key, the check says so: `codex logout` then `codex login`.)
+
+**AI and voice settings… → Claude and ChatGPT (subscription)**: program paths (empty = automatic search, including in `%USERPROFILE%\.local\bin` and `%APPDATA%\npm`), Claude model (`sonnet`, `opus`, `haiku`; empty = the one from Claude Code), options of `codex exec` (advanced), and a **Check** button for each.
+
+Each user of the repository logs in with their own account: nothing is shared.
 
 #### Ollama
 
-**Réglages IA et voix… → Ollama** : adresse (par défaut `http://localhost:11434`), modèle, taille de contexte (32 768 conseillé), température. L'option **Sans phase de réflexion** envoie `/no_think` : plus rapide, et souvent meilleur en rédaction avec les modèles Qwen3. La réponse est demandée au format JSON.
+**AI and voice settings… → Ollama (scene writing)**: address (`http://localhost:11434` by default), model, context size (32768 recommended), temperature. The **Without a reflection phase (/no_think)** option sends `/no_think`: faster, and often better at writing with Qwen3 models. The answer is requested in JSON format.
 
-#### Autre outil de synthèse vocale
+#### Another speech synthesis tool
 
-1. **Exporter les narrations** écrit `01.txt`, `02.txt`… (une par scène) et `script_complet.txt`.
-2. Générez les voix avec votre outil de synthèse vocale (ou enregistrez-vous) en gardant les numéros : `01.wav`, `02.wav`…
-3. **Associer un dossier de voix off** rattache chaque fichier à sa scène (le premier nombre du nom de fichier donne le numéro de scène) ; la durée du dessin se cale alors sur la voix.
+1. **Export narrations (01.txt…)** writes `01.txt`, `02.txt`… (one per scene) and `script_complet.txt`.
+2. Generate the voices with your speech synthesis tool (or record yourself), keeping the numbers: `01.wav`, `02.wav`…
+3. **Link a voice-over folder…** attaches each file to its scene (the first number in the file name gives the scene number); the drawing duration then adjusts to the voice.
 
-Le prompt est modifiable : `whiteboard/assets/prompt_video.md`.
+The prompt is editable. `whiteboard/assets/prompt_video.md` is the French one; `prompt_video.en.md` and `prompt_video.es.md` are the English and Spanish ones. Each project language uses its own file, written in that language so that the AI answers in it too, with the same placeholders and the same instruction to keep the visual names in French.
 
-### Scènes prédéfinies
+### Preset scenes
 
-| Modèle | Titre | Texte |
+| Model | Title | Text |
 |---|---|---|
-| Image et texte | titre en haut | légende sous le visuel |
-| Titre de chapitre | grand titre souligné | sous-titre |
-| Accroche (Short) | la phrase choc, affichée d'un coup puis surlignée | précision courte (facultatif) |
-| Liste à puces | titre de la liste | un point par ligne (coche, ou icône) |
-| Étapes reliées | titre du processus | une étape par ligne, reliées par des flèches |
-| Comparaison | titre | une colonne par ligne (2 ou 3), « VS » entre deux colonnes |
-| Chiffre clé | le chiffre, entouré | sa légende |
-| Citation | l'auteur | la citation |
-| Graphique en barres | titre | une barre par ligne : `Libellé : valeur` |
-| Proportion | « 1 sur 4 » ou « 25 % » | ce qu'elle représente |
-| Frise chronologique | titre | une date par ligne : `[visuel] Date : événement` |
-| Personnage qui parle | titre (facultatif) | contenu de la bulle (texte, ou `[visuel]` puis texte) ; le visuel est le personnage |
-| Fin de vidéo | message de fin | actions (par défaut : Abonnez-vous, J'aime, Commentez, en cliparts) |
+| Image and text | title at the top | caption under the visual |
+| Chapter title | large underlined title | subtitle |
+| Hook (Short) | the punchline, displayed at once then highlighted | a short clarification (optional) |
+| Bullet list | title of the list | one point per line (check mark, or icon) |
+| Connected steps | title of the process | one step per line, linked by arrows |
+| Comparison | title | one column per line (2 or 3), “VS” between two columns |
+| Key figure | the figure, circled | its caption |
+| Quote | the author | the quote |
+| Bar chart | title | one bar per line: `Label: value` |
+| Proportion in pictograms | “1 out of 4” or “25%” | what it represents |
+| Timeline | title | one date per line: `[visual] Date: event` |
+| Speaking character | title (optional) | content of the speech bubble (text, or `[visual]` then text); the visual is the character |
+| End of video | closing message | actions (by default: Subscribe, Like, Comment, as cliparts) |
 
-Dans le texte des modèles, un visuel peut précéder chaque ligne entre crochets :
+In the text of the models, a visual can precede each line in brackets. Clipart and character names stay in French in every language; icons use their English name:
 
 ```text
-[clipart:ampoule] L'idée
-[tools] La fabrication
-[C:/Mes images/fusee.svg] Le lancement
+[clipart:ampoule] The idea
+[tools] The making
+[C:/My images/rocket.svg] The launch
 ```
 
-Le bouton **Insérer un visuel…** écrit ce code pour vous sur la ligne du curseur. Toutes les mises en page s'adaptent au format vertical (Shorts).
+The **Insert a visual…** button writes this code for you on the line of the cursor. All the layouts adapt to the vertical format (Shorts).
 
-### Personnages
+### Characters
 
-![Personnages](docs/personnages.png)
+![Characters](docs/personnages.png)
 
-Onglet **Personnages** de la bibliothèque : choisissez genre, expression, coiffure, barbe, accessoire, peau et couleur du haut, ou tapez directement `personne:` suivi de mots-clés français, dans n'importe quel ordre :
+**Characters** tab of the Library: choose gender, expression, hair, beard, accessory, skin and top color, or type `personne:` followed by French keywords, in any order (the lists display their labels in the interface language, but write the French keyword into the project):
 
 ```text
 personne:femme,pensive,lunettes
 personne:homme,inquiet,barbe,bleu
-personne:âgé,explique,cheveux blancs
+personne:age,explique,cheveux blancs
 ```
 
-Expressions comprises : content, heureux, rieur, calme, pensif, explique, concentré, surpris, inquiet, triste, effrayé, en colère, fatigué, méfiant, amoureux, débordé, malicieux. Ce qui n'est pas précisé est tiré au sort, toujours de la même façon : `personne:femme,lunettes,bleu,triste` puis `personne:femme,lunettes,bleu,heureuse` montrent la même personne. Dans le modèle **Personnage qui parle**, un personnage « pensif » a une bulle de pensée.
+Expressions understood: content, heureux, rieur, calme, pensif, explique, concentre, surpris, inquiet, triste, effraye, en colere, fatigue, mefiant, amoureux, deborde, malicieux (accents are optional). Whatever is not specified is drawn at random, always the same way: `personne:femme,lunettes,bleu,triste` then `personne:femme,lunettes,bleu,heureuse` show the same person. In the **Speaking character** model, a `pensif` (thoughtful) character has a thought bubble.
 
-### Compositions et pastilles
+### Compositions and badges
 
-Un `+` ajoute un second élément dans un coin du premier : un autre visuel en petit (`clipart:ordinateur-portable+cadenas-ferme`), ou une pastille : `ok`, `non`, `attention`, `question`, `plus`, `moins`, `etoile`, `coeur`, `hausse`, `baisse`. La liste **Pastille** de la bibliothèque l'ajoute pour vous. Les compositions marchent partout : champ « Visuel », lignes des modèles, personnages (`personne:homme,inquiet+question`).
+A `+` adds a second element in a corner of the first one: another visual in small (`clipart:ordinateur-portable+cadenas-ferme`), or a badge: `ok`, `non`, `attention`, `question`, `plus`, `moins`, `etoile`, `coeur`, `hausse`, `baisse`. The **Badge** list of the Library adds it for you (its labels are translated; the names written into the project stay in French). Compositions work everywhere: the “Visual” field, the lines of the models, characters (`personne:homme,inquiet+question`).
 
-### Cliparts, icônes et images vectorielles
+### Cliparts, icons and vector images
 
-![Bibliothèque de visuels](docs/icones.png)
+![Visual library](docs/icones.png)
 
-**Bibliothèque…**, à côté du champ « Visuel », ouvre deux collections :
+**Library…**, next to the “Visual” field, opens two collections:
 
-- **Cliparts en couleur** : plus de 1 200 illustrations [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) de Microsoft (style « Flat », licence MIT), nommées et classées en français. La main en trace les contours (les traits cachés par une forme posée par-dessus ne sont pas dessinés), puis les couleurs apparaissent. En mode « Dessin au trait seulement », elles restent en croquis.
-- **Icônes au trait** : 4 800 icônes [Tabler](https://tabler.io/icons) (licence MIT, sans les logos de marques), idéales pour les idées abstraites. La recherche comprend les mots français courants : « fusée », « argent », « équipe »…
+- **Color cliparts**: more than 1,200 [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) illustrations by Microsoft (“Flat” style, MIT license), named and categorized in French. The hand traces their outlines (the strokes hidden by a shape placed on top are not drawn), then the colors appear. In “Line drawing only” mode, they stay as sketches.
+- **Line icons**: 4,800 [Tabler](https://tabler.io/icons) icons (MIT license, without the brand logos), ideal for abstract ideas. The search understands their English names (“rocket”, “bulb”, “users”…) as well as everyday French words.
 
-Dans le texte des modèles, un clipart s'écrit `[clipart:abeille] Libellé` et une icône `[bulb] Libellé` ; **Insérer un visuel…** écrit ce code pour vous.
-- Un fichier **SVG** (Inkscape, Illustrator, Figma, banques d'images vectorielles…) est dessiné trait par trait, dans l'ordre du fichier, puis colorisé. Les textes intégrés au SVG et les images bitmap qu'il contient sont ignorés ; un dégradé est remplacé par sa couleur médiane.
+Both libraries can be searched in English or in French, but the names written into the project do not change: a clipart is written `[clipart:abeille] Label` — French name — and an icon `[bulb] Label` — English name. **Insert a visual…** writes this code for you.
+- An **SVG** file (Inkscape, Illustrator, Figma, stock vector sites…) is drawn stroke by stroke, in the file's order, then colored. The texts embedded in the SVG and the bitmap images it contains are ignored; a gradient is replaced by its median color.
 
-### Conseils pour un beau rendu
+### Tips for a beautiful render
 
-- Les **dessins au trait sur fond blanc ou transparent** donnent le meilleur effet. Les photos fonctionnent aussi, mais le croquis est plus approximatif.
-- Le curseur **Détails extraits** règle la quantité de traits tirés d'une image : baissez-le si le dessin est trop chargé.
-- **Dessin au trait seulement** garde l'aspect croquis ; **Dessin puis couleurs** fait apparaître l'image originale à la fin.
+- **Line drawings on a white or transparent background** give the best effect. Photos work too, but the sketch is more approximate.
+- The **Details extracted** slider sets the quantity of strokes extracted from an image: lower it if the drawing is too busy.
+- **Line drawing only** keeps the sketch look; **Drawing then colors** makes the original image appear at the end.
 
-### Importer un plan texte
+### Importing a text outline
 
-Écrivez le script dans un fichier `.txt` :
+Write the script in a `.txt` file:
 
 ```text
-# Pourquoi le ciel est bleu
-La lumière du Soleil contient toutes les couleurs.
+# Why the sky is blue
+Sunlight contains every color.
 
-# La diffusion
-L'air disperse davantage le bleu que le rouge.
+# Scattering
+Air scatters blue more than red.
 ```
 
-Chaque ligne commençant par `#` crée une scène (le titre) ; les lignes suivantes deviennent son texte. Sans aucun `#`, chaque paragraphe devient une scène. Il ne reste qu'à ajouter images et voix off.
+Every line starting with `#` creates a scene (the title); the following lines become its text. Without any `#`, each paragraph becomes a scene. All that is left is to add images and voice-over.
 
-### Voix off
+### Voice-over
 
-Ajoutez un fichier audio (WAV, MP3, M4A…) par scène. Avec **Caler la durée de la scène sur la voix off** coché, le dessin occupe le temps de la phrase et la scène suivante démarre juste après. Une habitude efficace : un fichier audio par paragraphe du script, nommés `01.wav`, `02.wav`…
+Add an audio file (WAV, MP3, M4A…) per scene. With **Fit the scene duration to the voice-over** ticked, the drawing occupies the time of the sentence and the next scene starts right after. An efficient habit: one audio file per paragraph of the script, named `01.wav`, `02.wav`…
 
-### Votre propre main
+### Your own hand
 
-Choisissez **Main → Image personnalisée…** et fournissez un PNG transparent d'une main qui tient un stylo, la pointe du stylo dirigée vers le bas à gauche (elle est détectée automatiquement). Le bras doit sortir par le bas ou le côté droit de l'image.
+Choose **Custom image…** in the *Hand* list and provide a transparent PNG of a hand holding a pen, the pen tip pointing to the bottom left (it is detected automatically). The arm must leave through the bottom or the right side of the image.
 
-## Ligne de commande
+## Command line
 
-Utile pour automatiser la production :
+Handy to automate production. Subcommands and options have an English name, and the French name stays valid as an alias, so both spellings work and older scripts keep running:
+
+- subcommands: `render` (`rendu`), `outline` (`plan`), `import` (`ia`), `voice` (`voix`), `draw` (`dessiner`), `check-ai` (`verifier-ia`), `thumbnail` (`miniature`), `publish` (`publication`); `comfyui` keeps the same name, with the actions `install`, `check`, `try` (`installer`, `verifier`, `essai`); the others have the same name in both languages (`demo`, `prompt`, `narrations`, `ollama`, `claude`, `tts`, `illustrations`, `images`, `auto`, `short`);
+- options: `--output` (`--sortie`), `--duration` (`--duree`), `--preview` (`--apercu`), `--no-extras` (`--sans-annexes`), `--thumbnail` (`--miniature`), `--tone` (`--ton`), `--model` (`--modele`), `--all` (`--toutes`), `--engine` (`--moteur`), `--skip` (`--sans`), `--token` (`--jeton`), `--as-default` (`--par-defaut`), `--no-test` (`--sans-essai`), `--tool` (`--outil`), `--subtitles` (`--sous-titres`), `--dir` (`--dossier`), `--writer` (`--redacteur`), `--models` (`--modeles`), `--text` (`--texte`). Ambiguous abbreviations are rejected; use full option names.
+
+The other options are spelled the same in both languages (`--short`, `--scenes`, `--scene`, `--base`).
+
+`--lang en|fr|es` sets the language of the interface — help and messages included — and of the projects created during the run. Every subcommand accepts it, and so does `python -m whiteboard` on its own: `python -m whiteboard --lang es` opens the interface in Spanish.
 
 ```bash
-# Fabriquer la vidéo d'un projet
-.venv\Scripts\python -m whiteboard rendu mon-projet.json -o ma-video.mp4
+# Build the video of a project
+.venv\Scripts\python -m whiteboard render my-project.json -o my-video.mp4
 
-# Aperçu rapide (demi-résolution), scènes 2 et 3 seulement
-.venv\Scripts\python -m whiteboard rendu mon-projet.json --apercu --scenes 2,3
+# Quick preview (half resolution), scenes 2 and 3 only
+.venv\Scripts\python -m whiteboard render my-project.json --preview --scenes 2,3
 
-# Créer un projet à partir d'un plan texte
-.venv\Scripts\python -m whiteboard plan script.txt -o mon-projet.json
+# Create a project from a text outline
+.venv\Scripts\python -m whiteboard outline script.txt -o my-project.json
 
-# Assistant IA en ligne de commande
-.venv\Scripts\python -m whiteboard prompt article.txt --duree 3 -o prompt.txt
-.venv\Scripts\python -m whiteboard prompt article.txt --short -o prompt_short.txt   # Short vertical
-.venv\Scripts\python -m whiteboard ia reponse_ia.txt -o mon-projet.json
-.venv\Scripts\python -m whiteboard narrations mon-projet.json voix
-.venv\Scripts\python -m whiteboard voix mon-projet.json voix
+# AI assistant on the command line
+.venv\Scripts\python -m whiteboard prompt article.txt --duration 3 -o prompt.txt
+.venv\Scripts\python -m whiteboard prompt article.txt --short -o prompt_short.txt   # vertical Short
+.venv\Scripts\python -m whiteboard import ai_answer.txt -o my-project.json
+.venv\Scripts\python -m whiteboard narrations my-project.json voice
+.venv\Scripts\python -m whiteboard voice my-project.json voice
 
-# Illustrations : prompts pour ChatGPT, puis chargement des zip
-.venv\Scripts\python -m whiteboard illustrations mon-projet.json -o prompts.txt
-.venv\Scripts\python -m whiteboard images mon-projet.json illustrations_lot_1.zip illustrations_lot_2.zip
+# Illustrations: prompts for ChatGPT, then loading the zip files
+.venv\Scripts\python -m whiteboard illustrations my-project.json -o prompts.txt
+.venv\Scripts\python -m whiteboard images my-project.json illustrations_batch_1.zip illustrations_batch_2.zip
 
-# Claude et ChatGPT avec l'abonnement (sans clé API)
-.venv\Scripts\python -m whiteboard verifier-ia                         # installés ? connectés ?
-.venv\Scripts\python -m whiteboard claude article.txt --duree 3 -o mon-projet.json
-.venv\Scripts\python -m whiteboard dessiner mon-projet.json             # scènes encore sans illustration
-.venv\Scripts\python -m whiteboard dessiner mon-projet.json --scenes 2,5 --toutes
+# Claude and ChatGPT with the subscription (no API key)
+.venv\Scripts\python -m whiteboard check-ai                         # installed? logged in?
+.venv\Scripts\python -m whiteboard claude article.txt --duration 3 -o my-project.json
+.venv\Scripts\python -m whiteboard draw my-project.json             # scenes still without an illustration
+.venv\Scripts\python -m whiteboard draw my-project.json --scenes 2,5 --all
 
-# ComfyUI en local
-.venv\Scripts\python -m whiteboard comfyui installer                  # ComfyUI et modèles (questions)
-.venv\Scripts\python -m whiteboard comfyui installer --modeles z-image-turbo,ltx-2.5 --jeton hf_xxx
-.venv\Scripts\python -m whiteboard comfyui verifier                   # dossier, modèles présents
-.venv\Scripts\python -m whiteboard comfyui essai                      # une image d'essai
-.venv\Scripts\python -m whiteboard dessiner mon-projet.json --moteur comfyui
+# ComfyUI locally
+.venv\Scripts\python -m whiteboard comfyui install                  # ComfyUI and its models (questions)
+.venv\Scripts\python -m whiteboard comfyui install --models z-image-turbo,ltx-2.5 --token hf_xxx   # models to download
+.venv\Scripts\python -m whiteboard comfyui check                    # folder, models present
+.venv\Scripts\python -m whiteboard comfyui try                      # a test image
+.venv\Scripts\python -m whiteboard draw my-project.json --engine comfyui
 
-# Tout automatique : scénario, illustrations, voix off, vidéo
+# Everything automatic: script, illustrations, voice-over, video
 .venv\Scripts\python -m whiteboard auto article.txt --short
 
-# Ollama et Qwen3-TTS (réglages de l'interface)
-.venv\Scripts\python -m whiteboard ollama article.txt --duree 3 -o mon-projet.json
-.venv\Scripts\python -m whiteboard tts mon-projet.json            # seulement les voix nouvelles ou modifiées
-.venv\Scripts\python -m whiteboard tts mon-projet.json --toutes   # toutes
+# Ollama and Qwen3-TTS (settings from the interface)
+.venv\Scripts\python -m whiteboard ollama article.txt --duration 3 -o my-project.json
+.venv\Scripts\python -m whiteboard tts my-project.json            # only new or modified voice-overs
+.venv\Scripts\python -m whiteboard tts my-project.json --all       # all of them
 
-# Shorts et publication
-.venv\Scripts\python -m whiteboard short mon-projet.json                 # copie du projet en Short (vertical, rythme, coupes, karaoké)
-.venv\Scripts\python -m whiteboard rendu mon-projet.json --miniature     # vidéo + .srt + fiche de publication + miniature
-.venv\Scripts\python -m whiteboard miniature mon-projet.json --texte "3 erreurs" --scene 2
-.venv\Scripts\python -m whiteboard publication mon-projet.json
+# Shorts and publication
+.venv\Scripts\python -m whiteboard short my-project.json                 # copy of the project as a Short (vertical, pace, cuts, karaoke)
+.venv\Scripts\python -m whiteboard render my-project.json --thumbnail    # video + .srt + publication sheet + thumbnail
+.venv\Scripts\python -m whiteboard thumbnail my-project.json --text "3 mistakes" --scene 2   # thumbnail text
+.venv\Scripts\python -m whiteboard publish my-project.json
 
-# Créer le projet de démonstration
-.venv\Scripts\python -m whiteboard demo dossier-demo
+# Create the demonstration project
+.venv\Scripts\python -m whiteboard demo demo-folder
+
+# Interface language for one run (en, fr, es): help, messages and new projects
+.venv\Scripts\python -m whiteboard demo demo-es --lang es
+.venv\Scripts\python -m whiteboard --lang es
 ```
 
-Le format du projet JSON est simple à générer depuis un autre programme (`modele` : `libre`, `titre`, `accroche`, `liste`, `etapes`, `comparaison`, `chiffre`, `citation`, `graphique`, `proportion`, `chronologie`, `personnage`, `fin` ; `image` accepte aussi `clipart:nom` et `icone:nom` ; `rythme` : `normal` ou `short` ; `sous_titres` : `""`, `simple` ou `karaoke`) :
+The JSON project format is simple to generate from another program. Its keys and values keep their French names, so existing projects stay valid (`modele`: `libre`, `titre`, `accroche`, `liste`, `etapes`, `comparaison`, `chiffre`, `citation`, `graphique`, `proportion`, `chronologie`, `personnage`, `fin`; `image` also accepts `clipart:name` and `icone:name`; `rythme`: `normal` or `short`; `sous_titres`: `""`, `simple` or `karaoke`; `langue`: `en`, `fr` or `es`, the language of the video's texts — `fr` when the key is absent, as in older projects):
 
 ```json
 {
   "largeur": 1920, "hauteur": 1080, "fps": 30,
   "main": "droite", "transition": "glisser",
   "musique": "musique.mp3", "volume_musique": 0.12,
+  "langue": "en",
   "rythme": "normal", "sous_titres": "karaoke",
   "ducking": true, "normaliser": true,
   "publication": {"titres_youtube": ["…"], "description": "…", "hashtags": ["#…"],
                   "texte_miniature": "…", "commentaire_epingle": "…"},
   "scenes": [
-    {"modele": "libre", "titre": "Introduction", "image": "images/ampoule.png", "texte": "Une idée",
+    {"modele": "libre", "titre": "Introduction", "image": "images/ampoule.png", "texte": "An idea",
      "mode": "couleur", "duree_dessin": 6, "pause": 2,
-     "narration": "Texte lu par la voix off.",
+     "narration": "Text read by the voice-over.",
      "audio": "voix/01.wav", "caler_sur_audio": true, "sensibilite": 50},
-    {"modele": "etapes", "titre": "Le processus", "texte": "[bulb] Idée\n[rocket] Lancement",
+    {"modele": "etapes", "titre": "The process", "texte": "[bulb] Idea\n[rocket] Launch",
      "image": "", "audio": "voix/02.wav"}
   ]
 }
 ```
 
-## Publier sur GitHub
+## Publishing on GitHub
 
-Double-cliquez sur **`publier_github.bat`**. La première fois, il installe Git et GitHub CLI si nécessaire, vous connecte à votre compte GitHub (dans le navigateur), puis crée le dépôt (public ou privé, au choix) et l'envoie. Les fois suivantes, il envoie simplement vos modifications avec un message de version.
+Double-click **`publier_github.bat`**. The first time, it installs Git and GitHub CLI if necessary, logs you into your GitHub account (in the browser), then creates the repository (public or private, your choice) and pushes it. The following times, it simply pushes your changes with a version message.
 
-Les vidéos (`*.mp4`) et l'environnement `.venv` sont exclus du dépôt. Les tests automatiques s'exécutent sur GitHub à chaque envoi (Windows et Linux).
+Videos (`*.mp4`) and the `.venv` environment are excluded from the repository. The automatic tests run on GitHub at every push (Windows and Linux).
 
-## Comment ça marche
+## How it works
 
-1. Une image classique est convertie en croquis (seuillage adaptatif OpenCV) ; un SVG ou une icône est lu tracé par tracé.
-2. Le croquis est découpé en petites cellules ; un parcours qui suit les traits, bloc après bloc en allant au plus proche, donne l'ordre de dessin. Le texte, lui, est parcouru de gauche à droite.
-3. Pour un dessin vectoriel, la pointe du feutre suit directement les chemins du fichier.
-4. Chaque image de la vidéo révèle les traits suivants et place la pointe du feutre sur le dernier.
-5. Les images sont envoyées directement à ffmpeg (H.264) ; les sous-titres sont incrustés au passage.
-6. Un second passage ffmpeg, sans réencoder la vidéo, mixe voix off, musique (atténuée sous la voix), et normalise le niveau.
+1. A regular image is converted into a sketch (OpenCV adaptive thresholding); an SVG or an icon is read path by path.
+2. The sketch is cut into small cells; a route that follows the strokes, block after block, going to the nearest one, gives the drawing order. Text, for its part, is scanned from left to right.
+3. For a vector drawing, the tip of the marker follows the paths of the file directly.
+4. Each frame of the video reveals the next strokes and places the tip of the marker on the last one.
+5. The frames are sent directly to ffmpeg (H.264); the subtitles are burned in along the way.
+6. A second ffmpeg pass, without re-encoding the video, mixes the voice-over, the music (ducked under the voice), and normalizes the level.
 
-## Développement
+## Development
 
 ```bash
 .venv\Scripts\pip install pytest
 .venv\Scripts\python -m pytest
 ```
 
-| Fichier | Rôle |
+Or, on any system, with [uv](https://docs.astral.sh/uv/): `uv run --with pytest python -m pytest`.
+
+| File | Role |
 |---|---|
-| `whiteboard/traits.py` | extraction de l'encre et ordre de tracé |
-| `whiteboard/vecteur.py` | lecture des SVG, bibliothèque d'icônes, parcours vectoriel |
-| `whiteboard/modeles.py` | scènes prédéfinies et traits à main levée |
-| `whiteboard/illustrations.py` | prompts d'images (par lots ou un par image), chargement des zip |
-| `whiteboard/ia.py` | prompt, import de la réponse d'IA, narrations et voix off |
-| `whiteboard/ollama.py` | client Ollama (flux continu, JSON, sans réflexion) |
-| `whiteboard/forfait.py` | Claude Code et Codex par abonnement (scénario, illustrations, vérifications) |
-| `whiteboard/automatique.py` | pilote automatique : texte → scénario → illustrations → voix off → vidéo |
-| `whiteboard/comfyui.py` | ComfyUI en local : installation, modèles, démarrage/arrêt, workflows, illustrations |
-| `whiteboard/tts.py`, `tts_worker.py` | pilotage de Qwen3-TTS dans son propre environnement |
-| `whiteboard/config.py` | réglages enregistrés (`%APPDATA%\WhiteboardStudio\config.json`) |
-| `whiteboard/rendu.py` | mise en page (zone sûre 9:16), rythmes, animation, export |
-| `whiteboard/sous_titres.py` | découpage minuté de la narration, incrustation, fichier .srt |
-| `whiteboard/publication.py` | miniature, fiche de publication, chapitres |
-| `whiteboard/main.py` | la main dessinée (générée par le programme) |
-| `whiteboard/video.py` | ffmpeg : encodage, puis mixage audio (ducking, loudnorm) |
-| `whiteboard/gui.py` | interface Tkinter |
-| `whiteboard/projet.py` | format des projets |
+| `whiteboard/traits.py` | ink extraction and drawing order |
+| `whiteboard/vecteur.py` | SVG reading, icon library, vector tracing |
+| `whiteboard/modeles.py` | preset scenes and hand-drawn strokes |
+| `whiteboard/illustrations.py` | image prompts (in batches or one per image), zip loading |
+| `whiteboard/ia.py` | prompt, import of the AI answer, narrations and voice-overs |
+| `whiteboard/ollama.py` | Ollama client (streaming, JSON, without reflection) |
+| `whiteboard/forfait.py` | Claude Code and Codex through the subscription (script, illustrations, checks) |
+| `whiteboard/automatique.py` | autopilot: text → script → illustrations → voice-over → video |
+| `whiteboard/comfyui.py` | ComfyUI locally: installation, models, start/stop, workflows, illustrations |
+| `whiteboard/tts.py`, `tts_worker.py` | driving Qwen3-TTS in its own environment |
+| `whiteboard/config.py` | saved settings (`%APPDATA%\WhiteboardStudio\config.json`) |
+| `whiteboard/rendu.py` | layout (9:16 safe area), paces, animation, export |
+| `whiteboard/sous_titres.py` | timed splitting of the narration, burning in, .srt file |
+| `whiteboard/publication.py` | thumbnail, publication sheet, chapters |
+| `whiteboard/main.py` | the drawn hand (generated by the program) |
+| `whiteboard/video.py` | ffmpeg: encoding, then the audio mix (ducking, loudnorm) |
+| `whiteboard/gui.py` | Tkinter interface |
+| `whiteboard/projet.py` | project format |
+| `whiteboard/i18n.py` | translation core (`tr()`, `tr_n()`), language detection and setting |
+| `whiteboard/locales/<lang>/*.json` | translation catalogs: one JSON file per module and per language (`fr`, `es`), keyed by the English source string |
 
-## Licence
+To add a language, add a `whiteboard/locales/<lang>/` folder with one JSON file per module (English source string → translation) and its display name in `LANGUES`, in `whiteboard/i18n.py`. A missing string simply falls back to English.
 
-Code sous licence MIT. Police *Patrick Hand* de Patrick Wagesreiter, sous licence SIL Open Font License 1.1. Icônes [Tabler Icons](https://tabler.io/icons) de Paweł Kuna, sous licence MIT (`whiteboard/assets/icones/LICENSE-Tabler.txt`). Personnages [Open Peeps](https://openpeeps.com) de Pablo Stanley, dans le domaine public (CC0), via [DiceBear](https://github.com/dicebear/dicebear) (`outils/construire_personnages.mjs`). Cliparts [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) de Microsoft, sous licence MIT, avec les noms français des annotations Unicode CLDR via [emojibase](https://emojibase.dev) (licence MIT) : voir `whiteboard/assets/cliparts/`. La bibliothèque se reconstruit avec `outils/construire_cliparts.py`. Toutes les illustrations de démonstration et la main sont dessinées par le programme.
+## License
+
+Code under the MIT license. *Patrick Hand* font by Patrick Wagesreiter, under the SIL Open Font License 1.1. [Tabler Icons](https://tabler.io/icons) by Paweł Kuna, under the MIT license (`whiteboard/assets/icones/LICENSE-Tabler.txt`). Characters from [Open Peeps](https://openpeeps.com) by Pablo Stanley, in the public domain (CC0), via [DiceBear](https://github.com/dicebear/dicebear) (`outils/construire_personnages.mjs`). [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) cliparts by Microsoft, under the MIT license, with the French names from the Unicode CLDR annotations via [emojibase](https://emojibase.dev) (MIT license): see `whiteboard/assets/cliparts/`. The library is rebuilt with `outils/construire_cliparts.py`. All the demonstration illustrations and the hand are drawn by the program.

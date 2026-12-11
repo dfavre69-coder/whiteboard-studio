@@ -1,6 +1,6 @@
 # Whiteboard Studio
 
-[English](README_en.md) | [Français](README.md) | **Español**
+[![English](https://img.shields.io/badge/README-English-4C8BF5?style=for-the-badge)](README.md) [![Français](https://img.shields.io/badge/README-Fran%C3%A7ais-4C8BF5?style=for-the-badge)](README_fr.md) ![Español](https://img.shields.io/badge/README-Espa%C3%B1ol-lightgrey?style=for-the-badge)
 
 Cree vídeos explicativos de “mano que dibuja” (*whiteboard animation*) para YouTube: una mano sostiene un marcador, dibuja sus ilustraciones trazo a trazo, escribe sus títulos a mano y luego aparecen los colores. Voz en off y música de fondo incluidas; el MP4 exportado está listo para subir.
 
