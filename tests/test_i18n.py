@@ -18,6 +18,7 @@ RACINE = Path(__file__).resolve().parent.parent
 MODULES_COUVERTS: list[tuple[str, int, int]] = []
 # Littéraux non anglais légitimes dans le code, un commentaire « # <module> : pourquoi » par entrée — les tâches suivantes le remplissent.
 AUTORISES: set[str] = set()
+MODULES_COUVERTS += [("cli.py", 1, 10**9)]       # toute la CLI : aide, messages, option --lang
 
 
 @pytest.fixture

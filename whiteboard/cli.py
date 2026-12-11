@@ -19,6 +19,7 @@
     python -m whiteboard comfyui verifier      → ComfyUI et ses modèles sont-ils en place ?
     python -m whiteboard auto texte.txt        → tout automatique : scénario, illustrations, voix off, vidéo
     python -m whiteboard verifier-ia           → Claude Code et Codex sont-ils installés et connectés ?
+    python -m whiteboard <sous-commande> … --lang es   → … dans la langue demandée (en, fr, es) : aide comprise
 (Ollama, Claude, Codex, ComfyUI et Qwen3-TTS utilisent les réglages enregistrés depuis l'interface.)
 """
 from __future__ import annotations
@@ -28,6 +29,9 @@ import sys
 import time
 from pathlib import Path
 
+from .config import Reglages
+from .i18n import LANGUES, definir_langue, resoudre_langue, tr, tr_n
+
 
 def _barre(f: float, msg: str) -> None:
     n = int(f * 30)
@@ -35,124 +39,158 @@ def _barre(f: float, msg: str) -> None:
     sys.stdout.flush()
 
 
+def _langue_demandee(argv: list[str]) -> str | None:
+    """`--lang X` ou `--lang=X` tel qu'écrit dans argv, sans l'analyser : la langue doit être connue avant
+    que l'aide ne soit rédigée. None si l'option est absente (ou écrit en dernier, sans valeur)."""
+    for k, arg in enumerate(argv):
+        if arg == "--lang" and k + 1 < len(argv):
+            return argv[k + 1]
+        if arg.startswith("--lang="):
+            return arg.partition("=")[2]
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="whiteboard", description="Vidéos « main qui dessine ».")
-    sous = ap.add_subparsers(dest="commande")
-
-    r = sous.add_parser("rendu", help="fabriquer la vidéo d'un projet")
-    r.add_argument("projet")
-    r.add_argument("-o", "--sortie", help="fichier MP4 (par défaut : à côté du projet)")
-    r.add_argument("--apercu", action="store_true", help="rendu rapide en basse définition")
-    r.add_argument("--scenes", help="numéros des scènes à rendre, ex. 1,3")
-    r.add_argument("--sans-annexes", action="store_true", help="ne pas écrire le .srt ni la fiche de publication")
-    r.add_argument("--miniature", action="store_true", help="écrire aussi la miniature (PNG) à côté de la vidéo")
-
-    dm = sous.add_parser("demo", help="créer le projet de démonstration")
-    dm.add_argument("dossier", nargs="?", default="demo")
-
-    pl = sous.add_parser("plan", help="créer un projet depuis un plan texte (# Titre / texte)")
-    pl.add_argument("fichier")
-    pl.add_argument("-o", "--sortie", help="projet JSON à créer")
-
     argv = sys.argv[1:] if argv is None else argv
+    # La langue d'abord — celle de --lang, sinon des réglages, sinon du système — : les analyseurs sont
+    # rédigés dans cette langue, pour que « --help » et les messages d'erreur soient traduits.
+    definir_langue(resoudre_langue(_langue_demandee(argv) or Reglages.charger().langue))
     if argv and argv[0].lower().endswith(".json"):  # double-clic sur un projet
         from .gui import lancer
         lancer(argv[0])
         return 0
-    pr = sous.add_parser("prompt", help="préparer le prompt « texte → vidéo » pour une IA")
-    pr.add_argument("texte", help="fichier texte source")
-    pr.add_argument("--duree", type=float, default=3, help="durée visée en minutes (défaut 3)")
-    pr.add_argument("--ton", default="", help="public et ton souhaités")
-    pr.add_argument("--short", action="store_true", help="Short YouTube : vertical, moins d'une minute")
-    pr.add_argument("-o", "--sortie", help="fichier où écrire le prompt (sinon : affiché)")
+    commun = argparse.ArgumentParser(add_help=False)
+    commun.add_argument("--lang", choices=sorted(LANGUES), default=argparse.SUPPRESS,
+                        help=tr("interface language (default: the Settings language, else the system language)"))
+    ap = argparse.ArgumentParser(prog="whiteboard", description=tr("“Hand that draws” videos."),
+                                 parents=[commun])
+    sous = ap.add_subparsers(dest="commande")
 
-    ia = sous.add_parser("ia", help="créer un projet à partir de la réponse d'une IA")
-    ia.add_argument("reponse", help="fichier contenant la réponse de l'IA")
-    ia.add_argument("-o", "--sortie", help="projet JSON à créer")
-    ia.add_argument("--base", help="projet dont on reprend les réglages (format, main, musique…)")
-    ia.add_argument("--short", action="store_true", help="format Short (1080 × 1920, rythme rapide)")
+    r = sous.add_parser("rendu", help=tr("render a project's video"), parents=[commun])
+    r.add_argument("projet")
+    r.add_argument("-o", "--sortie", help=tr("MP4 file (default: next to the project)"))
+    r.add_argument("--apercu", action="store_true", help=tr("quick low-definition render"))
+    r.add_argument("--scenes", help=tr("numbers of the scenes to render, e.g. 1,3"))
+    r.add_argument("--sans-annexes", action="store_true", help=tr("do not write the .srt or the publication sheet"))
+    r.add_argument("--miniature", action="store_true",
+                   help=tr("also write the thumbnail (PNG) next to the video"))
 
-    na = sous.add_parser("narrations", help="exporter les textes de voix off (01.txt, 02.txt…)")
+    dm = sous.add_parser("demo", help=tr("create the demonstration project"), parents=[commun])
+    dm.add_argument("dossier", nargs="?", default="demo")
+
+    pl = sous.add_parser("plan", help=tr("create a project from a text outline (# Title / text)"), parents=[commun])
+    pl.add_argument("fichier")
+    pl.add_argument("-o", "--sortie", help=tr("JSON project to create"))
+
+    pr = sous.add_parser("prompt", help=tr("prepare the “text → video” prompt for an AI"), parents=[commun])
+    pr.add_argument("texte", help=tr("source text file"))
+    pr.add_argument("--duree", type=float, default=3, help=tr("target length in minutes (default 3)"))
+    pr.add_argument("--ton", default="", help=tr("target audience and tone"))
+    pr.add_argument("--short", action="store_true", help=tr("YouTube Short: vertical, under a minute"))
+    pr.add_argument("-o", "--sortie", help=tr("file where the prompt is written (otherwise: displayed)"))
+
+    ia = sous.add_parser("ia", help=tr("create a project from an AI's answer"), parents=[commun])
+    ia.add_argument("reponse", help=tr("file containing the AI's answer"))
+    ia.add_argument("-o", "--sortie", help=tr("JSON project to create"))
+    ia.add_argument("--base", help=tr("project whose settings are reused (format, hand, music…)"))
+    ia.add_argument("--short", action="store_true", help=tr("Short format (1080 × 1920, fast pacing)"))
+
+    na = sous.add_parser("narrations", help=tr("export the voice-over texts (01.txt, 02.txt…)"), parents=[commun])
     na.add_argument("projet")
     na.add_argument("dossier")
 
-    vo = sous.add_parser("voix", help="rattacher les fichiers audio d'un dossier aux scènes")
+    vo = sous.add_parser("voix", help=tr("attach a folder's audio files to the scenes"), parents=[commun])
     vo.add_argument("projet")
     vo.add_argument("dossier")
 
-    ol = sous.add_parser("ollama", help="faire rédiger le projet par un modèle Ollama local")
-    ol.add_argument("texte", help="fichier texte source")
-    ol.add_argument("-o", "--sortie", help="projet JSON à créer")
+    ol = sous.add_parser("ollama", help=tr("have the project written by a local Ollama model"), parents=[commun])
+    ol.add_argument("texte", help=tr("source text file"))
+    ol.add_argument("-o", "--sortie", help=tr("JSON project to create"))
     ol.add_argument("--duree", type=float, default=3)
     ol.add_argument("--ton", default="")
-    ol.add_argument("--short", action="store_true", help="Short YouTube : vertical, moins d'une minute")
-    ol.add_argument("--modele", help="modèle Ollama (sinon : celui des réglages)")
+    ol.add_argument("--short", action="store_true", help=tr("YouTube Short: vertical, under a minute"))
+    ol.add_argument("--modele", help=tr("Ollama model (otherwise: the one from the Settings)"))
 
-    cl = sous.add_parser("claude", help="faire rédiger le projet par Claude (abonnement, via Claude Code)")
-    cl.add_argument("texte", help="fichier texte source")
-    cl.add_argument("-o", "--sortie", help="projet JSON à créer")
+    cl = sous.add_parser("claude", help=tr("have the project written by Claude (subscription, through Claude Code)"),
+                         parents=[commun])
+    cl.add_argument("texte", help=tr("source text file"))
+    cl.add_argument("-o", "--sortie", help=tr("JSON project to create"))
     cl.add_argument("--duree", type=float, default=3)
     cl.add_argument("--ton", default="")
-    cl.add_argument("--short", action="store_true", help="Short YouTube : vertical, moins d'une minute")
-    cl.add_argument("--modele", help="modèle Claude : sonnet, opus… (sinon : celui des réglages)")
+    cl.add_argument("--short", action="store_true", help=tr("YouTube Short: vertical, under a minute"))
+    cl.add_argument("--modele", help=tr("Claude model: sonnet, opus… (otherwise: the one from the Settings)"))
 
-    tt = sous.add_parser("tts", help="générer les voix off des narrations avec Qwen3-TTS")
+    tt = sous.add_parser("tts", help=tr("generate the voice-overs of the narrations with Qwen3-TTS"),
+                         parents=[commun])
     tt.add_argument("projet")
-    tt.add_argument("--toutes", action="store_true", help="regénérer aussi les voix à jour")
+    tt.add_argument("--toutes", action="store_true", help=tr("also regenerate the up-to-date voice-overs"))
 
-    il = sous.add_parser("illustrations", help="préparer les prompts d'images (lots de 10) pour ChatGPT")
+    il = sous.add_parser("illustrations", help=tr("prepare the image prompts (batches of 10) for ChatGPT"),
+                         parents=[commun])
     il.add_argument("projet")
-    il.add_argument("-o", "--sortie", help="fichier texte des prompts (sinon : affichés)")
-    il.add_argument("--scenes", help="numéros des scènes (défaut : scènes « image et texte » et titres)")
+    il.add_argument("-o", "--sortie", help=tr("text file of the prompts (otherwise: displayed)"))
+    il.add_argument("--scenes", help=tr("numbers of the scenes (default: “image and text” scenes and titles)"))
 
-    im = sous.add_parser("images", help="rattacher aux scènes les images d'un ou plusieurs zip")
+    im = sous.add_parser("images", help=tr("attach the images of one or more zip files to the scenes"),
+                         parents=[commun])
     im.add_argument("projet")
-    im.add_argument("fichiers", nargs="+", help="zip ou images")
+    im.add_argument("fichiers", nargs="+", help=tr("zip or images"))
 
-    de = sous.add_parser("dessiner", help="faire dessiner les illustrations par ChatGPT (Codex, abonnement)")
+    de = sous.add_parser("dessiner", help=tr("have the illustrations drawn by ChatGPT (Codex, subscription)"),
+                         parents=[commun])
     de.add_argument("projet")
-    de.add_argument("--scenes", help="numéros des scènes (défaut : scènes « image et texte » et titres)")
-    de.add_argument("--toutes", action="store_true", help="redessiner aussi les scènes déjà illustrées")
-    de.add_argument("--moteur", choices=["chatgpt", "comfyui"], help="défaut : celui des réglages")
+    de.add_argument("--scenes", help=tr("numbers of the scenes (default: “image and text” scenes and titles)"))
+    de.add_argument("--toutes", action="store_true", help=tr("also redraw the scenes already illustrated"))
+    de.add_argument("--moteur", choices=["chatgpt", "comfyui"], help=tr("default: the one from the Settings"))
 
-    au = sous.add_parser("auto", help="tout automatique : scénario, illustrations, voix off et vidéo")
-    au.add_argument("texte", help="fichier texte source")
+    au = sous.add_parser("auto", help=tr("fully automatic: script, illustrations, voice-over and video"),
+                         parents=[commun])
+    au.add_argument("texte", help=tr("source text file"))
     au.add_argument("--duree", type=float, default=3)
     au.add_argument("--ton", default="")
-    au.add_argument("--short", action="store_true", help="Short YouTube : vertical, moins d'une minute")
-    au.add_argument("--redacteur", choices=["claude", "ollama"], default="claude", help="qui écrit le scénario")
-    au.add_argument("--moteur", choices=["chatgpt", "comfyui"], help="illustrations (défaut : celui des réglages)")
-    au.add_argument("--sans", default="", help="étapes à sauter, ex. illustrations,video")
-    au.add_argument("-o", "--sortie", help="projet JSON à créer (défaut : Documents\\Whiteboard Studio\\date-titre)")
+    au.add_argument("--short", action="store_true", help=tr("YouTube Short: vertical, under a minute"))
+    au.add_argument("--redacteur", choices=["claude", "ollama"], default="claude", help=tr("who writes the script"))
+    au.add_argument("--moteur", choices=["chatgpt", "comfyui"],
+                    help=tr("illustrations (default: the one from the Settings)"))
+    au.add_argument("--sans", default="", help=tr("steps to skip, e.g. illustrations,video"))
+    au.add_argument("-o", "--sortie",
+                    help=tr("JSON project to create (default: Documents\\Whiteboard Studio\\date-title)"))
 
-    cf = sous.add_parser("comfyui", help="installer ou vérifier ComfyUI (illustrations en local)")
+    cf = sous.add_parser("comfyui", help=tr("install or check ComfyUI (local illustrations)"), parents=[commun])
     cf.add_argument("action", choices=["installer", "verifier", "essai"])
-    cf.add_argument("--dossier", help="installer : ComfyUI existant, ou dossier où l'installer")
-    cf.add_argument("--modeles", help="installer : liste séparée par des virgules (z-image-turbo,flux2-klein-4b,"
-                                      "ltx-2.5) ; sans cette option, les questions sont posées")
-    cf.add_argument("--jeton", default="", help="jeton Hugging Face (modèles à accès restreint, ex. LTX-2.5)")
-    cf.add_argument("--par-defaut", action="store_true", help="installer : ComfyUI devient le moteur par défaut")
+    cf.add_argument("--dossier", help=tr("installer: an existing ComfyUI, or the folder where it will be installed"))
+    cf.add_argument("--modeles", help=tr("installer: comma-separated list (z-image-turbo,flux2-klein-4b,ltx-2.5); "
+                                        "without this option, the questions are asked"))
+    cf.add_argument("--jeton", default="", help=tr("Hugging Face token (restricted-access models, e.g. LTX-2.5)"))
+    cf.add_argument("--par-defaut", action="store_true",
+                    help=tr("installer: ComfyUI becomes the default engine"))
 
-    vi = sous.add_parser("verifier-ia", help="vérifier Claude Code et Codex (installés, connectés)")
+    vi = sous.add_parser("verifier-ia", help=tr("check Claude Code and Codex (installed, logged in)"),
+                         parents=[commun])
     vi.add_argument("--outil", choices=["claude", "codex", "tous"], default="tous")
-    vi.add_argument("--sans-essai", action="store_true", help="Claude : ne pas envoyer de question de test")
+    vi.add_argument("--sans-essai", action="store_true", help=tr("Claude: do not send a test question"))
 
-    mi = sous.add_parser("miniature", help="fabriquer la miniature YouTube (PNG) d'un projet")
+    mi = sous.add_parser("miniature", help=tr("make a project's YouTube thumbnail (PNG)"), parents=[commun])
     mi.add_argument("projet")
-    mi.add_argument("-o", "--sortie", help="fichier PNG (par défaut : nom-du-projet_miniature.png)")
-    mi.add_argument("--scene", type=int, help="numéro de la scène à utiliser (défaut : la plus parlante)")
-    mi.add_argument("--texte", default="", help="texte de la miniature (défaut : celui de l'IA, sinon le titre)")
+    mi.add_argument("-o", "--sortie", help=tr("PNG file (default: project-name_thumbnail.png)"))
+    mi.add_argument("--scene", type=int, help=tr("number of the scene to use (default: the most telling one)"))
+    mi.add_argument("--texte", default="", help=tr("thumbnail text (default: the AI's, otherwise the title)"))
 
-    pu = sous.add_parser("publication", help="afficher la fiche de publication (titres, description, hashtags…)")
+    pu = sous.add_parser("publication", help=tr("display the publication sheet (titles, description, hashtags…)"),
+                         parents=[commun])
     pu.add_argument("projet")
-    pu.add_argument("-o", "--sortie", help="fichier texte (sinon : affichée)")
+    pu.add_argument("-o", "--sortie", help=tr("text file (otherwise: displayed)"))
 
-    sh = sous.add_parser("short", help="passer un projet en Short : vertical, rythme nerveux, sous-titres")
+    sh = sous.add_parser("short", help=tr("turn a project into a Short: vertical, brisk pacing, subtitles"),
+                         parents=[commun])
     sh.add_argument("projet")
-    sh.add_argument("-o", "--sortie", help="projet JSON à créer (défaut : nom-du-projet_short.json)")
+    sh.add_argument("-o", "--sortie",
+                    help=tr("JSON project to create (default: project-name_short.json)"))
     sh.add_argument("--sous-titres", choices=["", "simple", "karaoke"], default="karaoke")
 
     args = ap.parse_args(argv)
+    if getattr(args, "lang", None):
+        definir_langue(args.lang)       # déjà appliquée plus haut, sauf option abrégée (« --la es ») : la valeur retenue fait foi
 
     if args.commande is None:
         from .gui import lancer
@@ -164,8 +202,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.commande == "demo":
         from .demo import creer_demo
         chemin = creer_demo(args.dossier)
-        print(f"Projet de démonstration créé : {chemin}")
-        print(f"Pour fabriquer la vidéo : python -m whiteboard rendu \"{chemin}\"")
+        print(tr("Demonstration project created: {path}", path=chemin))
+        print(tr('To render the video: python -m whiteboard rendu "{path}"', path=chemin))
         return 0
 
     if args.commande == "plan":
@@ -173,7 +211,7 @@ def main(argv: list[str] | None = None) -> int:
         p = Projet(scenes=depuis_plan_texte(source.read_text(encoding="utf-8")))
         sortie = Path(args.sortie) if args.sortie else source.with_suffix(".json")
         p.enregistrer(sortie)
-        print(f"{len(p.scenes)} scène(s) → {sortie}")
+        print(tr_n("{n} scene → {output}", "{n} scenes → {output}", len(p.scenes), n=len(p.scenes), output=sortie))
         return 0
 
     if args.commande == "prompt":
@@ -183,7 +221,8 @@ def main(argv: list[str] | None = None) -> int:
                                    short=args.short)
         if args.sortie:
             Path(args.sortie).write_text(prompt, encoding="utf-8")
-            print(f"Prompt écrit dans {args.sortie} ({len(prompt)} caractères).")
+            print(tr_n("Prompt written to {output} ({n} character).", "Prompt written to {output} ({n} characters).",
+                       len(prompt), n=len(prompt), output=args.sortie))
         else:
             sys.stdout.reconfigure(encoding="utf-8")
             print(prompt)
@@ -198,7 +237,7 @@ def main(argv: list[str] | None = None) -> int:
         p.enregistrer(sortie)
         for r in remarques:
             print("  •", r)
-        print(f"{len(p.scenes)} scène(s) → {sortie}")
+        print(tr_n("{n} scene → {output}", "{n} scenes → {output}", len(p.scenes), n=len(p.scenes), output=sortie))
         return 0
 
     if args.commande in ("narrations", "voix"):
@@ -206,17 +245,18 @@ def main(argv: list[str] | None = None) -> int:
         p = Projet.charger(args.projet)
         if args.commande == "narrations":
             n = exporter_narrations(p, args.dossier)
-            print(f"{n} narration(s) écrite(s) dans {args.dossier}")
+            print(tr_n("{n} narration written to {folder}", "{n} narrations written to {folder}", n, n=n,
+                       folder=args.dossier))
         else:
             trouves = associer_voix(p, args.dossier)
             p.enregistrer(args.projet)
             for num, nom in trouves:
-                print(f"  scène {num} ← {nom}")
-            print(f"{len(trouves)} voix off rattachée(s) ; projet enregistré.")
+                print(tr("  scene {number} ← {name}", number=num, name=nom))
+            print(tr_n("{n} voice-over attached; project saved.", "{n} voice-overs attached; project saved.",
+                       len(trouves), n=len(trouves)))
         return 0
 
     if args.commande == "ollama":
-        from .config import Reglages
         from .ia import construire_prompt, projet_depuis_ia
         from .ollama import generer
         r = Reglages.charger()
@@ -225,18 +265,18 @@ def main(argv: list[str] | None = None) -> int:
         texte = Path(args.texte).read_text(encoding="utf-8", errors="replace")
         duree = 0.75 if args.short and args.duree == 3 else args.duree
         reponse = generer(construire_prompt(texte, duree, args.ton, short=args.short), r,
-                          lambda t, st: _barre(min(0.99, len(t) / 6000), f"{st.caracteres} caractères"))
+                          lambda t, st: _barre(min(0.99, len(t) / 6000),
+                                               tr_n("{n} character", "{n} characters", st.caracteres, n=st.caracteres)))
         p, remarques = projet_depuis_ia(reponse, short=args.short)
         sortie = Path(args.sortie) if args.sortie else Path(args.texte).with_suffix(".json")
         p.enregistrer(sortie)
         print()
         for rq in remarques:
             print("  •", rq)
-        print(f"{len(p.scenes)} scène(s) → {sortie}")
+        print(tr_n("{n} scene → {output}", "{n} scenes → {output}", len(p.scenes), n=len(p.scenes), output=sortie))
         return 0
 
     if args.commande == "claude":
-        from .config import Reglages
         from .forfait import ErreurForfait, generer_claude
         from .ia import construire_prompt, projet_depuis_ia
         r = Reglages.charger()
@@ -246,7 +286,7 @@ def main(argv: list[str] | None = None) -> int:
         duree = 0.75 if args.short and args.duree == 3 else args.duree
         try:
             reponse = generer_claude(construire_prompt(texte, duree, args.ton, short=args.short), r,
-                                     lambda s: _barre(min(0.99, s / 180), f"Claude rédige… {int(s)} s"))
+                                     lambda s: _barre(min(0.99, s / 180), tr("Claude is writing… {n} s", n=int(s))))
         except ErreurForfait as e:
             print(f"\n{e}")
             return 2
@@ -256,12 +296,11 @@ def main(argv: list[str] | None = None) -> int:
         print()
         for rq in remarques:
             print("  •", rq)
-        print(f"{len(p.scenes)} scène(s) → {sortie}")
+        print(tr_n("{n} scene → {output}", "{n} scenes → {output}", len(p.scenes), n=len(p.scenes), output=sortie))
         return 0
 
     if args.commande == "dessiner":
         from . import illustrations as I
-        from .config import Reglages
         from . import comfyui
         from .forfait import Demande, generer_illustrations
         sys.stdout.reconfigure(encoding="utf-8")
@@ -278,14 +317,14 @@ def main(argv: list[str] | None = None) -> int:
             demandes = [d for d in demandes if I.manque_image(p, d, dossier)]
         p.enregistrer(chemin)  # les clés attribuées sont conservées
         if not demandes:
-            print("Aucune scène à illustrer (déjà faites ? utilisez --toutes ou --scenes 2,4,…).")
+            print(tr("No scene to illustrate (already done? use --toutes or --scenes 2,4,…)."))
             return 0
         moteur = args.moteur or r.moteur_images
         if moteur == "comfyui":
             a_faire = comfyui.plan_prompts(p, demandes, r.comfyui_style)
             generer = comfyui.generer_illustrations
         else:
-            a_faire = [Demande(d.cle, f"scène {d.index + 1}", I.prompt_image(p, d, r.style_illustrations))
+            a_faire = [Demande(d.cle, tr("scene {n}", n=d.index + 1), I.prompt_image(p, d, r.style_illustrations))
                        for d in demandes]
             generer = generer_illustrations
         images, problemes = generer(a_faire, dossier, r, lambda m: print(f"\r{m:<70}", end=""))
@@ -294,15 +333,15 @@ def main(argv: list[str] | None = None) -> int:
             res = I.charger(p, images, dossier)
             p.enregistrer(chemin)
             for i, f in sorted(res.associees):
-                print(f"  scène {i + 1} ← {Path(f).name}")
+                print(tr("  scene {number} ← {name}", number=i + 1, name=Path(f).name))
         for pb in problemes:
             print("  •", pb)
-        print(f"{len(images)} illustration(s) sur {len(demandes)} ; projet enregistré.")
+        print(tr_n("{n} illustration of {total}; project saved.", "{n} illustrations of {total}; project saved.",
+                   len(images), n=len(images), total=len(demandes)))
         return 0 if images or not problemes else 2
 
     if args.commande == "auto":
         from . import automatique
-        from .config import Reglages
         sys.stdout.reconfigure(encoding="utf-8")
         sans = {e.strip() for e in args.sans.split(",") if e.strip()}
         texte = Path(args.texte).read_text(encoding="utf-8", errors="replace")
@@ -311,14 +350,13 @@ def main(argv: list[str] | None = None) -> int:
             texte, Reglages.charger(), duree=duree, ton=args.ton, short=args.short, redacteur=args.redacteur,
             moteur=args.moteur, etapes=tuple(e for e in automatique.ETAPES if e not in sans), sortie=args.sortie,
             afficher=lambda m: (sys.stdout.write(m), sys.stdout.flush()))
-        print("\nBilan :")
+        print(tr("\nSummary:"))
         for ligne in bilan.lignes:
             print("  " + ligne)
         return 0 if bilan.ok else 2
 
     if args.commande == "comfyui":
         from . import comfyui
-        from .config import Reglages
         from .forfait import Demande, ErreurForfait
         sys.stdout.reconfigure(encoding="utf-8")
         r = Reglages.charger()
@@ -338,17 +376,16 @@ def main(argv: list[str] | None = None) -> int:
         sortie = comfyui.JOURNAL.parent / "essai_comfyui"
         prompt = comfyui.prompt_final("A friendly lighthouse on a small rocky island, a seagull flying nearby",
                                       r.comfyui_style)
-        images, problemes = comfyui.generer_illustrations([Demande("essai", "essai", prompt)], sortie, r,
+        images, problemes = comfyui.generer_illustrations([Demande("essai", tr("test"), prompt)], sortie, r,
                                                           lambda m: print(f"\r{m:<70}", end=""))
         print()
         for pb in problemes:
             print("  •", pb)
         if images:
-            print(f"Image d'essai : {images[0]}")
+            print(tr("Test image: {path}", path=images[0]))
         return 0 if images else 20
 
     if args.commande == "verifier-ia":
-        from .config import Reglages
         from .forfait import ErreurForfait, trouver, verifier_claude, verifier_codex
         sys.stdout.reconfigure(encoding="utf-8")
         r = Reglages.charger()
@@ -357,22 +394,21 @@ def main(argv: list[str] | None = None) -> int:
         for outil in outils:
             commande = r.claude_commande if outil == "claude" else r.codex_commande
             if not trouver(outil, commande):
-                print(f"[absent]   {outil} : non installé.")
+                print(tr("[missing]  {tool}: not installed.", tool=outil))
                 code = max(code, 10)
                 continue
             try:
                 if outil == "claude":
-                    print("[ok]       " + verifier_claude(r, essai=not args.sans_essai))
+                    print(tr("[ok]       {result}", result=verifier_claude(r, essai=not args.sans_essai)))
                 else:
-                    print("[ok]       " + verifier_codex(r))
+                    print(tr("[ok]       {result}", result=verifier_codex(r)))
             except ErreurForfait as e:
-                print(f"[a faire]  {outil} : {e}")
+                print(tr("[to do]    {tool}: {error}", tool=outil, error=e))
                 code = max(code, 20)
         return code
 
     if args.commande == "tts":
         from . import tts
-        from .config import Reglages
         chemin = Path(args.projet)
         p = Projet.charger(chemin)
         dossier = chemin.parent / f"{chemin.stem}_voix"
@@ -386,7 +422,7 @@ def main(argv: list[str] | None = None) -> int:
 
         def afficher(msg):
             if msg.get("etat") == "fait":
-                print(f"  scène {msg['cle'] + 1} : {msg['duree']} s")
+                print(tr("  scene {number}: {duration} s", number=msg["cle"] + 1, duration=msg["duree"]))
             elif msg.get("message"):
                 print(msg["message"])
 
@@ -394,7 +430,8 @@ def main(argv: list[str] | None = None) -> int:
             sc = p.scenes[f["cle"]]
             sc.audio, sc.caler_sur_audio, sc.audio_empreinte = f["fichier"], True, empreintes[f["cle"]]
         p.enregistrer(chemin)
-        print(f"{len(phrases)} voix off générée(s) dans {dossier} ; projet enregistré.")
+        print(tr_n("{n} voice-over generated in {folder}; project saved.",
+                   "{n} voice-overs generated in {folder}; project saved.", len(phrases), n=len(phrases), folder=dossier))
         return 0
 
     if args.commande in ("illustrations", "images"):
@@ -407,7 +444,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 indices = [i for i, s in enumerate(p.scenes) if I.illustrable(s) and I.coche_par_defaut(s)]
             if not indices:
-                print("Aucune scène à illustrer : utilisez --scenes 2,4,…")
+                print(tr("No scene to illustrate: use --scenes 2,4,…"))
                 return 1
             textes = I.prompts(p, I.preparer(p, indices))
             p.enregistrer(chemin)
@@ -415,7 +452,9 @@ def main(argv: list[str] | None = None) -> int:
             contenu = sortie.join(f"LOT {k + 1}\n\n{t}" for k, t in enumerate(textes))
             if args.sortie:
                 Path(args.sortie).write_text(contenu, encoding="utf-8")
-                print(f"{len(indices)} image(s), {len(textes)} lot(s) → {args.sortie}")
+                lots = tr_n("{total} batch", "{total} batches", len(textes), total=len(textes))
+                print(tr_n("{n} image, {batches} → {output}", "{n} images, {batches} → {output}", len(indices),
+                           n=len(indices), batches=lots, output=args.sortie))
             else:
                 sys.stdout.reconfigure(encoding="utf-8")
                 print(contenu)
@@ -423,10 +462,11 @@ def main(argv: list[str] | None = None) -> int:
         res = I.charger(p, args.fichiers, chemin.parent / f"{chemin.stem}_illustrations")
         p.enregistrer(chemin)
         for i, f in sorted(res.associees):
-            print(f"  scène {i + 1} ← {Path(f).name}")
+            print(tr("  scene {number} ← {name}", number=i + 1, name=Path(f).name))
         for r in res.remarques:
             print("  •", r)
-        print(f"{len(res.associees)} illustration(s) rattachée(s) ; projet enregistré.")
+        print(tr_n("{n} illustration attached; project saved.", "{n} illustrations attached; project saved.",
+                   len(res.associees), n=len(res.associees)))
         return 0
 
     if args.commande == "miniature":
@@ -434,12 +474,12 @@ def main(argv: list[str] | None = None) -> int:
         chemin = Path(args.projet)
         p = Projet.charger(chemin)
         if not p.scenes:
-            print("Le projet ne contient aucune scène.")
+            print(tr("The project contains no scene."))
             return 1
         scene = p.scenes[args.scene - 1] if args.scene else P.scene_miniature(p)
         sortie = args.sortie or str(chemin.with_name(chemin.stem + "_miniature.png"))
         P.exporter_miniature(p, scene, sortie, args.texte)
-        print(f"Miniature créée : {sortie}")
+        print(tr("Thumbnail created: {path}", path=sortie))
         return 0
 
     if args.commande == "publication":
@@ -448,7 +488,7 @@ def main(argv: list[str] | None = None) -> int:
         fiche = texte_publication(p)
         if args.sortie:
             Path(args.sortie).write_text(fiche, encoding="utf-8")
-            print(f"Fiche écrite dans {args.sortie}")
+            print(tr("Sheet written to {output}", output=args.sortie))
         else:
             sys.stdout.reconfigure(encoding="utf-8")
             print(fiche)
@@ -461,8 +501,8 @@ def main(argv: list[str] | None = None) -> int:
         p.sous_titres = args.sous_titres
         sortie = Path(args.sortie) if args.sortie else chemin.with_name(chemin.stem + "_short.json")
         p.enregistrer(sortie)
-        print(f"Projet Short ({p.largeur} × {p.hauteur}, rythme « short », sous-titres « {p.sous_titres or 'aucun'} ») "
-              f"→ {sortie}")
+        print(tr("Short project ({width} × {height}, “short” pacing, subtitles “{subtitles}”) → {output}",
+                 width=p.largeur, height=p.hauteur, subtitles=p.sous_titres or tr("none"), output=sortie))
         return 0
 
     from .rendu import exporter
@@ -475,10 +515,10 @@ def main(argv: list[str] | None = None) -> int:
     debut = time.time()
     exporter(p, sortie, _barre, echelle=0.5 if args.apercu else 1.0, indices=indices,
              fichiers_annexes=False if args.sans_annexes else None)
-    print(f"\nVidéo créée : {sortie}  ({time.time() - debut:.0f} s)")
+    print(tr("\nVideo created: {output}  ({seconds} s)", output=sortie, seconds=f"{time.time() - debut:.0f}"))
     if args.miniature and p.scenes:
         from . import publication as P
         png = str(Path(sortie).with_name(Path(sortie).stem + "_miniature.png"))
         P.exporter_miniature(p, P.scene_miniature(p), png)
-        print(f"Miniature créée : {png}")
+        print(tr("Thumbnail created: {path}", path=png))
     return 0
