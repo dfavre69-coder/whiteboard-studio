@@ -636,14 +636,23 @@ def modele_graphique(fab, sc: Scene):
     return elements
 
 
-PROPORTION = re.compile(r"(\d+)\s*(?:(?:personnes?|personas?|people)\s+)?(sur|out of|de|en|/)\s*(\d+)")
+PROPORTION = re.compile(r"(\d+)\s*(?:(?:personnes?|personas?|people)\s+)?(sur|out of|of|de cada|de|en|/)\s*(\d+)")
+# Séparateurs qui sont des mots ordinaires dans la langue (« Étape 3 de 2024 ») : pour eux, x doit être inférieur
+# ou égal à y et y rester un effectif plausible (100 au plus) ; « sur » et « / », eux, sont sans ambiguïté.
+SEP_ORDINAIRES = frozenset({"of", "de cada", "de", "en"})
 
 
 def analyser_proportion(titre: str, texte: str) -> tuple[int, int] | None:
-    """« x sur y » (français), « x out of y » (anglais), « x de y » / « x en y » (espagnol) ou « x/y », quelle que
-    soit la langue ; (x, y), ou None — un pourcentage (« 30 % ») n'est pas une proportion."""
+    """« x sur y » (français), « x out of y » / « x of y » (anglais), « x de y » / « x de cada y » / « x en y »
+    (espagnol) ou « x/y », quelle que soit la langue ; (x, y), ou None — un pourcentage (« 30 % ») n'est pas une
+    proportion, ni une date ou un numéro (« Étape 3 de 2024 » : x > y, ou y au-delà de 100)."""
     m = PROPORTION.search(f"{titre} {texte}")
-    return (int(m.group(1)), int(m.group(3))) if m else None
+    if not m:
+        return None
+    x, y = int(m.group(1)), int(m.group(3))
+    if m.group(2) in SEP_ORDINAIRES and not x <= y <= 100:
+        return None
+    return (x, y)
 
 
 def _silhouette(cx, cy, s, couleur, ep) -> list[Chemin]:

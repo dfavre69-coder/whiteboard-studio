@@ -48,7 +48,7 @@ General layouts:
 - "fin": last scene. titre = a thank-you message, texte = "" (the software adds “ Subscribe / Like / Comment ”).
 
 Layouts with data — only with numbers present in the source text:
-- "chiffre": a highlighted number. titre = the number alone (8 characters max, e.g. “ 87 % ”, “ x3 ”), texte = what it represents, image = a visual.
+- "chiffre": a highlighted number. titre = the number alone (8 characters max, e.g. “87%”, “x3”), texte = what it represents, image = a visual.
 - "graphique": compare 2 to 6 numerical values (trend, ranking). titre = title, texte = one line per bar in the format “ Label: value ” (e.g. “ 2020: 45 % ”). The software draws the bars at the right height.
 - "proportion": a share of a whole. titre = “ x out of y ” (e.g. “ 1 out of 4 ”) or a percentage, texte = what it represents. The software draws y silhouettes, x of them colored.
 - "chronologie": 2 to 6 dates. titre = title, texte = one line per date in the format “ [visual] Date: short event ”.

@@ -71,7 +71,7 @@ def test_construire_prompt_langue(code):
     assert ia.PHRASES_DUREE[code].replace("{DUREE}", "3") in prompt
     assert re.search(r"\b20 (?:scènes|scenes|escenas)\b", prompt)                  # 3 min / 9 s par scène
     virgule = ia.construire_prompt("Texte.", 2.5, "", False, langue=code)
-    assert ("2,5" in virgule) == (code == "fr") and ("2.5" in virgule) == (code != "fr")   # virgule décimale en français
+    assert ("2,5" in virgule) == (code != "en") and ("2.5" in virgule) == (code == "en")   # virgule décimale en français et en espagnol
     # Short : la section propre à la langue, insérée avant la liste des cliparts, la durée en secondes
     court = ia.construire_prompt("Texte.", 0.75, "", True, langue=code)
     assert not _placeholders(court)

@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from whiteboard import comfyui as C
-from whiteboard import config, i18n, tts
+from whiteboard import config, i18n, ia, modeles, tts
 from whiteboard import illustrations as I
 from whiteboard.cli import main
 from whiteboard.config import Reglages
@@ -289,3 +289,35 @@ def test_style_et_modeles_illustration_traduits():
         assert not set(textes) & set(CARACTERES_FRANCAIS_SEULS if code == "en" else "àâçèêëîïôùûœ"), code
     assert [i18n.tr(I.LIBELLES_MODELES[k], "es") for k in I.LIBELLES_MODELES] == [
         "imagen y texto", "título de capítulo", "lista con viñetas", "cifra clave"]
+
+
+# --- Revue M3 : proportion (« de », « en », « of » sont des mots ordinaires) ----------------------------
+@pytest.mark.parametrize("titre,attendu", [
+    ("Étape 3 de 2024", None),         # une date : pas une proportion, le chemin par défaut s'applique
+    ("5 de 2", None), ("2024 en 3", None), ("50 of 1000", None),
+    ("3 of 10", (3, 10)), ("3 de cada 10", (3, 10)), ("3 de 10", (3, 10)), ("3 en 10", (3, 10)),
+    ("3 out of 10", (3, 10)), ("3 sur 10", (3, 10)), ("3/10", (3, 10)), ("1 sur 4", (1, 4)),
+    ("5 sur 2", (5, 2)), ("5/2", (5, 2)),          # « sur » et « / » sont sans ambiguïté : inchangés
+    ("3 personnes sur 10", (3, 10)), ("30 %", None),
+])
+def test_proportion_separateurs_ordinaires(titre, attendu):
+    assert modeles.analyser_proportion(titre, "") == attendu
+
+
+# --- Revue M3 : virgule décimale espagnole, cosmétique ---------------------------------------------------
+def test_prompt_es_virgule_decimale():
+    assert ia.SEPARATEUR_DECIMAL == {"fr": ",", "en": ".", "es": ","}
+    prompt = ia.construire_prompt("Un texto.", 2.5, "", False, langue="es")
+    assert "alrededor de 2,5 minuto(s)" in prompt and "2.5" not in prompt
+    assert "about 2.5 minute(s)" in ia.construire_prompt("A text.", 2.5, "", False, langue="en")
+    assert "environ 2,5 minute(s)" in ia.construire_prompt("Un texte.", 2.5, "", False, langue="fr")
+
+
+def test_cosmetique_prompt_anglais_et_contenus_es():
+    ressources = Path(ia.__file__).resolve().parent / "assets"
+    en = (ressources / "prompt_video.en.md").read_text(encoding="utf-8")
+    assert "“87%”" in en and "“ 87 % ”" not in en
+    es = i18n.catalogue("es")
+    assert es["nature and weather"] == "naturaleza y meteorología"
+    assert any(v.endswith("Conservar la diversión") for v in es.values())
+    assert not any(v.endswith("Conservar las ganas") for v in es.values())
