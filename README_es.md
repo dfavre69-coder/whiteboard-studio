@@ -110,7 +110,7 @@ En el **Asistente IA**, pegue su texto y haga clic en **▶ Automatizar todo**: 
 
 Un proyecto que nunca se ha guardado se almacena aparte en `Documents\Whiteboard Studio\<fecha>-<título>\`. El progreso se muestra en la parte inferior de la ventana principal; **Cancelar** detiene la operación al terminar la etapa en curso. Una etapa imposible (voz en off sin configurar, ComfyUI ausente…) se salta y se señala en el resumen final, que propone abrir el vídeo. Las mismas casillas sirven para el botón **Crear las escenas** cuando usted mismo pega la respuesta de una IA.
 
-En la línea de comandos: `.venv\Scripts\python -m whiteboard auto article.txt` (opciones `--short`, `--duration`, `--redacteur ollama` para que Ollama escriba el guion, `--engine comfyui`, `--skip illustrations,video`).
+En la línea de comandos: `.venv\Scripts\python -m whiteboard auto article.txt` (opciones `--short`, `--duration`, `--writer ollama` para que Ollama escriba el guion, `--engine comfyui`, `--skip illustrations,video`).
 
 ### Shorts que frenan el pulgar
 
@@ -303,9 +303,9 @@ Práctico para automatizar la producción. Los subcomandos y las opciones tienen
 - subcomandos: `render` (`rendu`), `outline` (`plan`), `import` (`ia`), `voice` (`voix`), `draw` (`dessiner`), `check-ai` (`verifier-ia`), `thumbnail` (`miniature`), `publish` (`publication`); `comfyui` conserva el mismo nombre, con las acciones `install`, `check`, `try` (`installer`, `verifier`, `essai`); los demás tienen el mismo nombre en ambos idiomas (`demo`, `prompt`, `narrations`, `ollama`, `claude`, `tts`, `illustrations`, `images`, `auto`, `short`);
 - opciones: `--output` (`--sortie`), `--duration` (`--duree`), `--preview` (`--apercu`), `--no-extras` (`--sans-annexes`), `--thumbnail` (`--miniature`), `--tone` (`--ton`), `--model` (`--modele`), `--all` (`--toutes`), `--engine` (`--moteur`), `--skip` (`--sans`), `--token` (`--jeton`), `--as-default` (`--par-defaut`), `--no-test` (`--sans-essai`), `--tool` (`--outil`), `--subtitles` (`--sous-titres`), `--dir` (`--dossier`).
 
-Las demás opciones se escriben igual en ambos idiomas (`--short`, `--scenes`, `--scene`, `--base`), salvo `--redacteur`, `--modeles` y `--texte`, que solo existen con su nombre francés.
+Las demás opciones se escriben igual en ambos idiomas (`--short`, `--scenes`, `--scene`, `--base`), así como `--writer` (`--redacteur`), `--models` (`--modeles`) y `--text` (`--texte`), que existen con nombre inglés y francés. Escriba los nombres de las opciones completos: las abreviaturas no son compatibles.
 
-`--lang en|fr|es` fija el idioma de la interfaz (ayuda y mensajes incluidos) y el de los proyectos creados durante la ejecución. Todos los subcomandos lo aceptan, y también `python -m whiteboard` por sí solo para abrir la interfaz.
+`--lang en|fr|es` fija el idioma de la interfaz (ayuda y mensajes incluidos) y el de los proyectos creados durante la ejecución. Todos los subcomandos lo aceptan, y también `python -m whiteboard` por sí solo: `python -m whiteboard --lang es` abre la interfaz en español.
 
 ```bash
 # Construir el vídeo de un proyecto
@@ -336,7 +336,7 @@ Las demás opciones se escriben igual en ambos idiomas (`--short`, `--scenes`, `
 
 # ComfyUI en local
 .venv\Scripts\python -m whiteboard comfyui install                  # ComfyUI y sus modelos (preguntas)
-.venv\Scripts\python -m whiteboard comfyui install --modeles z-image-turbo,ltx-2.5 --token hf_xxx   # modelos que se descargarán
+.venv\Scripts\python -m whiteboard comfyui install --models z-image-turbo,ltx-2.5 --token hf_xxx   # modelos que se descargarán
 .venv\Scripts\python -m whiteboard comfyui check                    # carpeta, modelos presentes
 .venv\Scripts\python -m whiteboard comfyui try                      # una imagen de prueba
 .venv\Scripts\python -m whiteboard draw my-project.json --engine comfyui
@@ -352,7 +352,7 @@ Las demás opciones se escriben igual en ambos idiomas (`--short`, `--scenes`, `
 # Shorts y publicación
 .venv\Scripts\python -m whiteboard short my-project.json                 # copia del proyecto en Short (vertical, ritmo, cortes, karaoke)
 .venv\Scripts\python -m whiteboard render my-project.json --thumbnail    # vídeo + .srt + ficha de publicación + miniatura
-.venv\Scripts\python -m whiteboard thumbnail my-project.json --texte "3 errores" --scene 2   # texto de la miniatura
+.venv\Scripts\python -m whiteboard thumbnail my-project.json --text "3 errores" --scene 2   # texto de la miniatura
 .venv\Scripts\python -m whiteboard publish my-project.json
 
 # Crear el proyecto de demostración
