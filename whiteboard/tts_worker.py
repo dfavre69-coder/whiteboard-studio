@@ -25,9 +25,14 @@ import traceback
 from pathlib import Path
 
 # Script lancé seul, par l'interpréteur d'un autre environnement Python : aucun import relatif n'est possible.
-sys.path.insert(0, str(Path(__file__).parent))
-
-import i18n  # noqa: E402  (après le sys.path)
+# Le dossier du paquet n'est ajouté au chemin que le temps d'importer i18n : il est retiré aussitôt, pour que
+# whiteboard/config.py, whiteboard/video.py… n'ombragent pas les imports de premier niveau de l'environnement Qwen.
+_chemin_paquet = str(Path(__file__).parent)
+sys.path.insert(0, _chemin_paquet)
+try:
+    import i18n  # noqa: E402  (après le sys.path)
+finally:
+    del sys.path[0]
 
 _MODELE = {"cle": None, "tts": None}
 _INVITE = {"cle": None, "invite": None}

@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Callable
 
 from .config import Reglages
-from .i18n import tr, tr_n
+from .i18n import langue_courante, tr, tr_n
 from .projet import Projet
 
 ETAPES = ("illustrations", "voix", "video")
@@ -81,8 +81,10 @@ class Bilan:
 def tout_faire(texte: str, reglages: Reglages, *, duree: float = 3, ton: str = "", short: bool = False,
                redacteur: str = "claude", moteur: str | None = None, etapes: tuple[str, ...] = ETAPES,
                racine: str | Path | None = None, sortie: str | Path | None = None,
-               afficher: Callable[[str], None] = print) -> Bilan:
-    """Toute la chaîne, en ligne de commande. `sortie` : chemin du projet JSON (sinon dossier automatique)."""
+               afficher: Callable[[str], None] = print, base: Projet | None = None) -> Bilan:
+    """Toute la chaîne, en ligne de commande. `sortie` : chemin du projet JSON (sinon dossier automatique).
+    `base` : projet dont on reprend les réglages et la langue (sinon projet neuf, dans la langue de l'interface) :
+    c'est la langue du prompt et du projet créé."""
     from . import comfyui, forfait
     from . import illustrations as I
     from .ia import construire_prompt, projet_depuis_ia
@@ -91,7 +93,7 @@ def tout_faire(texte: str, reglages: Reglages, *, duree: float = 3, ton: str = "
     debut = time.time()
 
     # 1. Scénario
-    prompt = construire_prompt(texte, duree, ton, short=short)
+    prompt = construire_prompt(texte, duree, ton, short=short, langue=base.langue if base is not None else langue_courante())
     afficher(tr("1. Script written by {author}…", author="Claude" if redacteur == "claude" else "Ollama"))
     try:
         if redacteur == "claude":
@@ -101,7 +103,7 @@ def tout_faire(texte: str, reglages: Reglages, *, duree: float = 3, ton: str = "
             from .ollama import generer
             reponse = generer(prompt, reglages, lambda t, st: afficher(
                 tr_n("\r   {n} character   ", "\r   {n} characters   ", st.caracteres, n=st.caracteres)))
-        projet, remarques = projet_depuis_ia(reponse, short=short)
+        projet, remarques = projet_depuis_ia(reponse, base, short=short)
     except Exception as e:  # noqa: BLE001 — sans scénario, rien d'autre n'est possible
         bilan.ok = False
         bilan.note(tr("Script: failure ({error}).", error=e))
@@ -122,7 +124,7 @@ def tout_faire(texte: str, reglages: Reglages, *, duree: float = 3, ton: str = "
         if not indices:
             bilan.note(tr("Illustrations: no scene to illustrate."))
         else:
-            afficher(tr("2. Illustrations ({engine})…\n", engine=comfyui.LIBELLES_MOTEURS.get(moteur, moteur)))
+            afficher(tr("2. Illustrations ({engine})…\n", engine=tr(comfyui.LIBELLES_MOTEURS.get(moteur, moteur))))
             demandes = I.preparer(projet, indices)
             dossier = chemin.parent / f"{chemin.stem}_illustrations"
             if moteur == "comfyui":
@@ -148,13 +150,13 @@ def tout_faire(texte: str, reglages: Reglages, *, duree: float = 3, ton: str = "
             tts.verifier_reglages(reglages)
             dossier = chemin.parent / f"{chemin.stem}_voix"
             largeur = max(2, len(str(len(projet.scenes))))
-            empreintes = {i: tts.empreinte(s.narration, reglages) for i, s in enumerate(projet.scenes)
+            empreintes = {i: tts.empreinte(s.narration, reglages, projet) for i, s in enumerate(projet.scenes)
                           if s.narration.strip()}
             phrases = [tts.Phrase(projet.scenes[i].narration.strip(), str(dossier / f"{i + 1:0{largeur}d}.wav"), i)
                        for i in empreintes]
             faits = tts.generer(phrases, reglages, lambda m: m.get("etat") == "fait" and afficher(
                 tr("\r   scene {n}: {duration} s      ", n=m['cle'] + 1, duration=m['duree'])),
-                persistant=False)
+                persistant=False, projet=projet)
             for f in faits:
                 sc = projet.scenes[f["cle"]]
                 sc.audio, sc.caler_sur_audio, sc.audio_empreinte = f["fichier"], True, empreintes[f["cle"]]

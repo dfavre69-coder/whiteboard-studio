@@ -28,7 +28,7 @@ AIDES = {
                "target length in minutes (default 3)", "target audience and tone",
                "YouTube Short: vertical, under a minute", "file where the prompt is written (otherwise: displayed)"),
     "ia": ("create a project from an AI's answer", "file containing the AI's answer", "JSON project to create",
-           "project whose settings are reused (format, hand, music…)", "Short format (1080 × 1920, fast pacing)"),
+           "project whose settings are reused (format, hand, music…)", "Short format (1080 × 1920, fast-paced)"),
     "narrations": ("export the voice-over texts (01.txt, 02.txt…)",),
     "voix": ("attach a folder's audio files to the scenes",),
     "ollama": ("have the project written by a local Ollama model", "source text file", "JSON project to create",
@@ -58,7 +58,7 @@ AIDES = {
                   "thumbnail text (default: the AI's, otherwise the title)"),
     "publication": ("display the publication sheet (titles, description, hashtags…)",
                     "text file (otherwise: displayed)"),
-    "short": ("turn a project into a Short: vertical, brisk pacing, subtitles",
+    "short": ("turn a project into a Short: vertical, fast-paced, subtitles",
              "JSON project to create (default: project-name_short.json)"),
 }
 

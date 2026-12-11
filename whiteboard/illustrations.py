@@ -29,17 +29,16 @@ from .projet import Projet, Scene
 
 TAILLE_LOT = 10
 FICHIER_PROMPT = Path(__file__).parent / "assets" / "prompt_illustrations.md"
-LIBELLES_MODELES = {"libre": "image et texte", "titre": "titre de chapitre", "liste": "liste à puces",
-                    "chiffre": "chiffre clé"}
-# Les mêmes, clés anglaises, pour le prompt des illustrations (traduites) ; LIBELLES_MODELES reste tel quel :
-# la fenêtre Illustrations (gui.py) en affiche les valeurs.
-LIBELLES_MODELES_PROMPT = {"libre": "image and text", "titre": "chapter title", "liste": "bulleted list",
-                           "chiffre": "key figure"}
+# Valeur interne → libellé anglais (clé de tr()) : tout affichage fait tr(LIBELLES_MODELES[…]) ; le prompt des
+# illustrations les traduit dans la langue demandée.
+LIBELLES_MODELES = {"libre": "image and text", "titre": "chapter title", "liste": "bulleted list",
+                    "chiffre": "key figure"}
+LIBELLES_MODELES_PROMPT = LIBELLES_MODELES   # même table : l'ancien nom reste utilisé par _bloc_scene()
 
 
 def style_par_defaut(langue: str | None = None) -> str:
     """Le style des illustrations quand aucun n'est donné, dans `langue` (défaut : la langue de l'interface)."""
-    return tr(CLE_STYLE_PAR_DEFAUT, langue)
+    return tr(STYLE_PAR_DEFAUT, langue)
 # Modèles dont le champ « Visuel » est une illustration (pas un personnage ni un logo)
 MODELES_ILLUSTRABLES = ("libre", "titre", "liste", "chiffre")
 EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp")
@@ -47,12 +46,9 @@ TAILLE_MAX_IMAGE = 40 * 1024 * 1024      # octets, par image décompressée
 TAILLE_MAX_TOTALE = 400 * 1024 * 1024    # octets, par zip
 PIXELS_MAX = 40_000_000
 
-STYLE_PAR_DEFAUT = ("Illustration au style « vectoriel plat » pour une vidéo explicative de type tableau blanc : "
-                    "contours noirs nets et assez épais, couleurs franches en aplats (sans dégradés ni textures), "
-                    "formes simples et lisibles, sujet unique centré, fond entièrement blanc, aucune ombre portée, "
-                    "aucun texte, aucune lettre ni chiffre dans l'image, format carré 1024 × 1024")
-# Même style, clé anglaise : c'est lui que les prompts traduisent (le français doit rester STYLE_PAR_DEFAUT).
-CLE_STYLE_PAR_DEFAUT = (
+# Style par défaut des illustrations : source anglaise, affichée par tr(STYLE_PAR_DEFAUT) — le texte français
+# d'origine est la valeur de locales/fr/illustrations.json, octet pour octet.
+STYLE_PAR_DEFAUT = (
     "Flat vector-style illustration for a whiteboard-type explainer video: clean, fairly thick black outlines, "
     "bold flat colors (no gradients or textures), simple, readable shapes, a single centered subject, entirely "
     "white background, no drop shadow, no text, no letters or numbers in the image, square 1024 × 1024 format")

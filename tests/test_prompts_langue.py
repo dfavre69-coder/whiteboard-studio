@@ -192,4 +192,7 @@ def test_prompts_illustrations_langue(code):
     livraison = auto[len(corps):].strip()
     assert livraison.startswith(LIVRAISON[code][0]) and livraison.endswith(LIVRAISON[code][1])
     assert f"« {demande.cle}.png »" in livraison if code != "en" else f"“{demande.cle}.png”" in livraison
-    assert I.style_par_defaut("fr") == I.STYLE_PAR_DEFAUT            # le style par défaut affiché par la fenêtre
+    # le style par défaut est une source anglaise : la fenêtre Illustrations affiche tr(STYLE_PAR_DEFAUT), soit en
+    # français le texte d'origine du catalogue, octet pour octet
+    assert I.style_par_defaut("fr") == i18n.tr(I.STYLE_PAR_DEFAUT, "fr") and I.STYLE_PAR_DEFAUT == I.style_par_defaut("en")
+    assert I.style_par_defaut("fr").startswith("Illustration au style « vectoriel plat »")

@@ -805,7 +805,8 @@ def exporter(projet: Projet, sortie: str, progression: Callable[[float, str], No
     Avec `fichiers_annexes` (par défaut : pour un export complet en pleine définition), écrit aussi à côté
     du MP4 les sous-titres (.srt) et la fiche de publication (titres, description, chapitres…).
     """
-    with i18n.langue_contenu(projet.langue):
+    ui = i18n.langue_courante()      # langue de l'interface : celle des libellés de progression et des erreurs
+    with i18n.langue_contenu(projet.langue):   # le contenu (sous-titres, annexes) suit, lui, la langue du projet
         from copy import deepcopy
 
         p = deepcopy(projet)
@@ -815,7 +816,7 @@ def exporter(projet: Projet, sortie: str, progression: Callable[[float, str], No
             p.fps = max(12, int(p.fps * min(1.0, echelle * 1.3)))
         scenes = [p.scenes[i] for i in indices] if indices is not None else p.scenes
         if not scenes:
-            raise ValueError(tr("The project contains no scenes."))
+            raise ValueError(tr("The project contains no scenes.", ui))
         if fichiers_annexes is None:
             fichiers_annexes = echelle == 1.0 and indices is None
 
@@ -827,7 +828,7 @@ def exporter(projet: Projet, sortie: str, progression: Callable[[float, str], No
 
         preparees = []
         for i, sc in enumerate(scenes):
-            signaler(0.0, tr("Preparing scene {i}/{n}…", i=i + 1, n=len(scenes)))
+            signaler(0.0, tr("Preparing scene {i}/{n}…", ui, i=i + 1, n=len(scenes)))
             preparees.append(preparer_scene(p, sc))
 
         anim = Animateur(p)
@@ -867,7 +868,7 @@ def exporter(projet: Projet, sortie: str, progression: Callable[[float, str], No
                     fait += 1
                     f_scene += 1
                     if fait % 5 == 0:
-                        signaler(fait / total, tr("Scene {i}/{n} — frame {done}/{total}", i=i + 1, n=len(preparees),
+                        signaler(fait / total, tr("Scene {i}/{n} — frame {done}/{total}", ui, i=i + 1, n=len(preparees),
                                                   done=fait, total=total))
             while fait < total:  # arrondis : on complète avec la dernière image
                 ecrivain.ecrire(derniere)
@@ -875,13 +876,13 @@ def exporter(projet: Projet, sortie: str, progression: Callable[[float, str], No
         except BaseException:
             ecrivain.annuler()
             raise
-        signaler(1.0, tr("Finalizing the video…"))
+        signaler(1.0, tr("Finalizing the video…", ui))
         ecrivain.fermer()
         if fichiers_annexes:
             from .publication import ecrire_annexes
             ecrire_annexes(p, sortie, preparees, debuts, groupes)
         if progression:
-            progression(1.0, tr("Done"))
+            progression(1.0, tr("Done", ui))
         return sortie
 
 

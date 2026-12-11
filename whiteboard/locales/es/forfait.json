@@ -5,7 +5,7 @@
   "Claude Code is not logged in to your subscription. Open a terminal, type “claude”, choose the sign-in with your Claude account (subscription), then type “/exit”. install.bat can also do it for you.": "Claude Code no ha iniciado sesión con su suscripción. Abra un terminal, escriba “claude”, elija la conexión con su cuenta de Claude (suscripción) y luego escriba “/exit”. install.bat también puede hacerlo por usted.",
   "Claude Code not found. Run install.bat again (it offers to install it), or enter the path of claude.exe in the AI and voice settings.": "Claude Code no se encuentra. Vuelva a ejecutar install.bat (propone instalarlo) o indique la ruta de claude.exe en “Ajustes de IA y voz”.",
   "Claude Code returned an error:\n\n{detail}": "Claude Code ha devuelto un error:\n\n{detail}",
-  "Claude Code {version} : connected, answer received ({answer}).": "Claude Code {version}: conectado, respuesta recibida ({answer}).",
+  "Claude Code {version}: connected, answer received ({answer}).": "Claude Code {version}: conectado, respuesta recibida ({answer}).",
   "Codex (ChatGPT) not found. Run install.bat again (it offers to install it), or enter the path of codex in the AI and voice settings.": "Codex (ChatGPT) no se encuentra. Vuelva a ejecutar install.bat (propone instalarlo) o indique la ruta de codex en “Ajustes de IA y voz”.",
   "Codex is logged in with an API key (billed per use), not with your ChatGPT account. Type “codex logout” then “codex login” in a terminal.": "Codex ha iniciado sesión con una clave de API (facturada por uso), no con su cuenta de ChatGPT. Escriba “codex logout” y luego “codex login” en un terminal.",
   "Codex is not installed.": "Codex no está instalado.",
@@ -15,7 +15,7 @@
   "Codex rejects the launch options (different version?). Check “Codex options” in the AI and voice settings.\n\n{tail}": "Codex rechaza las opciones de inicio (¿versión distinta?). Compruebe “Opciones de Codex” en “Ajustes de IA y voz”.\n\n{tail}",
   "Generation stopped: {n} image not drawn.": "Generación detenida: {n} imagen sin dibujar.",
   "Generation stopped: {n} images not drawn.": "Generación detenida: {n} imágenes sin dibujar.",
-  "Image {i} of {n} ({label}) : ChatGPT is drawing… {seconds} s": "Imagen {i} de {n} ({label}) : ChatGPT está dibujando… {seconds} s",
+  "Image {i} of {n} ({label}): ChatGPT is drawing… {seconds} s": "Imagen {i} de {n} ({label}): ChatGPT está dibujando… {seconds} s",
   "No answer after {n} minute: giving up.": "Sin respuesta tras {n} minuto: se abandona.",
   "No answer after {n} minutes: giving up.": "Sin respuesta tras {n} minutos: se abandona.",
   "Reply with only the word OK.": "Responda únicamente con la palabra OK.",
@@ -25,8 +25,8 @@
   "connected": "conectado",
   "unknown error": "error desconocido",
   "unknown version": "versión desconocida",
-  "{label} ({key}) : {error}": "{label} ({key}): {error}",
+  "{label} ({key}): {error}": "{label} ({key}): {error}",
   "{n} following image not attempted.": "{n} imagen siguiente no intentada.",
   "{n} following images not attempted.": "{n} imágenes siguientes no intentadas.",
-  "{version} : {status}.": "{version}: {status}."
+  "{version}: {status}.": "{version}: {status}."
 }
