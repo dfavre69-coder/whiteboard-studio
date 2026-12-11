@@ -3,8 +3,8 @@
 Deux parties :
   · les tables de la bibliothèque (libellés anglais ↔ mots-clés français écrits dans le projet) et les catalogues,
     vérifiées sans interface ;
-  · la construction des deux fenêtres en anglais et en espagnol, saute sans affichage, et tant que gui.py n'importe
-    pas encore tr() (import apporté par la fusion de la tâche 3 : le test se réactive de lui-même ensuite).
+  · la construction des deux fenêtres en anglais et en espagnol (Application(langue=code) fixe la langue),
+    saute sans affichage.
 """
 import tkinter as tk
 from tkinter import ttk
@@ -15,13 +15,12 @@ from whiteboard import i18n
 from whiteboard import personnages as P
 from whiteboard.vecteur import PASTILLES, categories_cliparts
 
-# Textes d'interface de gui.py hors tr() : import de tr()/tr_n() apporté par la fusion de la tâche 3.
 try:
     from whiteboard import gui
-    GUI_TR = hasattr(gui, "tr")
-except Exception:  # noqa: BLE001  (module sans tkinter disponible)
+except Exception:  # noqa: BLE001  (tkinter absent)
     gui = None
-    GUI_TR = False
+
+sans_tk = pytest.mark.skipif(gui is None, reason="Tk indisponible : l'interface ne peut pas être testée")
 try:
     tk.Tcl()
     AFFICHAGE = True
@@ -33,6 +32,7 @@ def _sans(lst, caracteres):
     return [v for v in lst if any(c in v for c in caracteres)]
 
 
+@sans_tk
 def test_tables_bibliotheque_coherentes():
     """Un libellé anglais par mot-clé de personnages.CHOIX_*, dans le même ordre : le mot-clé français de chaque
     choix est la traduction française de son libellé."""
@@ -57,14 +57,8 @@ def test_tables_bibliotheque_coherentes():
         assert cle in i18n.catalogue("fr") and cle in i18n.catalogue("es"), cle
 
 
-@pytest.fixture
-def tr_dans_gui(monkeypatch):
-    """Apporte tr() à gui.py tant que l'import de la tâche 3 n'est pas fusionné (sans effet ensuite)."""
-    if not hasattr(gui, "tr"):
-        monkeypatch.setattr(gui, "tr", i18n.tr, raising=False)
-
-
-def test_resume_personnage_identique_en_francais(tr_dans_gui):
+@sans_tk
+def test_resume_personnage_identique_en_francais():
     """Le résumé traduit rend, en français, exactement personnages.description_lisible."""
     i18n.definir_langue("fr")
     for description in ("personne:femme,cheveux courts,bleu,peau claire", "personne:homme,barbe,lunettes",
@@ -74,17 +68,15 @@ def test_resume_personnage_identique_en_francais(tr_dans_gui):
 
 
 @pytest.mark.skipif(not AFFICHAGE, reason="sans affichage (pas de serveur Tk)")
-@pytest.mark.skipif(not GUI_TR, reason="import de tr() apporté par la fusion de la tâche 3")
 @pytest.mark.parametrize("code", ["en", "es"])
 def test_fenetres_en_es(code, monkeypatch):
     from i18n_lint import CARACTERES_FRANCAIS_SEULS, CARACTERES_NON_ANGLAIS
     from whiteboard.config import Reglages
 
     reglages = Reglages()
-    reglages.langue = code            # champ apporté par la tâche 2 ; posé à la main s'il n'existe pas encore
+    reglages.langue = code
     monkeypatch.setattr(Reglages, "charger", classmethod(lambda cls, chemin=None: reglages))
-    i18n.definir_langue(code)
-    app = gui.Application()
+    app = gui.Application(langue=code)          # option --lang de la CLI
     app.withdraw()
     langues = [i18n.tr("System default")] + list(i18n.LANGUES.values())
     try:
@@ -117,7 +109,6 @@ def test_fenetres_en_es(code, monkeypatch):
 
 
 @pytest.mark.skipif(not AFFICHAGE, reason="sans affichage (pas de serveur Tk)")
-@pytest.mark.skipif(not GUI_TR, reason="import de tr() apporté par la fusion de la tâche 3")
 def test_bibliotheque_ecrit_les_mots_cles_francais(monkeypatch):
     """Les listes affichent des libellés traduits mais le projet reçoit les mots-clés français et les slugs."""
     from whiteboard.config import Reglages
@@ -148,7 +139,6 @@ def test_bibliotheque_ecrit_les_mots_cles_francais(monkeypatch):
 
 
 @pytest.mark.skipif(not AFFICHAGE, reason="sans affichage (pas de serveur Tk)")
-@pytest.mark.skipif(not GUI_TR, reason="import de tr() apporté par la fusion de la tâche 3")
 def test_choix_de_la_langue(monkeypatch):
     """La liste propose « System default » puis les langues ; enregistrer range le code (« » = système) dans les
     réglages et, seulement si la langue a changé, affiche la boîte d'information une fois la fenêtre fermée."""

@@ -19,6 +19,7 @@ from . import __version__, i18n
 from .config import LANGUES_TTS, MODELES_TTS, Reglages
 from .i18n import tr, tr_n
 from .modeles import MODELES, scene_exemple
+from . import modeles
 from .projet import Projet, Scene, depuis_plan_texte
 from .vecteur import (PREFIXE_CLIPART, PREFIXE_ICONE, categories_cliparts, categories_icones, chercher_cliparts,
                       chercher_icones, vignette_clipart, vignette_icone)
@@ -87,7 +88,7 @@ def _valeur(dico: dict, libelle: str, defaut=None):
 
 
 class Application(tk.Tk):
-    def __init__(self, chemin_projet: str | None = None):
+    def __init__(self, chemin_projet: str | None = None, langue: str | None = None):
         super().__init__()
         self.title(TITRE_APP)
         self.geometry("1320x900")
@@ -101,7 +102,8 @@ class Application(tk.Tk):
         self.style.configure("Grand.TButton", padding=(14, 6))
 
         self.reglages = Reglages.charger()
-        i18n.definir_langue(i18n.resoudre_langue(getattr(self.reglages, "langue", "")))   # avant tout texte affiché
+        # `langue` (option --lang de la CLI) l'emporte sur le réglage ; sinon le réglage, sinon le système
+        i18n.definir_langue(i18n.resoudre_langue(langue or self.reglages.langue))   # avant tout texte affiché
         self.projet = Projet(scenes=[Scene(titre=tr("My first scene"))], langue=i18n.langue_courante())
         self.chemin: Path | None = None
         self.modifie = False
@@ -141,7 +143,7 @@ class Application(tk.Tk):
         barre.pack(fill="x")
         for texte, cmd in [(tr("New"), self.nouveau), (tr("Open…"), self.ouvrir),
                            (tr("Save"), self.enregistrer), (tr("Save as…"), self.enregistrer_sous),
-                           (tr("Text outline…"), self.importer_plan),
+                           (tr("Text plan…"), self.importer_plan),
                            (tr("AI assistant…"), self.assistant_ia),
                            (tr("AI and voice settings…"), self.ouvrir_reglages),
                            (tr("Demo"), self.demo)]:
@@ -172,8 +174,8 @@ class Application(tk.Tk):
         boutons.pack(fill="x")
         self.menu_modeles = tk.Menu(self, tearoff=0)
         for code, info in MODELES.items():
-            self.menu_modeles.add_command(label=tr("{label} — {description}", label=info.libelle,
-                                                  description=info.description),
+            self.menu_modeles.add_command(label=tr("{label} — {description}", label=modeles.libelle(info),
+                                                  description=modeles.description(info)),
                                           command=lambda c=code: self.ajouter(c))
         self.menu_modeles.add_separator()
         self.menu_modeles.add_command(label=tr("Empty scene"), command=lambda: self.ajouter(None))
@@ -219,7 +221,7 @@ class Application(tk.Tk):
         cadre_mod = ttk.Frame(milieu)
         cadre_mod.grid(row=r, column=1, columnspan=3, sticky="ew")
         ttk.Combobox(cadre_mod, textvariable=self.v_modele, state="readonly", width=22,
-                     values=[i.libelle for i in MODELES.values()]).pack(side="left")
+                     values=[modeles.libelle(i) for i in MODELES.values()]).pack(side="left")
         self.lbl_modele = ttk.Label(cadre_mod, text="", foreground="#555", wraplength=250, justify="left")
         self.lbl_modele.pack(side="left", padx=8)
         r += 1
@@ -397,7 +399,7 @@ class Application(tk.Tk):
                   "• Line drawings on a white background (PNG) give the best effect.\n"
                   "• Add a voice-over per scene: the drawing time adjusts to it.\n"
                   "• “AI assistant…”: an AI turns your text into scenes and narrations.\n"
-                  "• A text outline “# Title” followed by the text creates all the scenes at once.\n"
+                  "• A text plan “# Title” followed by the text creates all the scenes at once.\n"
                   "• Ctrl+S: save.")
         ttk.Label(droite, text=aide, foreground="#555", wraplength=300, justify="left").grid(
             row=r, column=0, columnspan=3, sticky="w")
@@ -453,7 +455,7 @@ class Application(tk.Tk):
             nom = s.titre or (s.texte.split("\n")[0][:30] if s.texte else "") or \
                   (Path(s.image).name if s.image else tr("(empty)"))
             marque = " ♪" if s.audio else ""
-            genre = "" if s.modele == "libre" else tr("  [{label}]", label=MODELES.get(s.modele, MODELES["libre"]).libelle)
+            genre = "" if s.modele == "libre" else tr("  [{label}]", label=modeles.libelle(MODELES.get(s.modele, MODELES["libre"])))
             if s.defilement:
                 genre = tr("  [Scrolling text]")
             self.liste.insert("end", tr("{i}. {name}{mark}{tag}", i=f"{i:>2}", name=nom, mark=marque, tag=genre))
@@ -470,7 +472,7 @@ class Application(tk.Tk):
     def _charger_scene(self) -> None:
         self._chargement = True
         s = self.scene
-        self.v_modele.set(MODELES.get(s.modele, MODELES["libre"]).libelle)
+        self.v_modele.set(modeles.libelle(MODELES.get(s.modele, MODELES["libre"])))
         self._maj_aides()
         self.v_titre.set(s.titre)
         self.v_image.set(s.image)
@@ -496,7 +498,7 @@ class Application(tk.Tk):
             return
         s = self.scene
         for code, info in MODELES.items():
-            if info.libelle == self.v_modele.get() and code != s.modele:
+            if modeles.libelle(info) == self.v_modele.get() and code != s.modele:
                 s.modele = code
                 self._maj_aides()
         s.titre = self.v_titre.get()
@@ -538,10 +540,10 @@ class Application(tk.Tk):
 
     def _maj_aides(self) -> None:
         info = MODELES.get(self.scene.modele, MODELES["libre"])
-        self.lbl_modele.configure(text=info.description)
-        self.lbl_titre.configure(text=info.aide_titre)
+        self.lbl_modele.configure(text=modeles.description(info))
+        self.lbl_titre.configure(text=modeles.aide_titre(info))
         self.lbl_texte.configure(text=tr("Text"))
-        self.lbl_aide.configure(text=info.aide_texte)
+        self.lbl_aide.configure(text=modeles.aide_texte(info))
 
     def _maj_etat_duree(self) -> None:
         cale = bool(self.scene.audio) and self.scene.caler_sur_audio
@@ -954,15 +956,15 @@ class Application(tk.Tk):
                                   "main window). You can keep working in the meantime.")
         elif voix:
             msg += ("\n\n" + tr("Voice-over not started: {reason}", reason=voix_pretes) + "\n"
-                    + tr("Once this is fixed, click on “Generate voice-over (Qwen3-TTS)”."))
+                    + tr("Once this is fixed, click on “Generate voice-overs (Qwen3-TTS)”."))
         else:
-            msg += "\n\n" + tr("Next step: “Generate voice-over (Qwen3-TTS)”, or “Export narrations” for another "
+            msg += "\n\n" + tr("Next step: “Generate voice-overs (Qwen3-TTS)”, or “Export narrations (01.txt…)” for another "
                                   "speech synthesis tool.")
         if defilant:
             msg += "\n\n" + tr("Each scene displays its passage of the text, which scrolls while the voice-over reads "
                                   "it. The text is cut into passages of about 30 seconds, never splitting a sentence.")
         else:
-            msg += "\n\n" + tr("Optional: “Custom illustrations” has an image drawn for each scene, "
+            msg += "\n\n" + tr("Optional: “Custom illustrations (ChatGPT, ComfyUI)…” has an image drawn for each scene, "
                                   "automatically (ChatGPT through the subscription, or ComfyUI locally) or by "
                                   "copy-paste.")
         messagebox.showinfo(TITRE_APP, msg)
@@ -1094,10 +1096,10 @@ class Application(tk.Tk):
         if problemes:
             texte += "\n• " + "\n• ".join(problemes)
             if not images:
-                texte += (tr("\n\nYou can still use the prompt to copy-paste into ChatGPT, "
-                               "then « Load the zip files »")
-                      + (tr(", or draw with ComfyUI.") if moteur == "chatgpt"
-                         else tr(", or draw with ChatGPT (subscription).")))
+                texte += tr("\n\nYou can still use the prompt to copy-paste into ChatGPT, then “Load the zip files…”, "
+                            "or draw with ComfyUI." if moteur == "chatgpt" else
+                            "\n\nYou can still use the prompt to copy-paste into ChatGPT, then “Load the zip files…”, "
+                            "or draw with ChatGPT (subscription).")
         return texte
 
     def charger_illustrations(self, parent) -> str | None:
@@ -1175,10 +1177,10 @@ class Application(tk.Tk):
         if not avec_texte:
             if auto:
                 return tr("no narration to read.")
-            messagebox.showinfo(TITRE_APP, tr("No narration to read. Fill in the « Narration » field "
+            messagebox.showinfo(TITRE_APP, tr("No narration to read. Fill in the “Narration” field "
                                               "(or use the AI Assistant)."))
             return
-        empreintes = {i: tts.empreinte(self.projet.scenes[i].narration, self.reglages) for i in avec_texte}
+        empreintes = {i: tts.empreinte(self.projet.scenes[i].narration, self.reglages, projet=self.projet) for i in avec_texte}
         if tout:
             def a_jour(i):
                 sc = self.projet.scenes[i]
@@ -1219,7 +1221,7 @@ class Application(tk.Tk):
 
         def travail():
             try:
-                faits = tts.generer(phrases, reglages, evenement, arret)
+                faits = tts.generer(phrases, reglages, evenement, arret, projet=self.projet)
                 self._file.put(("tts_fin", len(faits), str(dossier)))
             except tts.Annule:
                 self._file.put(("tts_annule",))
@@ -1234,7 +1236,7 @@ class Application(tk.Tk):
     def exporter_narrations(self) -> None:
         from .ia import exporter_narrations
         if not any(s.narration.strip() for s in self.projet.scenes):
-            messagebox.showinfo(TITRE_APP, tr("No scene has a narration. Fill in the « Narration » field "
+            messagebox.showinfo(TITRE_APP, tr("No scene has a narration. Fill in the “Narration” field "
                                               "or use the AI Assistant."))
             return
         dossier = filedialog.askdirectory(title=tr("Folder where to write the narrations (01.txt, 02.txt…)"))
@@ -1244,9 +1246,9 @@ class Application(tk.Tk):
                                                 n, n=n, folder=dossier))
             if messagebox.askyesno(TITRE_APP, tr_n(
                     "{n} text file written, plus script_complet.txt.\n\nGenerate the voice-overs (01.wav, 02.wav…) "
-                    "then use « Attach a voice-over folder ».\n\nOpen the folder?",
+                    "then use “Link a voice-over folder…”.\n\nOpen the folder?",
                     "{n} text files written, plus script_complet.txt.\n\nGenerate the voice-overs (01.wav, 02.wav…) "
-                    "then use « Attach a voice-over folder ».\n\nOpen the folder?", n, n=n)):
+                    "then use “Link a voice-over folder…”.\n\nOpen the folder?", n, n=n)):
                 ouvrir_fichier(dossier)
 
     def associer_voix(self) -> None:
@@ -1329,7 +1331,7 @@ class Application(tk.Tk):
         regler_short(self.projet)
         self._marquer_modifie()
         self._rafraichir_tout()
-        self.label_etat.configure(text=tr("Short settings applied: 1080 × 1920, brisk pace, cuts, karaoke subtitles."))
+        self.label_etat.configure(text=tr("Short settings applied: 1080 × 1920, fast pace, cuts, karaoke subtitles."))
 
     def exporter_miniature(self) -> None:
         """La miniature YouTube : la scène la plus parlante, avec le texte choc de l'IA (modifiable)."""
@@ -1338,7 +1340,7 @@ class Application(tk.Tk):
             return
         scene = P.scene_miniature(self.projet)
         if self.scene is not scene and messagebox.askyesno(
-                TITRE_APP, tr("Use the selected scene ({index}) rather than the scene « {title} » "
+                TITRE_APP, tr("Use the selected scene ({index}) rather than the scene “{title}” "
                               "chosen automatically?", index=self.index + 1, title=scene.titre or scene.modele)):
             scene = self.scene
         defaut = self.projet.publication.get("texte_miniature") or scene.titre or ""
@@ -1457,7 +1459,7 @@ class Application(tk.Tk):
                         miniature = True
                     except Exception:  # noqa: BLE001
                         pass
-                    self._auto_suivante(tr("Video: {path} (with the publication sheet and its thumbnail).",
+                    self._auto_suivante(tr("Video: {path} (with the publication sheet) and its thumbnail.",
                                           path=msg[1]) if miniature
                                         else tr("Video: {path} (with the publication sheet).", path=msg[1]))
                 elif genre == "fini":
@@ -1552,7 +1554,7 @@ class AssistantIA(tk.Toplevel):
         self.app = app
         self.title(tr("AI Assistant: from text to video"))
         self.transient(app)
-        self.geometry("880x900")
+        self.geometry("1160x920")
         self.minsize(700, 600)
         cadre = ttk.Frame(self, padding=12)
         cadre.pack(fill="both", expand=True)
@@ -1617,7 +1619,7 @@ class AssistantIA(tk.Toplevel):
                                    text=tr("Scrolling text: no need for the AI or for steps 2 and 3. The text, of "
                                         "any length, is cut into passages of about 30 seconds (without cutting sentences); "
                                         "each one is displayed large and scrolls while the voice-over reads it. "
-                                        "Click directly on « Create the scenes »."))
+                                        "Click directly on “Create the scenes”."))
         self._arret_ollama: threading.Event | None = None
         self._file_ollama: queue.Queue = queue.Queue()
         threading.Thread(target=self._charger_modeles, daemon=True).start()
@@ -1665,16 +1667,19 @@ class AssistantIA(tk.Toplevel):
         self.b_dessin.pack(side="left", padx=(6, 0))
         choix_moteur(illus, app, lambda m: self._arret_dessin is None and self.b_dessin.configure(
             text=libelle_dessin(m))).pack(side="left", padx=(4, 0))
-        self.b_choisir = ttk.Button(illus, text=tr("Choose the scenes…"), command=self.app.illustrations_ia,
-                                    state="disabled")
-        self.b_choisir.pack(side="left", padx=6)
         ttk.Button(illus, text=tr("Close"), command=self._fermer).pack(side="right")
+        # Deuxième ligne : la ligne du dessus est pleine (en anglais et en espagnol, les libellés sont plus longs)
+        illus2 = ttk.Frame(cadre)
+        illus2.grid(row=12, column=0, columnspan=2, sticky="ew", pady=(0, 4))
+        self.b_choisir = ttk.Button(illus2, text=tr("Choose the scenes…"), command=self.app.illustrations_ia,
+                                    state="disabled")
+        self.b_choisir.pack(side="left")
         self.lbl_illus = ttk.Label(cadre, foreground="#555", wraplength=820, justify="left",
-                                   text=tr("Available once the scenes are created. « Draw » generates and attaches "
+                                   text=tr("Available once the scenes are created. “Draw” generates and attaches "
                                         "the images all by itself: ChatGPT (Codex, your subscription) or ComfyUI "
                                         "(locally, on your graphics card); otherwise, copy the prompt batch by batch "
                                         "into ChatGPT and load the zip file returned."))
-        self.lbl_illus.grid(row=12, column=0, columnspan=2, sticky="w")
+        self.lbl_illus.grid(row=13, column=0, columnspan=2, sticky="w")
         self._prompts_illus: list[str] = []
         self._arret_dessin: threading.Event | None = None
         if any(s.titre or s.texte or s.image for s in app.projet.scenes):
@@ -1795,7 +1800,7 @@ class AssistantIA(tk.Toplevel):
                     if msg[0] == "fini":
                         self.t_reponse.delete("1.0", "end")
                         self.t_reponse.insert("1.0", msg[1])
-                        self.lbl_ollama.configure(text=tr("Answer received: check it if needed, then « Create the scenes »."))
+                        self.lbl_ollama.configure(text=tr("Answer received: check it if needed, then “Create the scenes”."))
                         if auto:
                             self.after(50, self._creer)
                     elif msg[0] == "arrete":
@@ -1830,7 +1835,7 @@ class AssistantIA(tk.Toplevel):
             duree = 3
         # langue du projet où les scènes seront ajoutées (None tant que le projet n'en porte pas : celle de l'interface)
         return construire_prompt(texte, duree, self.v_ton.get(), short=bool(self.v_short.get()),
-                                 langue=getattr(self.app.projet, "langue", None))
+                                 langue=self.app.projet.langue)
 
     def _basculer_defil(self):
         if self.v_defil.get():
@@ -1909,9 +1914,9 @@ class AssistantIA(tk.Toplevel):
         if self.app.appliquer_ia(reponse, bool(self.v_remplacer.get()), short=bool(self.v_short.get())):
             self._prompts_illus = []
             self._activer_illus()
-            self.lbl_illus.configure(text=tr("Scenes created. For custom images: « Draw » (ChatGPT or ComfyUI), or "
-                                          "else « Copy the illustrations prompt », paste it into ChatGPT, then "
-                                          "« Load the zip files ». Otherwise, simply close this window."))
+            self.lbl_illus.configure(text=tr("Scenes created. For custom images: “Draw” (ChatGPT or ComfyUI), or "
+                                          "else “Copy the illustrations prompt”, paste it into ChatGPT, then "
+                                          "“Load the zip files”. Otherwise, simply close this window."))
             self.lift()
 
     def _memoriser_voix_auto(self):
@@ -1969,7 +1974,7 @@ class AssistantIA(tk.Toplevel):
             return
         if not any(illustrable(s) for s in self.app.projet.scenes):
             messagebox.showinfo(TITRE_APP, tr("No scene can receive an illustration (scenes must be "
-                                "« Image and text », « Title », « List » or « Key figure »)."), parent=self)
+                                "“Image and text”, “Chapter title”, “Bullet list” or “Key figure”)."), parent=self)
             return
 
         def etat(texte):
@@ -1993,11 +1998,11 @@ class AssistantIA(tk.Toplevel):
         if nouveau or not self._prompts_illus:
             if not any(illustrable(s) for s in self.app.projet.scenes):
                 messagebox.showinfo(TITRE_APP, tr("No scene can receive an illustration (scenes must be "
-                                    "« Image and text », « Title », « List » or « Key figure »)."), parent=self)
+                                    "“Image and text”, “Chapter title”, “Bullet list” or “Key figure”)."), parent=self)
                 return
             self._prompts_illus = self.app.preparer_illustrations()
             if not self._prompts_illus:
-                self.lbl_illus.configure(text=tr("No scene suggested automatically: use « Choose the scenes… »."))
+                self.lbl_illus.configure(text=tr("No scene suggested automatically: use “Choose the scenes…”."))
                 return
             n = len(self._prompts_illus)
             self.combo_illus.configure(values=[tr("Batch {k} of {n}", k=k + 1, n=n) for k in range(n)], state="readonly")
@@ -2010,16 +2015,16 @@ class AssistantIA(tk.Toplevel):
         if total > 1:
             texte = tr_n(
                 "Illustrations prompt copied (batch {k} of {n}, {nb} image in total): paste it into ChatGPT. "
-                "Then choose the next batch from the list. « Choose the scenes… » adds or removes some.",
+                "Then choose the next batch from the list. “Choose the scenes…” adds or removes some.",
                 "Illustrations prompt copied (batch {k} of {n}, {nb} images in total): paste it into ChatGPT. "
-                "Then choose the next batch from the list. « Choose the scenes… » adds or removes some.",
+                "Then choose the next batch from the list. “Choose the scenes…” adds or removes some.",
                 nb, k=k + 1, n=total, nb=nb)
         else:
             texte = tr_n(
                 "Illustrations prompt copied (batch {k} of {n}, {nb} image in total): paste it into ChatGPT. "
-                "« Choose the scenes… » adds or removes some.",
+                "“Choose the scenes…” adds or removes some.",
                 "Illustrations prompt copied (batch {k} of {n}, {nb} images in total): paste it into ChatGPT. "
-                "« Choose the scenes… » adds or removes some.",
+                "“Choose the scenes…” adds or removes some.",
                 nb, k=k + 1, n=total, nb=nb)
         self.lbl_illus.configure(text=texte)
 
@@ -2076,7 +2081,8 @@ class FenetreIllustrations(tk.Toplevel):
             nom = sc.titre or sc.texte.split("\n")[0] or tr("(untitled)")
             ttk.Checkbutton(self.liste, variable=v_coche).grid(row=r, column=0, sticky="nw", pady=2)
             ttk.Label(self.liste, text=tr("{n}. {name}", n=i + 1, name=nom[:26])).grid(row=r, column=1, sticky="nw", pady=2)
-            ttk.Label(self.liste, text=I.LIBELLES_MODELES.get(sc.modele, ""), foreground="#888").grid(
+            ttk.Label(self.liste, text=tr(I.LIBELLES_MODELES_PROMPT.get(sc.modele, ""), self.app.projet.langue),
+                  foreground="#888").grid(
                 row=r, column=2, sticky="nw", padx=6, pady=2)
             ttk.Entry(self.liste, textvariable=v_desc).grid(row=r, column=3, sticky="ew", pady=2, padx=(4, 6))
             charge = sc.illustration_cle and Path(sc.image).stem == sc.illustration_cle
@@ -2158,7 +2164,7 @@ class FenetreIllustrations(tk.Toplevel):
             return tr("ComfyUI draws the ticked scenes locally, on your graphics card (a few seconds per "
                     "image once the model is loaded), then attaches them to the project. It starts and stops "
                     "on its own. Its prompts are written by the AI chosen in AI and voice Settings › ComfyUI, with "
-                    "its own style (the « Shared style » above is for ChatGPT).")
+                    "its own style (the “Shared style” above is for ChatGPT).")
         return tr("Codex, connected to your ChatGPT subscription, draws the ticked scenes one by one "
                 "then attaches them to the project (about one minute per image). No API key.")
 
@@ -2266,8 +2272,11 @@ class FenetreIllustrations(tk.Toplevel):
 
 # Qui rédige les prompts d'images de ComfyUI : libellé anglais (clé de tr()) → valeur enregistrée dans les
 # réglages (clé de comfyui.LIBELLES_REDACTEURS).
-REDACTEURS_PROMPTS = {"Claude (subscription)": "claude", "Ollama (local)": "ollama",
-                      "None: imposed idea, title and voice-over": "aucun"}
+def redacteurs_prompts() -> dict[str, str]:
+    """Qui rédige les prompts d'images de ComfyUI : libellé anglais (clé de tr()) → valeur enregistrée dans les
+    réglages — comfyui.LIBELLES_REDACTEURS inversé, pour ne pas recopier la table."""
+    from . import comfyui
+    return {libelle: cle for cle, libelle in comfyui.LIBELLES_REDACTEURS.items()}
 
 
 class FenetreReglages(tk.Toplevel):
@@ -2279,7 +2288,7 @@ class FenetreReglages(tk.Toplevel):
         self.app = app
         self.title(tr("AI and voice settings"))
         self.transient(app)
-        self.geometry("780x660")
+        self.geometry("860x680")
         r = app.reglages
         self.v = {nom: (tk.BooleanVar(value=val) if isinstance(val, bool) else tk.StringVar(value=str(val)))
                   for nom, val in vars(r).items()}
@@ -2401,9 +2410,9 @@ class FenetreReglages(tk.Toplevel):
         ttk.Entry(cadre_wf, textvariable=self.v["comfyui_workflow"]).pack(side="left", fill="x", expand=True)
         ttk.Button(cadre_wf, text=tr("Locate…"), command=self._choisir_workflow).pack(side="left", padx=4)
         ligne(c, tr("My workflow"), cadre_wf)
-        self.v_redacteur = tk.StringVar(value=_cle(REDACTEURS_PROMPTS, r.comfyui_redacteur))
+        self.v_redacteur = tk.StringVar(value=_cle(redacteurs_prompts(), r.comfyui_redacteur))
         ligne(c, tr("Prompts written by"), ttk.Combobox(c, textvariable=self.v_redacteur, state="readonly",
-                                                        values=[tr(k) for k in REDACTEURS_PROMPTS], width=36),
+                                                        values=[tr(k) for k in redacteurs_prompts()], width=42),
               tr("One single request for all the images: the AI describes in English the best image for each scene. “None”: the imposed idea, otherwise the title and the voice-over."))
         cadre_tl = ttk.Frame(c)
         ttk.Spinbox(cadre_tl, from_=512, to=2048, increment=64, width=6,
@@ -2511,7 +2520,7 @@ class FenetreReglages(tk.Toplevel):
         from . import comfyui
         r.moteur_images = "comfyui" if self.v_moteur.get() else "chatgpt"
         r.comfyui_modele = _valeur(self._modeles_cf, self.v_modele_cf.get(), "z-image-turbo")
-        r.comfyui_redacteur = _valeur(REDACTEURS_PROMPTS, self.v_redacteur.get(), "aucun")
+        r.comfyui_redacteur = _valeur(redacteurs_prompts(), self.v_redacteur.get(), "aucun")
         langue = self._langues.get(self.v_langue.get(), "")      # vide = celle du système
         if hasattr(r, "langue"):
             r.langue = langue
@@ -3001,7 +3010,7 @@ class SelecteurIcones(tk.Toplevel):
             self.rappel(source)
 
 
-def lancer(chemin_projet: str | None = None) -> None:
+def lancer(chemin_projet: str | None = None, langue: str | None = None) -> None:
     if chemin_projet is None and len(sys.argv) > 1 and sys.argv[1].lower().endswith(".json"):
         chemin_projet = sys.argv[1]
     if sys.platform == "win32":
@@ -3010,4 +3019,4 @@ def lancer(chemin_projet: str | None = None) -> None:
             ctypes.windll.shcore.SetProcessDpiAwareness(1)
         except Exception:  # noqa: BLE001
             pass
-    Application(chemin_projet).mainloop()
+    Application(chemin_projet, langue=langue).mainloop()
